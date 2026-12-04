@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "profile": {"name": "Aziz", "group": "SI2-Gr1"},
+  "owner": {"prenom": "Aziz", "groupe": "SI2-Gr1"},
   "revisionPage": "reseaux-ch1-p19",
   "pages": [
     {"id": "reseaux-ch1-p19", "matiere": "Services des réseaux", "chap": 1, "p": 19, "photo": "2026-12-02", "schemas": 1,

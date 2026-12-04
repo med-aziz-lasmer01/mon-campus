@@ -129,10 +129,18 @@ class TimetableEntry {
     required this.mat,
     required this.court,
     required this.room,
+    this.source = 'verified',
   });
   final String group;
   final int weekday, slot;
-  final String type, mat, court, room;
+  final String type, mat;
+  final String? court, room;
+
+  /// 'verified' (campus.json), 'user' (typed by the student) or 'imported'.
+  final String source;
+
+  /// Day-line label: the abbreviation, else the subject (ellipsized by the UI).
+  String get label => court ?? mat;
 }
 
 class Survey {
@@ -159,11 +167,24 @@ class Exam {
     this.room,
     this.tombe,
     this.captureRef,
+    this.groups,
+    this.userFields = const {},
+    this.source = 'verified',
   });
   final String id, mat;
   final String? court, djName, room, tombe, captureRef;
   final Day? date;
   final int? time; // minutes
+
+  /// Groups the exam applies to; null = no scope in the data (every group).
+  final List<String>? groups;
+
+  /// Fields ('date', 'time', 'room') whose value was entered by the student.
+  final Set<String> userFields;
+
+  /// 'verified' (campus.json) or 'user' (entered by the student).
+  final String source;
+  bool get fromStudent => source == 'user' || userFields.isNotEmpty;
 }
 
 class Announcement {
@@ -289,7 +310,7 @@ class CampusData {
           e.slot >= slots.length) {
         throw SchemaError('$w.timetable: jour/créneau invalide');
       }
-      known(e.room, '$w.timetable');
+      known(e.room!, '$w.timetable');
       tt.add(e);
     }
     final tc = <int, bool>{};
@@ -367,6 +388,14 @@ class CampusData {
           room: _opt<String>(x, 'room', '$w.exams'),
           tombe: _opt<String>(x, 'tombe', '$w.exams'),
           captureRef: _opt<String>(x, 'captureRef', '$w.exams'),
+          groups: x['groups'] == null
+              ? null
+              : [
+                  for (final g in _strs(x['groups'], '$w.exams.groups'))
+                    groups.contains(g)
+                        ? g
+                        : throw SchemaError('$w.exams.groups: "$g"'),
+                ],
         ),
       );
     }
@@ -412,9 +441,15 @@ class CampusData {
 
 // ---------------------------------------------------------------- student
 
+/// Prénom + groupe (of the registered student, or of the seed notes' owner).
 class Profile {
   const Profile(this.name, this.group);
   final String name, group;
+
+  /// Same person: case-insensitive prénom, exact groupe.
+  bool matches(Profile o) =>
+      name.trim().toLowerCase() == o.name.trim().toLowerCase() &&
+      group == o.group;
 }
 
 class PageLine {
@@ -457,13 +492,15 @@ class QuizItem {
 
 class StudentData {
   StudentData({
-    required this.profile,
+    required this.owner,
     required this.pages,
     required this.quiz,
     required this.pageCounts,
     required this.revisionPage,
   });
-  final Profile profile;
+
+  /// Whose notes these are: they load only for the matching profile.
+  final Profile owner;
   final List<NotePage> pages;
   final Map<String, List<QuizItem>> quiz;
   final Map<String, int> pageCounts;
@@ -473,7 +510,7 @@ class StudentData {
 
   static StudentData fromJson(Map<String, dynamic> j) {
     const w = 'student';
-    final pr = _req<Map<String, dynamic>>(j, 'profile', w);
+    final pr = _req<Map<String, dynamic>>(j, 'owner', w);
     final pages = <NotePage>[];
     for (final x in _req<List>(j, 'pages', w)) {
       if (x is! Map<String, dynamic>) {
@@ -534,9 +571,9 @@ class StudentData {
       throw SchemaError('$w.revisionPage: page inconnue');
     }
     return StudentData(
-      profile: Profile(
-        _req<String>(pr, 'name', '$w.profile'),
-        _req<String>(pr, 'group', '$w.profile'),
+      owner: Profile(
+        _req<String>(pr, 'prenom', '$w.owner'),
+        _req<String>(pr, 'groupe', '$w.owner'),
       ),
       pages: pages,
       quiz: quiz,

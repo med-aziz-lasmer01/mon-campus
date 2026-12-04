@@ -143,4 +143,87 @@ abstract final class S {
 
   // Splash / store only
   static const splash = 'Tfakker bel Derja. Ekteb bel français.';
+
+  // Inscription
+  static const obTrail = ['Toi', 'Cours', 'Examens', "C'est noté"];
+  static const obTrailLabel = "Inscription : toi, cours, examens, c'est noté";
+  static const toiTitre = 'Toi';
+  static const prenom = 'Prénom';
+  static const prenomHint = 'Ton prénom';
+  static const groupe = 'Groupe';
+  static const suivant = 'Suivant →';
+  static const plusTard = 'Plus tard';
+  static const edtTitre = 'Ton emploi du temps';
+  static const jours = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+  static const ajouterCours = '+ Ajouter un cours';
+  static const matiere = 'Matière';
+  static const matHint = 'Ex. : nom du module';
+  static const abrev = 'Abréviation (facultatif)';
+  static const abrevHint = '12 caractères au plus';
+  static const joursFull = [
+    'lundi',
+    'mardi',
+    'mercredi',
+    'jeudi',
+    'vendredi',
+    'samedi',
+  ];
+  static const fDate = 'date';
+  static const fHeure = 'heure';
+  static const fSalle = 'salle';
+  static const sections = ['Toi', 'Cours', 'Examens'];
+  static const type = 'Type';
+  static const salle = 'Salle';
+  static const jeNeSaisPas = 'Je ne sais pas';
+  static const enregistrer = 'Enregistrer';
+  static const supprimer = 'Supprimer';
+  static const importer = 'Importer';
+  static const verifieTag = 'vérifié';
+  static const dejaSaisies = 'Déjà saisies';
+  static const examsTitre = 'Tes examens';
+  static const aCompleter = 'À compléter';
+  static const ajouterExamen = '+ Ajouter un examen';
+  static const date = 'Date';
+  static const heure = 'Heure';
+  static const choisirDate = 'Choisir la date';
+  static const dateExamen = "Date de l'examen";
+  static const cestNote = "C'est noté";
+  static const voirDecision = 'Voir ma décision →';
+  static const modifier = 'Modifier';
+  static const mesDonnees = 'Mes données';
+  static const effacerDonnees = 'Effacer mes données';
+  static const effacerQ =
+      'Effacer ton profil, ton emploi du temps et tes examens ?';
+  static const effacer = 'Effacer';
+  static const saisiParToi = 'saisi par toi';
+  static const capturerPage = 'Capturer une page';
+  static const coursSheet = 'Cours';
+  static const examSheet = 'Examen';
+  static const sheetSalle = 'Salle';
+  static const sheetDate = 'Date';
+  static const sheetHeure = 'Heure';
+  static const heures = 'Heures';
+  static const minutes = 'Minutes';
+
+  // Validation (inline errors, ink text)
+  static const errPrenomVide = 'Prénom : obligatoire';
+  static const errPrenomLong = 'Prénom : 30 caractères au plus';
+  static const errPrenomLettres = 'Prénom : lettres uniquement';
+  static const errGroupe = 'Groupe : choisis ton groupe';
+  static const errMatVide = 'Matière : obligatoire';
+  static const errMatLong = 'Matière : 60 caractères au plus';
+  static const errCourtLong = 'Abréviation : 12 caractères au plus';
+  static const errInterdit = 'valeur non reconnue';
+  static const errType = 'Type : Cr, TD ou TP';
+  static const errJour = 'jour invalide';
+  static const errCreneau = 'créneau invalide';
+  static const errDoublon = 'créneau en double';
+  static const errSalle = 'salle inconnue';
+  static const errSource = 'source inconnue';
+  static const errDate = 'date invalide';
+  static const errDatePassee = 'date passée';
+  static const errDateMax = 'date après le 31 juillet 2027';
+  static const errHeure = 'heure invalide';
+  static const errExamen = 'examen inconnu';
+  static const errFormat = 'entrée illisible';
 }
