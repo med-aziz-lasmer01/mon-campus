@@ -39,6 +39,7 @@ import '../logic/decision.dart';
 import '../logic/profile_validator.dart';
 import '../logic/slots.dart';
 import '../logic/status.dart';
+import '../notifications/background.dart' show bgNotifiedKey;
 import '../notifications/reminders.dart';
 
 part 'onboarding.dart';
@@ -585,6 +586,10 @@ class AppState extends ChangeNotifier {
   /// first launch the current announcements are only marked as seen.
   Future<void> _dataChanged() async {
     await reminders.rescheduleExams(exams, user.toggles, clock.now());
+    // already notified while the app was closed
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    user.notifiedIds.addAll(prefs.getStringList(bgNotifiedKey) ?? const []);
     if (user.firstLaunch) {
       user.notifiedIds.addAll([for (final a in campus.announcements) a.id]);
       user.firstLaunch = false;

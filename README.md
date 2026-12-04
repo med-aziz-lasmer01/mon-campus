@@ -311,7 +311,7 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - **Campy:** conversations saved, « Historique » list; « + » takes an image or a PDF; no memorisation methods (the revision of the student's own page instead).
 - **Capture:** a page that is not the stored one is read by `doc-extract` and quizzed in Campy; a wrong answer is reminded at J+2.
 - **Account (optional):** « Mes données » → « Créer un compte » / « Se connecter ». Needs Supabase « Confirm email » **off** (Dashboard → Authentication).
-- **Not covered:** a new campus announcement is only noticed while the app is open (no background check).
+- **Announcements, app closed:** a WorkManager job (about every 15 minutes, with network; Android may delay it, and a force-stopped app gets none) syncs `campus.json` and notifies ids never seen.
 
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
@@ -352,10 +352,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +268: All tests passed!   (4 Dec 2026, last round)
+flutter test               → +269: All tests passed!   (4 Dec 2026, last round)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (33.5 MB, the one to submit)
-                             version 1.3.0+5 → versionCode 2005 (arm64)
+                             version 1.3.1+6 → versionCode 2006 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.

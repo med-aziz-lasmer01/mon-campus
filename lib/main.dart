@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
@@ -17,6 +19,7 @@ import 'data/photo_source.dart';
 import 'data/supabase_cloud_repository.dart';
 import 'data/sync.dart';
 import 'logic/clock.dart';
+import 'notifications/background.dart';
 import 'notifications/reminders.dart';
 
 Future<void> main() async {
@@ -39,6 +42,7 @@ Future<void> main() async {
     }
   }
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  unawaited(scheduleAnnouncementCheck());
   final clock = RealClock();
   final campus = FileCampusRepository(
     cacheDir: getApplicationDocumentsDirectory,
