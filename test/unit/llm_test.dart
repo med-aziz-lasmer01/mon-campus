@@ -206,10 +206,7 @@ void main() {
       isTrue,
     );
     expect(
-      guardReply(
-        rep('campus', 'Andek 3 annonces.', ['ann:n']),
-        pack,
-      ).accepted,
+      guardReply(rep('campus', 'Andek 3 annonces.', ['ann:n']), pack).accepted,
       isFalse,
     );
     expect(
@@ -264,12 +261,113 @@ void main() {
       expect(g('Salle 1 fergha.', ['salle:Salle 1']).accepted, isFalse);
       expect(g('Salle 1 mouch fergha.', ['salle:Salle 1']).accepted, isTrue);
     });
-    test('spellings normalise to the 26 ids', () {
+    // step 3 · per-mention meaning, every intent
+    GuardResult gi(String intent, String dj, List<String> ids) => guardReply(
+      rep(intent, dj, ids),
+      app.factPack,
+      rooms: app.campus.roomIds,
+      decisionRoom: app.decRoom,
+    );
+    test('"Emchi l Salle 4, ma t5afch" → rejected (positive word wins)', () {
+      expect(
+        g('Emchi l Salle 4, ma t5afch.', ['salle:Salle 4']).reason,
+        'salle pas libre',
+      );
+    });
+    test('status checked for every intent', () {
+      expect(
+        gi('cours', 'Salle 4 fergha.', ['salle:Salle 4']).accepted,
+        isFalse,
+      );
+      expect(
+        gi('general', 'Salle 4 fergha.', ['salle:Salle 4']).reason,
+        'salle pas libre',
+      );
+      expect(
+        gi('campus', 'Salle 4 fergha.', ['salle:Salle 4']).reason,
+        'salle pas libre',
+      );
+    });
+    test(
+      '"Salle 4 mouch fergha, emchi l Salle 7" → accepted (local negation)',
+      () {
+        expect(
+          g('Salle 4 mouch fergha, emchi l Salle 7.', [
+            'salle:Salle 4',
+            'salle:Salle 7',
+          ]).accepted,
+          isTrue,
+        );
+      },
+    );
+    test('a negation elsewhere in the sentence does not cover a room', () {
+      expect(
+        g('Emchi l Salle 4 taw. Ma t5afch.', ['salle:Salle 4']).accepted,
+        isFalse,
+      );
+      expect(
+        g('Salle 7 mouch libre, emchi l Salle 4.', [
+          'salle:Salle 4',
+          'salle:Salle 7',
+        ]).accepted,
+        isFalse,
+      );
+    });
+    test('"Inscription session S1 ouverte" citing ann:a1 → accepted', () {
+      expect(
+        roomsIn('session S1, semestre S1, S1', app.campus.roomIds).ids,
+        isEmpty,
+      );
+      expect(
+        gi('campus', 'Inscription session S1 ouverte.', ['ann:a1']).accepted,
+        isTrue,
+      );
+    });
+    test("\"fi salle d'info\" / \"salle de cours\" → no room named", () {
       final r = roomsIn(
-        's7, INFO3, labo telecom2, Amphi, lp3',
+        "A9ra fi salle d'info wala fi salle de cours.",
         app.campus.roomIds,
       );
-      expect(r.ids, {'Salle 7', 'Info 3', 'Labo Telecom2', 'Amphi', 'LP3'});
+      expect([r.ids, r.unknown], [isEmpty, isEmpty]);
+      expect(roomsIn('Salle D', app.campus.roomIds).ids, {'Salle D'});
+    });
+    test('a general reply naming Salle 9 → rejected', () {
+      expect(
+        gi('general', 'Ija nqraw fi Salle 9.', []).reason,
+        'salle inconnue',
+      );
+      expect(
+        gi('general', 'Ebda b chwaya exercices kol nhar.', []).accepted,
+        isTrue,
+      );
+      expect(gi('general', 'A9ra 3 sw3at kol nhar.', []).reason, 'nombre');
+      expect(gi('general', 'Rendez-vous 14:00.', []).reason, 'heure');
+      expect(gi('general', 'Emchi l Salle 7.', []).reason, 'salle');
+    });
+    test('a course fact anchors a plain mention of its room', () {
+      final k = app.factPack.firstWhere((f) => f.id == 'cours:wd4s0');
+      expect(k.text, contains('Labo Telecom2'));
+      expect(
+        gi('campus', 'Ghodwa 3andek TP JEE fi Labo Telecom2.', [
+          'cours:wd4s0',
+        ]).accepted,
+        isTrue,
+      );
+    });
+    test('spellings normalise to the 26 ids', () {
+      final r = roomsIn(
+        'salle s7, INFO3, labo telecom2, Amphi, lp3, Salla B, room 8',
+        app.campus.roomIds,
+      );
+      expect(r.ids, {
+        'Salle 7',
+        'Info 3',
+        'Labo Telecom2',
+        'Amphi',
+        'LP3',
+        'Salle B',
+        'Salle 8',
+      });
       expect(r.unknown, isEmpty);
     });
   });
