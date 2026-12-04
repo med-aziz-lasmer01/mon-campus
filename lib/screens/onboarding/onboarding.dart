@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_fr.dart';
@@ -22,7 +20,6 @@ class OnboardingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final o = app.ob!;
-    final mq = MediaQuery.of(context);
     final step = o.step;
     final (List<Widget> body, Widget footer) = switch (step) {
       1 => (stepToi(app), footerToi(app)),
@@ -63,8 +60,6 @@ class OnboardingScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: footer,
             ),
-        // the keyboard never covers the focused field
-        SizedBox(height: math.max(0, mq.viewInsets.bottom - mq.padding.bottom)),
       ],
     );
   }

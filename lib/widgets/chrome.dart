@@ -22,9 +22,14 @@ class Scr extends StatelessWidget {
   final Widget body;
   final List<Widget> top, bottom, overlay;
   final Widget? nav;
+
+  /// The keyboard never covers the bottom bar (composer, answer field,
+  /// form footer): the body shrinks, [bottom] sits right above the
+  /// keyboard and the nav bar is hidden while the keyboard is open.
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
     return ColoredBox(
       color: K.paper,
       child: Stack(
@@ -36,8 +41,8 @@ class Scr extends StatelessWidget {
               ...top,
               Expanded(child: body),
               ...bottom,
-              ?nav,
-              SizedBox(height: pad.bottom),
+              if (kb == 0) ?nav,
+              SizedBox(height: kb > pad.bottom ? kb : pad.bottom),
             ],
           ),
           ...overlay,

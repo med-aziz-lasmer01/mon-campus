@@ -33,6 +33,7 @@ class _CampyScreenState extends State<CampyScreen> {
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   final _lastKey = GlobalKey();
   int _seenScroll = -1;
+  double _seenKb = 0;
 
   AppState get app => widget.app;
   ChatEngine get chat => app.chat;
@@ -88,6 +89,15 @@ class _CampyScreenState extends State<CampyScreen> {
         _scrollThread();
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollThread());
       });
+    }
+    // keyboard opening: keep the latest message in view above the composer
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
+    if (kb != _seenKb) {
+      final opening = kb > _seenKb;
+      _seenKb = kb;
+      if (opening) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollThread());
+      }
     }
     final items = chat.render();
     final sheet = chat.sheet;
