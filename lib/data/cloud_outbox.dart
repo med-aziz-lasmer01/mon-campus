@@ -84,10 +84,19 @@ class CloudOutbox extends ChangeNotifier {
     _sub = cloud.online.listen((on) {
       if (on) {
         _fails = 0;
-        unawaited(flush());
+        unawaited(connect().then((_) => flush()));
       }
     });
+    await connect();
     unawaited(flush());
+  }
+
+  /// Opens the anonymous session now (not only when something is queued),
+  /// so Mes données shows the real state.
+  Future<void> connect() async {
+    if (!enabled || cloud.uid != null) return;
+    await cloud.signIn();
+    notifyListeners();
   }
 
   /// Queues a row (and optionally a file to upload first). [file] =

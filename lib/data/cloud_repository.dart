@@ -1,6 +1,21 @@
 // Private cloud backup of what the student created. Local-first: the phone
 // is the source of truth; the cloud is a copy (see CloudOutbox).
 
+/// The real state of the link to the backend (shown in Mes données).
+enum CloudLink {
+  /// Built without the cloud config.
+  off,
+
+  /// Not tried yet / no network.
+  offline,
+
+  /// Signed in (anonymous session).
+  connected,
+
+  /// The server refused the session (e.g. anonymous sign-ins disabled).
+  refused,
+}
+
 /// Transport to the backend. Every row belongs to the signed-in student
 /// (Row Level Security on the server).
 abstract class CloudRepository {
@@ -9,6 +24,9 @@ abstract class CloudRepository {
 
   /// The anonymous user's id, once signed in.
   String? get uid;
+
+  /// Result of the last sign-in attempt.
+  CloudLink get link;
 
   /// Silent anonymous sign-in (kept across launches). True when signed in.
   Future<bool> signIn();
@@ -39,6 +57,8 @@ class NoCloud implements CloudRepository {
   bool get enabled => false;
   @override
   String? get uid => null;
+  @override
+  CloudLink get link => CloudLink.off;
   @override
   Future<bool> signIn() async => false;
   @override

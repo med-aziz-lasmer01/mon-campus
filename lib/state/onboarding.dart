@@ -668,6 +668,14 @@ extension Onboarding on AppState {
     return Tpl.cloudOk(F.hm(Wall.of(t).min));
   }
 
+  /// The link to the backend: never fails silently.
+  String? get linkLine => switch (cloud.link) {
+    CloudLink.off => null,
+    CloudLink.connected => S.linkOk,
+    CloudLink.refused => S.linkRefused,
+    CloudLink.offline => S.linkOffline,
+  };
+
   /// "Restaurer depuis le cloud": adds what is missing locally (by
   /// local_id); a newer local item is never overwritten.
   Future<void> cloudRestore() async {

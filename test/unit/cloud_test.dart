@@ -13,6 +13,12 @@ import '../helpers.dart';
 /// In-memory backend: rows keyed like the server's conflict keys.
 class FakeCloud implements CloudRepository {
   bool up = false;
+
+  /// The server refuses anonymous sign-in (e.g. provider disabled).
+  bool refuse = false;
+  CloudLink _link = CloudLink.offline;
+  @override
+  CloudLink get link => _uid != null ? CloudLink.connected : _link;
   String? _uid;
   int upserts = 0;
   final tables = <String, Map<String, Map<String, dynamic>>>{};
@@ -35,6 +41,10 @@ class FakeCloud implements CloudRepository {
   @override
   Future<bool> signIn() async {
     if (!up) return false;
+    if (refuse) {
+      _link = CloudLink.refused;
+      return false;
+    }
     _uid ??= '7f3c0000-0000-4000-8000-000000000001';
     return true;
   }
@@ -187,6 +197,37 @@ void main() {
     );
     app.dispose();
   });
+
+  test(
+    'Mes données shows the real link state, never a silent failure',
+    () async {
+      final refused = FakeCloud()
+        ..up = true
+        ..refuse = true;
+      final app = await makeApp(cloud: refused);
+      await idle();
+      expect(app.cloud.link, CloudLink.refused);
+      expect(app.linkLine, S.linkRefused);
+      app.dispose();
+
+      final ok = FakeCloud()..up = true;
+      final app2 = await makeApp(cloud: ok);
+      await idle();
+      expect(ok.uid, isNotNull, reason: 'signed in at start, queue empty');
+      expect(app2.linkLine, S.linkOk);
+      app2.dispose();
+
+      final off = FakeCloud();
+      final app3 = await makeApp(cloud: off);
+      await idle();
+      expect(app3.linkLine, S.linkOffline);
+      app3.dispose();
+
+      final none = await makeApp();
+      expect(none.linkLine, isNull);
+      none.dispose();
+    },
+  );
 
   test('Campy messages are logged with the routed tool', () async {
     final cloud = FakeCloud()..up = true;

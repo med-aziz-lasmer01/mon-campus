@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'cloud_repository.dart';
@@ -22,15 +23,29 @@ class SupabaseCloudRepository implements CloudRepository {
   @override
   String? get uid => client.auth.currentUser?.id;
 
+  CloudLink _link = CloudLink.offline;
+  @override
+  CloudLink get link =>
+      client.auth.currentUser != null ? CloudLink.connected : _link;
+
+  @override
   @override
   Future<bool> signIn() async {
     if (client.auth.currentUser != null) return true;
     try {
       await client.auth.signInAnonymously();
-      return client.auth.currentUser != null;
-    } catch (_) {
-      return false; // no network or anonymous sign-in refused: stay local
+      _link = client.auth.currentUser != null
+          ? CloudLink.connected
+          : CloudLink.refused;
+    } on AuthException catch (e) {
+      // the server answered: anonymous sign-ins disabled, bad key, …
+      debugPrint('cloud: connexion refusée (${e.statusCode} ${e.code})');
+      _link = CloudLink.refused;
+    } catch (e) {
+      debugPrint('cloud: hors ligne ($e)');
+      _link = CloudLink.offline; // no network: stay local, retry later
     }
+    return client.auth.currentUser != null;
   }
 
   @override

@@ -46,6 +46,8 @@ List<Widget> stepNote(AppState app) {
     for (final r in dropped.entries) DashLine(Tpl.ignorees(r.value, r.key)),
     if (o.editing) ...[
       Label(S.mesDonnees),
+      if (app.linkLine != null)
+        Text(app.linkLine!, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
       Text(app.cloudLine, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
       if (app.outbox.enabled)
         Wrap(

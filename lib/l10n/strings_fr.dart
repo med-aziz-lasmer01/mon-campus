@@ -145,6 +145,9 @@ abstract final class S {
   static const occupee = 'Occupée';
   static const releveLabel = 'Relevé de ce créneau';
   static const cloudOff = 'Cloud désactivé';
+  static const linkOk = 'Cloud · Connecté (anonyme)';
+  static const linkRefused = 'Cloud · Connexion refusée par le serveur';
+  static const linkOffline = 'Cloud · Hors ligne';
   static const restaurer = 'Restaurer depuis le cloud';
   static const effacerCloud = 'Effacer mes données du cloud';
   static const effacerCloudQ =
