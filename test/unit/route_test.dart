@@ -1,0 +1,30 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/ai/route.dart';
+import 'package:mon_campus/l10n/strings_fr.dart';
+
+void main() {
+  const table = {
+    'wyn n3adi taw': 'salles',
+    'win nqra taw': 'salles',
+    'fama salle fergha?': 'salles',
+    'win nrevisi lyoum': 'salles',
+    'salle libre': 'salles',
+    "wa9tech l'examen mta3 algo": 'examens',
+    'imti7an archi': 'examens',
+    'chnowa 3andi ghodwa': 'cours',
+    'emploi du temps': 'cours',
+    'fama annonce jdida': 'annonces',
+    'bonjour': 'none',
+  };
+  for (final e in table.entries) {
+    test('"${e.key}" → ${e.value}', () => expect(route(e.key), e.value));
+  }
+  test('the 3 tool chips still route the same way', () {
+    expect(S.chips.map(route), ['examens', 'cours', 'salles']);
+  });
+  test('ties break examens > salles > cours > annonces', () {
+    expect(route('examen salle'), 'examens');
+    expect(route('salle cours'), 'salles');
+    expect(route('cours annonce'), 'cours');
+  });
+}
