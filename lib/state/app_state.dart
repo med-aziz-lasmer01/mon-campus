@@ -102,6 +102,7 @@ class AppState extends ChangeNotifier {
     reports: user.reports,
     checkins: user.checkins,
     userOcc: merged.userOcc,
+    releves: user.releves,
   );
   StudentDay get sday => StudentDay(
     campus,
@@ -153,14 +154,20 @@ class AppState extends ChangeNotifier {
   String trustTxt(String n) {
     final t = now, s = st, sv = s.surveyFor(t);
     final svt = sv == null ? '' : F.hm(sv.at.min);
+    if (s.releveConflict(n, t)) return AC(L.acReleveConflit);
     switch (s.status(n, t)) {
       case RoomStatus.ok:
         if (s.okSource(n, t) == OkSource.timetable) return Tpl.libreEdt;
+        if (s.okSource(n, t) == OkSource.releve) {
+          return Tpl.releveParToi(F.hm(s.releveFor(n, t)!.min));
+        }
         if (s.freeUntil(n, t) == campus.slots.last.end) {
           return Tpl.libreTout(F.jourFull(t.day), svt);
         }
         if (planB && n == decRoom) return Tpl.planBTrust(svt);
         return Tpl.libreReleve(svt);
+      case RoomStatus.occ when s.occByReleve(n, t):
+        return Tpl.releveOcc(F.hm(s.releveFor(n, t)!.min));
       case RoomStatus.occ when s.occByUser(n, t):
         return Tpl.occUser;
       case RoomStatus.me:
@@ -600,6 +607,26 @@ class AppState extends ChangeNotifier {
     _selRoom = decRoom;
     show(5, anim: false);
     showToast(S.voiciSalles);
+  }
+
+  /// "Libre maintenant" / "Occupée": a relevé of [room] for the current
+  /// slot only (replaces this slot's previous relevé of the room).
+  void releve(String room, bool free) {
+    final s = slotAt(campus.slots, now.min);
+    if (s == null) return;
+    user.releves
+      ..removeWhere((r) => r.room == room && r.day == today && r.slot == s)
+      ..add(Releve(room, today, s, free, now.min));
+    user.save();
+    _selRoom = room;
+    buzz();
+    showToast(
+      Tpl.releveToast(
+        room,
+        free ? S.libreMaintenant : S.occupee,
+        F.hm(now.min),
+      ),
+    );
   }
 
   void pick(String room) {

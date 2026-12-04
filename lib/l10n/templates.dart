@@ -261,6 +261,12 @@ abstract final class Tpl {
   static const toolTesExamens = 'tes examens';
   static const toolMixte = 'tes examens + calendrier vérifié';
   static const occUser = 'occupée selon ton emploi du temps';
+  static String releveParToi(String t) => 'relevé par toi · $t';
+  static String releveOcc(String t) => 'occupée · relevé par toi · $t';
+  static String sheetReleve(String t) => 'Relevé par toi · $t';
+  static String sheetReleveOcc(String t) => 'Occupée · relevé par toi · $t';
+  static String releveToast(String room, String state, String t) =>
+      '$room · $state · relevé par toi · $t';
   static const sheetOccUser = 'Occupée · selon ton emploi du temps';
   static const occBodyUser = 'Occupée selon ton emploi du temps.';
 
@@ -306,6 +312,7 @@ abstract final class L {
   static const acEdt = 'emploi du temps';
   static const acSalle = 'salle';
   static const acMatiere = 'matière';
+  static const acReleveConflit = "relevé contredit l'emploi";
   static const acPageRevision = 'page à réviser';
   static const acDateLimite = 'date limite';
 }

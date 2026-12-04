@@ -23,6 +23,7 @@ class LocalUserRepository extends UserRepository {
 
   late StudentData _student;
   final List<Mark> _reports = [], _checkins = [];
+  final List<Releve> _releves = [];
   final List<Attempt> _attempts = [];
   final Map<String, Map<String, bool>> _toggles = {};
   bool _notif = true;
@@ -36,6 +37,8 @@ class LocalUserRepository extends UserRepository {
   List<Mark> get reports => _reports;
   @override
   List<Mark> get checkins => _checkins;
+  @override
+  List<Releve> get releves => _releves;
   @override
   List<Attempt> get attempts => _attempts;
   @override
@@ -74,6 +77,11 @@ class LocalUserRepository extends UserRepository {
         for (final x in s['checkins'] as List)
           Mark.fromJson(x as Map<String, dynamic>),
       ]);
+      for (final x in s['releves'] as List? ?? const []) {
+        try {
+          _releves.add(Releve.fromJson(x as Map<String, dynamic>));
+        } catch (_) {}
+      }
       _attempts.addAll([
         for (final x in s['attempts'] as List)
           Attempt.fromJson(x as Map<String, dynamic>),
@@ -105,6 +113,7 @@ class LocalUserRepository extends UserRepository {
       jsonEncode({
         'reports': [for (final m in _reports) m.toJson()],
         'checkins': [for (final m in _checkins) m.toJson()],
+        'releves': [for (final r in _releves) r.toJson()],
         'attempts': [for (final a in _attempts) a.toJson()],
         'toggles': _toggles,
         'notif': _notif,

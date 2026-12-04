@@ -140,6 +140,9 @@ abstract final class S {
   static const prendrePhoto = 'Prendre la photo';
   static const pageReconnue = 'Page reconnue';
   static const campyLit = 'Campy lit ta page';
+  static const libreMaintenant = 'Libre maintenant';
+  static const occupee = 'Occupée';
+  static const releveLabel = 'Relevé de ce créneau';
   static const photoPerdue = 'Photo perdue — reprends la photo';
 
   // Splash / store only

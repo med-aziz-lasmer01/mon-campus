@@ -138,7 +138,12 @@ class DecisionEngine {
     }
     final ranked = _rank(status, ff);
     final unreported = _rank(
-      StatusEngine(campus, checkins: status.checkins, userOcc: status.userOcc),
+      StatusEngine(
+        campus,
+        checkins: status.checkins,
+        userOcc: status.userOcc,
+        releves: status.releves,
+      ),
       ff,
     );
     final first = unreported.isEmpty ? null : unreported.first;
@@ -172,11 +177,14 @@ class DecisionEngine {
     ];
     int key(String r) {
       final eod = st.freeUntil(r, ff) == campus.slots.last.end ? 0 : 1;
+      // survey-verified (or checked in) → the student's relevé → the rest
       final verified =
           (st.status(r, ff) == RoomStatus.me ||
               st.okSource(r, ff) == OkSource.survey)
           ? 0
-          : 1;
+          : st.okSource(r, ff) == OkSource.releve
+          ? 1
+          : 2;
       final ri = rank.indexOf(r);
       return eod * 1000000 +
           verified * 100000 +

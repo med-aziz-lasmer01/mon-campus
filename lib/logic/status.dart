@@ -25,8 +25,39 @@ class Mark {
   );
 }
 
-/// Why a room is "ok": proven by a survey of this slot, or by complete timetables.
-enum OkSource { survey, timetable }
+/// A relevé made on site by the student: free or occupied, valid only for
+/// the day and slot in which it was made (the same rule as surveys).
+class Releve {
+  const Releve(this.room, this.day, this.slot, this.free, this.min);
+  final String room;
+  final Day day;
+  final int slot;
+  final bool free;
+  final int min;
+  Map<String, dynamic> toJson() => {
+    'room': room,
+    'day': day.iso,
+    'slot': slot,
+    'state': free ? 'free' : 'occupied',
+    'at':
+        '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}',
+  };
+  static Releve fromJson(Map<String, dynamic> j) => Releve(
+    j['room'] as String,
+    Day.parse(j['day'] as String),
+    j['slot'] as int,
+    switch (j['state']) {
+      'free' => true,
+      'occupied' => false,
+      _ => throw const FormatException('state'),
+    },
+    parseHm(j['at'] as String),
+  );
+}
+
+/// Why a room is "ok": proven by a survey of this slot, by a relevé of the
+/// student in this slot, or by complete timetables.
+enum OkSource { survey, releve, timetable }
 
 class StatusEngine {
   StatusEngine(
@@ -34,6 +65,7 @@ class StatusEngine {
     this.reports = const [],
     this.checkins = const [],
     this.userOcc = const [],
+    this.releves = const [],
   });
   final CampusData campus;
   final List<Mark> reports, checkins;
@@ -41,6 +73,40 @@ class StatusEngine {
   /// The student's own courses: their room counts as occupied at their slot
   /// ("selon ton emploi du temps"). Never makes a room free.
   final List<TimetableEntry> userOcc;
+
+  /// The student's relevés (any day): only the one of the current slot counts.
+  final List<Releve> releves;
+
+  /// The latest relevé of [room] in the slot of [t].
+  Releve? releveFor(String room, Wall t) {
+    final s = slotAt(slots, t.min);
+    if (s == null) return null;
+    for (final r in releves.reversed) {
+      if (r.room == room && r.day == t.day && r.slot == s) return r;
+    }
+    return null;
+  }
+
+  /// Verified occupancy: the official timetable or the survey of the slot.
+  bool _verifiedOcc(String room, Wall t, int s) =>
+      entries(t.day.weekday, s).any((e) => e.room == room) ||
+      (surveyFor(t)?.occupied.contains(room) ?? false);
+
+  bool _verifiedFree(String room, Wall t) =>
+      surveyFor(t)?.free.contains(room) ?? false;
+
+  /// The relevé of this slot contradicts verified data (which wins).
+  bool releveConflict(String room, Wall t) {
+    final r = releveFor(room, t);
+    if (r == null) return false;
+    return r.free ? _verifiedOcc(room, t, r.slot) : _verifiedFree(room, t);
+  }
+
+  /// Occupied only because of the student's relevé.
+  bool occByReleve(String room, Wall t) {
+    final r = releveFor(room, t);
+    return r != null && !r.free && !releveConflict(room, t);
+  }
 
   List<Slot> get slots => campus.slots;
   int get dayEnd => slots.last.end;
@@ -87,6 +153,11 @@ class StatusEngine {
   OkSource? okSource(String room, Wall t) {
     final sv = surveyFor(t);
     if (sv != null && sv.free.contains(room)) return OkSource.survey;
+    final r = releveFor(room, t);
+    if (r != null) {
+      if (!r.free) return null;
+      if (!releveConflict(room, t)) return OkSource.releve;
+    }
     if (campus.timetablesComplete[t.day.weekday] == true) {
       return OkSource.timetable;
     }
@@ -99,10 +170,10 @@ class StatusEngine {
     if (s == null) return RoomStatus.nv;
     if (_marked(reports, room, t, s)) return RoomStatus.rep;
     if (_marked(checkins, room, t, s)) return RoomStatus.me;
-    final sv = surveyFor(t);
-    if (entries(t.day.weekday, s).any((e) => e.room == room) ||
-        (sv?.occupied.contains(room) ?? false) ||
-        _userAt(room, t.day.weekday, s)) {
+    final r = releveFor(room, t);
+    if (_verifiedOcc(room, t, s) ||
+        (_userAt(room, t.day.weekday, s) && !(r?.free ?? false)) ||
+        (r != null && !r.free && !_verifiedFree(room, t))) {
       return RoomStatus.occ;
     }
     final ok = okSource(room, t);
@@ -125,7 +196,15 @@ class StatusEngine {
   }
 
   /// Survey `freeUntil` for [room], valid only while that survey is in use.
-  int? freeUntil(String room, Wall t) => surveyFor(t)?.freeUntil[room];
+  /// A relevé never says more than "free until the end of this slot".
+  int? freeUntil(String room, Wall t) {
+    final v = surveyFor(t)?.freeUntil[room];
+    if (v != null) return v;
+    if (okSource(room, t) == OkSource.releve) {
+      return slots[slotAt(slots, t.min)!].end;
+    }
+    return null;
+  }
 
   Counts counts(Wall t) {
     var l = 0, o = 0, nv = 0;

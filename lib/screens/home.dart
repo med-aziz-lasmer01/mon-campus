@@ -34,6 +34,10 @@ class HomeScreen extends StatelessWidget {
     final svt = sv == null ? null : F.hm(sv.at.min);
     final verified = room != null && app.st.okSource(room, d!.freeFrom) != null;
     final ex = app.nearestExam;
+    final rel =
+        room == null || app.st.okSource(room, d!.freeFrom) != OkSource.releve
+        ? null
+        : app.st.releveFor(room, d.freeFrom);
 
     final hero = NoteCard(
       child: Column(
@@ -48,6 +52,10 @@ class HomeScreen extends StatelessWidget {
                 size: 18,
                 label: room == null
                     ? Tpl.nvTrust
+                    : app.st.okSource(room, d!.freeFrom) == OkSource.releve
+                    ? Tpl.releveParToi(
+                        F.hm(app.st.releveFor(room, d.freeFrom)!.min),
+                      )
                     : (svt != null && verified
                           ? Tpl.verifieeTrust(svt)
                           : Tpl.libreEdt),
@@ -124,6 +132,11 @@ class HomeScreen extends StatelessWidget {
                   style: T.body(14, w: FontWeight.w500, h: 1.4),
                 ),
               ],
+              if (rel != null)
+                Text(
+                  Tpl.releveParToi(F.hm(rel.min)),
+                  style: T.mono(14, w: FontWeight.w600),
+                ),
               if (d?.avoided != null)
                 Tx(
                   Tpl.evitee(d!.avoided!.room, F.hm(d.avoided!.at)),

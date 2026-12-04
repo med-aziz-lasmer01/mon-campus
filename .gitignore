@@ -55,3 +55,6 @@ key.properties
 .env
 .env.*
 build/
+
+# Supabase config (keys) — never committed
+supabase.env.json

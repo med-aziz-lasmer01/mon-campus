@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
+import '../logic/slots.dart';
 import '../logic/status.dart';
 import '../state/app_state.dart';
 import '../theme/text.dart';
@@ -11,6 +12,7 @@ import '../widgets/chrome.dart';
 import '../widgets/motion.dart';
 import '../widgets/room_picker.dart';
 import '../widgets/rough.dart';
+import '../widgets/stamp.dart';
 
 /// Screen 5 · Salles (s6 + room sheet).
 class SallesScreen extends StatelessWidget {
@@ -277,7 +279,13 @@ class RoomSheet extends StatelessWidget {
     final svt = sv == null ? '' : F.hm(sv.at.min);
     final slots = app.campus.slots;
     final eod = st.freeUntil(n, t) == slots.last.end;
+    final rel = st.releveFor(n, t);
+    final relT = rel == null ? '' : F.hm(rel.min);
     final (String head, String body) = switch (s) {
+      RoomStatus.ok when st.okSource(n, t) == OkSource.releve => (
+        Tpl.sheetReleve(relT),
+        Tpl.releveParToi(relT),
+      ),
       RoomStatus.ok when st.okSource(n, t) == OkSource.timetable => (
         Tpl.sheetEdt,
         Tpl.libreEdt,
@@ -300,6 +308,10 @@ class RoomSheet extends StatelessWidget {
         final at = F.hm(slots[b.slot].start);
         return (Tpl.sheetSoon(at), Tpl.soonBody(at, '${b.mat}, ${b.group}'));
       }(),
+      RoomStatus.occ when st.occByReleve(n, t) => (
+        Tpl.sheetReleveOcc(relT),
+        Tpl.releveOcc(relT),
+      ),
       RoomStatus.occ when st.occByUser(n, t) => (
         Tpl.sheetOccUser,
         Tpl.occBodyUser,
@@ -343,6 +355,44 @@ class RoomSheet extends StatelessWidget {
             ],
           ),
           Text(body, style: T.body(16)),
+          if (st.releveConflict(n, t))
+            Tx(AC(L.acReleveConflit), style: T.body(14)),
+          // relevé: the current slot only
+          if (slotAt(slots, t.min) != null)
+            Semantics(
+              container: true,
+              label: S.releveLabel,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final free in const [true, false])
+                    Expanded(
+                      child: Press(
+                        onTap: () => app.releve(n, free),
+                        label: '${free ? S.libreMaintenant : S.occupee}, $n',
+                        selected: rel != null && rel.free == free,
+                        excludeSemantics: true,
+                        noBorder: true,
+                        shadow: 0,
+                        color: null,
+                        minHeight: 56,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Stamp(
+                            text: free ? S.libreMaintenant : S.occupee,
+                            kind: free ? StampKind.green : StampKind.ink,
+                            fontSize: 16,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

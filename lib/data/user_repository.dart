@@ -39,6 +39,9 @@ abstract class UserRepository {
 
   List<Mark> get reports;
   List<Mark> get checkins;
+
+  /// Relevés made on site (free / occupied), per day and slot.
+  List<Releve> get releves;
   List<Attempt> get attempts;
 
   /// examId → {J-7, J-1, H-2} → on/off
