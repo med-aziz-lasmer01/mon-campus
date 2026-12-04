@@ -16,6 +16,7 @@ import '../data/cloud_repository.dart';
 import '../data/doc_source.dart';
 import '../ai/doc_extractor.dart';
 import '../logic/doc_import.dart';
+import '../logic/photo_quiz.dart';
 import '../ai/grading.dart' show normW;
 import '../data/models.dart';
 import '../data/models/profile.dart';
@@ -851,6 +852,57 @@ class AppState extends ChangeNotifier {
   /// Bumped by "Nouvelle conversation": a reply still on its way is dropped.
   int _askEpoch = 0;
 
+  /// Campy's "+": one gallery photo, read server-side, then revised in the
+  /// chat with deterministic grading.
+  Future<void> sendPhoto() async {
+    final src = docSource;
+    if (src == null || chat.chat != Chat.ask || chat.thinking) return;
+    PickedDoc? doc;
+    try {
+      doc = await src.gallery();
+    } catch (e) {
+      debugPrint('photo: $e');
+    }
+    if (doc == null) return;
+    final epoch = _askEpoch;
+    chat.askBegin(S.photoEnvoyee);
+    _render();
+    if (!docs.active) {
+      chat.say(S.campyHorsLigne);
+      return _render();
+    }
+    final kept = await user.storeImport(doc.path, doc.ext);
+    Map<String, dynamic> json;
+    try {
+      json = await docs
+          .extract(
+            (path: kept ?? doc.path, ext: doc.ext, mime: doc.mime),
+            kind: 'notes',
+            group: profile.group,
+            rooms: campus.roomIds,
+            slots: [
+              for (final s in campus.slots) [F.hm(s.start), F.hm(s.end)],
+            ],
+          )
+          .timeout(docTimeout);
+    } catch (_) {
+      json = {'unreadable': true, 'error': 'timeout'};
+    }
+    if (epoch != _askEpoch) return;
+    final questions = readNotes(json);
+    if (questions.isNotEmpty) {
+      chat.photoStart(questions);
+    } else {
+      chat.say(switch (json['error']) {
+        'quota' => S.campyLimite,
+        'busy' || 'llm' || 'timeout' || 'auth' => S.campyOccupe,
+        'network' || 'off' => S.campyHorsLigne,
+        _ => S.imageIllisible,
+      });
+    }
+    _render();
+  }
+
   void newConversation() {
     _askEpoch++;
     chat.clearAsk();
@@ -1150,6 +1202,10 @@ class AppState extends ChangeNotifier {
     final stq = chat.cur;
     final r = chat.submit(v);
     switch (r) {
+      case 'photo':
+        _render();
+        buzz();
+        return;
       case 'ask':
         _render();
         _answerAsk(v.trim());

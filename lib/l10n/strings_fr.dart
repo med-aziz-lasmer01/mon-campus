@@ -113,6 +113,10 @@ abstract final class S {
   static const campyHorsLigne = 'Pas de connexion : Campy IA est indisponible.';
   static const docOccupe =
       'La lecture ne répond pas pour le moment — réessaie dans un instant';
+  static const envoyerPhoto = 'Envoyer une photo';
+  static const photoEnvoyee = 'Photo envoyée';
+  static const imageIllisible = "Je n'ai pas pu lire cette image";
+  static const photoFini = 'Kmelna. Zid taswira bel « + » ken t7eb.';
   static const nouvelleConversation = 'Nouvelle conversation';
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';

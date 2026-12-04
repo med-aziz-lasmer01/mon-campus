@@ -59,6 +59,8 @@ class FakeSource implements DocSource {
   ];
   @override
   Future<PickedDoc?> camera() async => docOf('shot.jpg');
+  @override
+  Future<PickedDoc?> gallery() async => docOf('photo.jpg');
 }
 
 /// Records what is scheduled for the exams.

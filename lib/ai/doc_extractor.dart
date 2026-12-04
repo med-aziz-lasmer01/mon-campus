@@ -19,7 +19,7 @@ abstract class DocExtractor {
   /// ({unreadable: true, error} on any failure).
   Future<Map<String, dynamic>> extract(
     PickedDoc doc, {
-    required String kind, // 'auto' | 'timetable' | 'exams'
+    required String kind, // 'auto' | 'notes' | 'timetable' | 'exams'
     required String group,
     required List<String> rooms,
     required List<List<String>> slots,
@@ -69,8 +69,9 @@ class SupabaseDocExtractor implements DocExtractor {
       }
       final uid = cloud.uid!;
       final lid = newLocalId();
-      final fileKind =
-          '${doc.ext == 'pdf' ? 'pdf' : 'img'}_${kind == 'exams' ? 'exam' : 'timetable'}';
+      final fileKind = kind == 'notes'
+          ? 'photo_note'
+          : '${doc.ext == 'pdf' ? 'pdf' : 'img'}_${kind == 'exams' ? 'exam' : 'timetable'}';
       final path = '$uid/$fileKind/$lid.${doc.ext}';
       await cloud.uploadFile(path, doc.path, doc.mime);
       final f = File(doc.path);

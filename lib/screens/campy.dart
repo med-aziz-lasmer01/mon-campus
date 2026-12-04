@@ -583,6 +583,15 @@ class _CampyScreenState extends State<CampyScreen> {
       content = Row(
         spacing: 8,
         children: [
+          // a photo of a page to revise
+          Btn(
+            '',
+            kind: BtnKind.sec,
+            width: 48,
+            label: S.envoyerPhoto,
+            onTap: app.sendPhoto,
+            child: Text('+', style: T.title(20, h: 1)),
+          ),
           Expanded(child: sem),
           Btn(
             '',

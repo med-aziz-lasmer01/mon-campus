@@ -1,9 +1,11 @@
 // Campy · ONE thread (ASK · QUIZ · EKTEB), by rounds. Pure state machine —
 // timers (Chouf 10 s, bark 120 s, thinking 900 ms) live in AppState.
 import '../ai/ai_client.dart';
+import '../ai/grading.dart' show quizOk;
 import '../ai/route.dart' as r;
 import '../data/models.dart';
 import '../l10n/strings_fr.dart';
+import 'photo_quiz.dart';
 
 enum Chat { ask, quiz, ekteb }
 
@@ -185,6 +187,36 @@ class ChatEngine {
     postQ(1);
   }
 
+  // ---------------- revision of a photo (Campy's "+")
+  List<PhotoQuestion> photo = const [];
+  int photoAt = 0;
+  bool get photoQuiz => photoAt < photo.length;
+
+  /// A Campy message in plain text.
+  void say(String text) {
+    thinking = false;
+    thread.add(Msg('ans', custom: Custom(text)));
+    fresh = thread.length - 1;
+  }
+
+  void photoStart(List<PhotoQuestion> questions) {
+    photo = questions;
+    photoAt = 0;
+    say(questions.first.q);
+  }
+
+  /// The answer to the current question, graded like the Derja check: every
+  /// keyword present, "Juste" or "Pas tout à fait", never a number.
+  bool photoAnswer(String v) {
+    final q = photo[photoAt];
+    final ok = quizOk(v, q.cles);
+    thread.add(Msg('user', text: v));
+    say(ok ? S.juste : '${S.pasToutAFait}\n${S.reponseAttendue} ${q.attendu}');
+    photoAt++;
+    say(photoQuiz ? photo[photoAt].q : S.photoFini);
+    return ok;
+  }
+
   // ---------------- ASK
   void askBegin(String q) {
     thread.add(Msg('user', text: q));
@@ -212,6 +244,8 @@ class ChatEngine {
 
   /// "Nouvelle conversation": the ASK messages go, quiz rounds stay.
   void clearAsk() {
+    photo = const [];
+    photoAt = 0;
     thread.removeWhere(_isAsk);
     thinking = false;
     fresh = -1;
@@ -224,6 +258,12 @@ class ChatEngine {
     if (v.isEmpty) return null;
     final st = cur;
     if (chat == Chat.ask) {
+      // while a photo is being revised, a message is an answer (a real
+      // question, recognised and ending with "?", is still answered)
+      if (photoQuiz && !(v.endsWith('?') && r.route(v) != 'none')) {
+        photoAnswer(v);
+        return 'photo';
+      }
       askBegin(v);
       return 'ask';
     }

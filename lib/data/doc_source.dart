@@ -15,6 +15,9 @@ const maxDocs = 4;
 abstract class DocSource {
   Future<List<PickedDoc>> pickFiles();
   Future<PickedDoc?> camera();
+
+  /// One photo from the gallery (Campy's "+").
+  Future<PickedDoc?> gallery();
 }
 
 PickedDoc docOf(String path) {
@@ -54,6 +57,16 @@ class DeviceDocSource implements DocSource {
       out.add(docOf(path));
     }
     return out;
+  }
+
+  @override
+  Future<PickedDoc?> gallery() async {
+    final x = await _images.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+      maxWidth: 2400,
+    );
+    return x == null ? null : docOf(x.path);
   }
 
   @override

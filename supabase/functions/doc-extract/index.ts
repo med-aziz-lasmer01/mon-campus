@@ -155,6 +155,39 @@ async function generate(key: string, first: string, body: string): Promise<Gener
   return { error: busy ? "busy" : quota ? "quota" : "llm" };
 }
 
+// kind 'notes': a photo of the student's own course page, to revise it.
+// The app grades the answers itself (keywords), never the model.
+const NOTES = {
+  type: "OBJECT",
+  properties: {
+    unreadable: { type: "BOOLEAN" },
+    text: { type: "STRING" },
+    questions: {
+      type: "ARRAY",
+      maxItems: 3,
+      items: {
+        type: "OBJECT",
+        properties: {
+          q: { type: "STRING" },
+          attendu: { type: "STRING" },
+          cles: { type: "ARRAY", maxItems: 3, items: { type: "STRING" } },
+        },
+        required: ["q", "attendu", "cles"],
+      },
+    },
+  },
+  required: ["unreadable", "text", "questions"],
+} as const;
+
+const NOTES_INSTRUCTION =
+  "C'est une photo d'une page de cours d'un étudiant tunisien. " +
+  "text : recopie le texte lisible de la photo, sans rien ajouter. " +
+  "questions : 3 questions de révision au plus, uniquement sur ce texte. " +
+  "q : la question en Derja tunisienne en lettres latines, les termes techniques en français. " +
+  "attendu : la réponse attendue, une phrase courte en français tirée du texte. " +
+  "cles : 1 à 2 mots-clés indispensables à la réponse, recopiés exactement du texte (mots courts, sans article). " +
+  "Si la photo est illisible, floue ou sans texte de cours : unreadable = true, text vide, questions vides. N'invente jamais.";
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("method", 405);
 
@@ -180,7 +213,7 @@ Deno.serve(async (req) => {
   };
   if (
     typeof path !== "string" || !path.startsWith(`${user.id}/`) || path.includes("..") ||
-    (kind !== "auto" && kind !== "timetable" && kind !== "exams") ||
+    (kind !== "auto" && kind !== "timetable" && kind !== "exams" && kind !== "notes") ||
     typeof group !== "string" || !GROUPS.includes(group) ||
     !Array.isArray(rooms) || rooms.length !== 26 || !rooms.every((r) => typeof r === "string") ||
     !Array.isArray(slots) || slots.length !== 6 ||
@@ -191,16 +224,20 @@ Deno.serve(async (req) => {
 
   // rate limit: 30 document reads per owner over 24 h ('auto' counts as a
   // timetable read: ai_calls.kind keeps its three values)
-  const callKind = kind === "exams" ? "exams" : "timetable";
+  // a revision photo counts as a Campy call (80 a day, with the chat)
+  const notes = kind === "notes";
+  const callKind = notes ? "campy" : kind === "exams" ? "exams" : "timetable";
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count, error: countError } = await supabase
     .from("ai_calls")
     .select("id", { count: "exact", head: true })
     .eq("owner", user.id)
-    .in("kind", ["timetable", "exams"])
+    .in("kind", notes ? ["campy"] : ["timetable", "exams"])
     .gte("created_at", since);
   if (countError) return fail("llm");
-  if ((count ?? 0) >= QUOTA_PER_DAY) return json({ unreadable: true, error: "quota" }, 429);
+  if ((count ?? 0) >= (notes ? 80 : QUOTA_PER_DAY)) {
+    return json({ unreadable: true, error: "quota" }, 429);
+  }
 
   // the student's own file, read with their JWT (storage RLS applies)
   const { data: blob, error: dlError } = await supabase.storage.from("user-files").download(path);
@@ -220,7 +257,7 @@ Deno.serve(async (req) => {
     `Si un champ est illisible ou absent, mets null. Ne devine jamais. ` +
     `Les salles possibles sont: ${(rooms as string[]).join(", ")}. ` +
     `Les créneaux sont: ${(slots as string[][]).map((s) => s.join("–")).join(", ")}.`;
-  const instruction = kind !== "auto" ? base : `${base} ` +
+  const instruction = notes ? NOTES_INSTRUCTION : kind !== "auto" ? base : `${base} ` +
     `Détermine si le document est un emploi du temps ou un calendrier d'examens, et le groupe s'il est écrit. ` +
     `Lis uniquement le groupe ${group}. ` +
     `Recopie le nom de la salle exactement comme il est écrit, même s'il n'est pas dans la liste. ` +
@@ -241,7 +278,9 @@ Deno.serve(async (req) => {
           generationConfig: {
             temperature: 0,
             responseMimeType: "application/json",
-            responseSchema: kind === "auto"
+            responseSchema: notes
+              ? NOTES
+              : kind === "auto"
               ? AUTO
               : SCHEMAS[kind as "timetable" | "exams"],
           },
@@ -266,6 +305,7 @@ Deno.serve(async (req) => {
         unreadable: parsed.unreadable,
         entries: parsed.entries?.length ?? 0,
         exams: parsed.exams?.length ?? 0,
+        questions: parsed.questions?.length ?? 0,
       }),
     );
     return json(parsed);
