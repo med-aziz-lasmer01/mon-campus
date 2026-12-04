@@ -108,10 +108,12 @@ abstract final class Tpl {
   // Accueil
   static String des(String t) => 'Dès $t';
   // Maintenant
-  static String bonjour(String p) => 'Bonjour, $p.';
+  static String bonjour(String p) => p.isEmpty ? 'Bonjour.' : 'Bonjour, $p.';
   static String taDecisionDes(String t) => 'Ta décision · dès $t';
+  static String ligneProchain(Day d) =>
+      'Ligne du jour · prochain jour de cours : ${F.dayCaps(d)}';
   static String merciSignale(String p, String room) =>
-      'Merci, $p — $room signalée.';
+      p.isEmpty ? 'Merci — $room signalée.' : 'Merci, $p — $room signalée.';
   static String why(int min, String mat, String chap) =>
       '`$min min` · $mat · $chap';
   static String whyQuestions(int n, int? p) =>
@@ -152,6 +154,13 @@ abstract final class Tpl {
   // Sheet
   static String sheetVerif(String t) => 'Vérifiée sur place · $t';
   static const sheetEdt = "Libre selon l'emploi du temps";
+
+  /// No booking in the timetables the app has: not every group, not checked.
+  static const libreConnus =
+      'libre selon les emplois du temps connus, non vérifiée sur place';
+  static const sheetConnus = 'Libre selon les emplois du temps connus';
+  static const corpsConnus =
+      "Non vérifiée sur place : les emplois du temps de tous les groupes ne sont pas connus. Fais un relevé en arrivant.";
   static String sheetMe(String t) => 'Vérifiée par toi · $t';
   static const sheetRep = "Signalée occupée · à l'instant";
   static String sheetSoon(String t) => 'Réservée bientôt · $t';
@@ -174,7 +183,7 @@ abstract final class Tpl {
   // Toasts
   static String direction(String room, int min) => 'Direction $room · $min min';
   static String directionBonne(String room, String p) =>
-      'Direction $room · bonne révision, $p';
+      'Direction $room · bonne révision${p.isEmpty ? '' : ', $p'}';
   static String verifieeParToi(String room, String t) =>
       '$room · Vérifiée par toi · $t';
   static String pageAjoutee(String m, int n) =>
@@ -275,7 +284,10 @@ abstract final class Tpl {
     bool conflit,
   ) =>
       '$jour · ${V(type, 'type')} $mat · ${V(slot, 'créneau')}${conflit ? ' · conflit' : ''} · lu dans ton document · à vérifier';
-  static String resumeId(String p, String g) => '$p · $g';
+  static String resumeId(String p, String g) =>
+      [p, g].where((x) => x.isNotEmpty).join(' · ');
+  static String groupeDetecte(String g) =>
+      'Groupe détecté dans le document : $g';
   static String resumeN(int n, int m) =>
       '$n cours · $m examen${m > 1 ? 's' : ''}';
   static String champs(int k) =>
@@ -360,7 +372,6 @@ abstract final class L {
   static const acMatiere = 'matière';
   static const acContenu = 'contenu';
   static const acReleveConflit = "relevé contredit l'emploi";
-  static const acCrowdConflit = 'relevés contradictoires';
   static const acPageRevision = 'page à réviser';
   static const acDateLimite = 'date limite';
 }

@@ -294,6 +294,10 @@ class RoomSheet extends StatelessWidget {
         Tpl.sheetEdt,
         Tpl.libreEdt,
       ),
+      RoomStatus.ok when st.okSource(n, t) == OkSource.known => (
+        Tpl.sheetConnus,
+        Tpl.corpsConnus,
+      ),
       RoomStatus.ok => (
         Tpl.sheetVerif(svt),
         eod
@@ -365,8 +369,6 @@ class RoomSheet extends StatelessWidget {
           Text(body, style: T.body(16)),
           if (st.releveConflict(n, t))
             Tx(AC(L.acReleveConflit), style: T.body(14)),
-          if (st.crowdConflict(n, t))
-            Tx(AC(L.acCrowdConflit), style: T.body(14)),
           // relevé: the current slot only
           if (slotAt(slots, t.min) != null)
             Semantics(

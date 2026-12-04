@@ -32,7 +32,11 @@ class DayLineModel {
     required this.past,
     required this.foot,
     required this.aria,
+    this.preview,
   });
+
+  /// Set when the line is not today's now: the day it shows (no now-dot).
+  final Day? preview;
   final List<DlSeg> segs;
   final List<DlTime> times;
   final double nowX, past;
@@ -43,7 +47,12 @@ class DayLineModel {
 }
 
 /// Port of dayline(room): current class → green break → next class.
-DayLineModel dayline(StudentDay day, Wall now, String? room) {
+DayLineModel dayline(
+  StudentDay day,
+  Wall now,
+  String? room, {
+  bool preview = false,
+}) {
   final slots = day.slots;
   final cur = day.inProgress(now);
   final a0 = cur == null ? now.min : cur.startMin(slots);
@@ -56,9 +65,7 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
   final complete = day.complete(now.day);
   final free = next == null && complete;
   final unknown = next == null && !complete;
-  final b0 = next != null
-      ? next.startMin(slots)
-      : math.max(slots.last.end, a1);
+  final b0 = next != null ? next.startMin(slots) : math.max(slots.last.end, a1);
   final segs = <DlSeg>[];
   final span = <int>[];
   if (cur != null) {
@@ -125,8 +132,9 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
     segs: out,
     times: times,
     nowX: nowX,
-    past: past,
+    past: preview ? 0 : past,
     foot: foot,
     aria: 'Ligne du jour : $aria',
+    preview: preview ? now.day : null,
   );
 }

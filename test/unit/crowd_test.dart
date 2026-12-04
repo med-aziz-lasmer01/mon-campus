@@ -54,15 +54,13 @@ void main() {
     },
   );
 
-  test('two students disagree → no recommendation, À CONFIRMER', () async {
+  test('two students disagree → the latest relevé wins', () async {
     final (app, _) = await withCrowd([
-      row('a', 'Salle 7', 'free'),
-      row('b', 'Salle 7', 'occupied'),
+      row('a', 'Salle 7', 'free', at: '09:40'),
+      row('b', 'Salle 7', 'occupied', at: '09:52'),
     ]);
-    expect(app.st.crowdConflict('Salle 7', app.now), isTrue);
-    expect(app.st.status('Salle 7', app.now), RoomStatus.nv);
-    expect(app.decRoom, isNull);
-    expect(app.trustTxt('Salle 7'), AC(L.acCrowdConflit));
+    expect(app.st.status('Salle 7', app.now), RoomStatus.occ);
+    expect(app.decRoom, isNot('Salle 7'));
     app.dispose();
   });
 
@@ -81,8 +79,7 @@ void main() {
 
   test('a relevé from another slot is ignored', () async {
     final (app, _) = await withCrowd([row('a', 'Salle 7', 'free', slot: 1)]);
-    expect(app.st.okSource('Salle 7', app.now), isNull);
-    expect(app.decRoom, isNull);
+    expect(app.st.okSource('Salle 7', app.now), OkSource.known);
     app.dispose();
   });
 

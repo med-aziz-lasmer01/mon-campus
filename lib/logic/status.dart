@@ -61,9 +61,10 @@ class Releve {
 }
 
 /// Why a room is "ok": proven by a survey of this slot, by a relevé of the
-/// student in this slot, or by complete timetables.
+/// student in this slot, or by complete timetables. [known] = no booking in
+/// the timetables the app has (not all groups), not checked on site.
 /// ([crowd] = another student's relevé, shared through the cloud.)
-enum OkSource { survey, releve, crowd, timetable }
+enum OkSource { survey, releve, crowd, timetable, known }
 
 class StatusEngine {
   StatusEngine(
@@ -89,21 +90,14 @@ class StatusEngine {
     ];
   }
 
-  /// Students disagree (free and occupied in the same slot): never
-  /// recommended, shown "[À CONFIRMER · relevés contradictoires]".
-  bool crowdConflict(String room, Wall t) {
-    if (releveFor(room, t) != null) return false; // your own relevé wins
-    final c = crowdFor(room, t);
-    return c.any((r) => r.free) && c.any((r) => !r.free);
-  }
-
-  /// The latest crowd relevé of [room] this slot (no own relevé, no
-  /// disagreement), or null.
+  /// The latest crowd relevé of [room] this slot, when it is newer than the
+  /// student's own one, or null: the latest relevé wins.
   Releve? crowdUsed(String room, Wall t) {
-    if (releveFor(room, t) != null || crowdConflict(room, t)) return null;
     final c = crowdFor(room, t);
     if (c.isEmpty) return null;
-    return c.reduce((a, b) => b.min >= a.min ? b : a);
+    final last = c.reduce((a, b) => b.min >= a.min ? b : a);
+    final own = _ownFor(room, t);
+    return own != null && own.min >= last.min ? null : last;
   }
 
   /// Occupied only because of other students' relevés.
@@ -127,8 +121,15 @@ class StatusEngine {
   /// The student's relevés (any day): only the one of the current slot counts.
   final List<Releve> releves;
 
-  /// The latest relevé of [room] in the slot of [t].
+  /// The student's own relevé of [room] this slot, unless another student's
+  /// is newer.
   Releve? releveFor(String room, Wall t) {
+    final own = _ownFor(room, t);
+    if (own == null) return null;
+    return crowdFor(room, t).any((c) => c.min > own.min) ? null : own;
+  }
+
+  Releve? _ownFor(String room, Wall t) {
     final s = slotAt(slots, t.min);
     if (s == null) return null;
     for (final r in releves.reversed) {
@@ -208,7 +209,6 @@ class StatusEngine {
       if (!r.free) return null;
       if (!releveConflict(room, t)) return OkSource.releve;
     }
-    if (crowdConflict(room, t)) return null;
     final c = crowdUsed(room, t);
     final s = slotAt(slots, t.min);
     if (c != null && s != null) {
@@ -218,8 +218,15 @@ class StatusEngine {
     if (campus.timetablesComplete[t.day.weekday] == true) {
       return OkSource.timetable;
     }
-    return null;
+    // no data at all for this room right now → non vérifiée
+    if (s == null || (sv?.unverified.contains(room) ?? false)) return null;
+    return _timetableKnown(t.day.weekday) ? OkSource.known : null;
   }
+
+  /// A timetable the app has holds courses that day.
+  bool _timetableKnown(int weekday) =>
+      campus.timetable.any((e) => e.weekday == weekday) ||
+      userOcc.any((e) => e.weekday == weekday);
 
   /// §6.2 — rules applied in order: rep, me, occ, soon, ok, nv.
   RoomStatus status(String room, Wall t) {
@@ -233,9 +240,6 @@ class StatusEngine {
         (r != null && !r.free && !_verifiedFree(room, t)) ||
         occByCrowd(room, t)) {
       return RoomStatus.occ;
-    }
-    if (crowdConflict(room, t) && !_verifiedFree(room, t)) {
-      return RoomStatus.nv; // students disagree: not recommended
     }
     final ok = okSource(room, t);
     if (ok != null && bookingNext(room, t) != null) return RoomStatus.soon;

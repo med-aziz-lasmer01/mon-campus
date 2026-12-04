@@ -73,7 +73,7 @@ void main() {
   }
 
   testWidgets(
-    'a day without data (Fri 4 Dec 10:00): placeholders fit everywhere',
+    'a day without data (Sun 6 Dec 10:00): placeholders fit everywhere',
     (t) async {
       final handle = t.ensureSemantics();
       for (final scale in [1.0, 1.3]) {
@@ -81,14 +81,14 @@ void main() {
           t,
           size: const Size(360, 640),
           textScale: scale,
-          clock: FixedClock(DateTime(2026, 12, 4, 10, 0)),
+          clock: FixedClock(DateTime(2026, 12, 6, 10, 0)),
         );
         for (final n in [1, 2, 4, 5, 6, 7]) {
           app.show(n, anim: false);
           await t.pump();
           await settle(t);
           expect(t.takeException(), isNull, reason: 'screen $n ×$scale');
-          checkText(t, 'fri $n');
+          checkText(t, 'sun $n');
           await expectLater(t, meetsGuideline(androidTapTargetGuideline));
         }
         expect(app.decRoom, isNull);

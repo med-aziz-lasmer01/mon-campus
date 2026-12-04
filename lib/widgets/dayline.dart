@@ -121,61 +121,62 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: m.nowX / 100 * bc.maxWidth - 4,
-                          top: -9,
-                          bottom: -9,
-                          child: Opacity(
-                            opacity: _iv(1250, 120),
-                            child: SizedBox(
-                              width: 2,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned.fill(
-                                    child: Container(color: K.ink),
-                                  ),
-                                  Positioned(
-                                    top: -7,
-                                    left: -5,
-                                    child: Transform.scale(
-                                      scale: _iv(1250, 260, K.spring),
-                                      child: Container(
-                                        width: 12,
-                                        height: 12,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: K.orange,
-                                          border: Border.all(
-                                            color: K.ink,
-                                            width: 1.5,
-                                          ),
-                                          boxShadow:
-                                              _pulse.value > 0 &&
-                                                  _pulse.value < .7
-                                              ? [
-                                                  BoxShadow(
-                                                    color: K.orange.withValues(
-                                                      alpha:
-                                                          .6 *
-                                                          (1 -
-                                                              _pulse.value /
-                                                                  .7),
+                        if (m.preview == null)
+                          Positioned(
+                            left: m.nowX / 100 * bc.maxWidth - 4,
+                            top: -9,
+                            bottom: -9,
+                            child: Opacity(
+                              opacity: _iv(1250, 120),
+                              child: SizedBox(
+                                width: 2,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Positioned.fill(
+                                      child: Container(color: K.ink),
+                                    ),
+                                    Positioned(
+                                      top: -7,
+                                      left: -5,
+                                      child: Transform.scale(
+                                        scale: _iv(1250, 260, K.spring),
+                                        child: Container(
+                                          width: 12,
+                                          height: 12,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: K.orange,
+                                            border: Border.all(
+                                              color: K.ink,
+                                              width: 1.5,
+                                            ),
+                                            boxShadow:
+                                                _pulse.value > 0 &&
+                                                    _pulse.value < .7
+                                                ? [
+                                                    BoxShadow(
+                                                      color: K.orange.withValues(
+                                                        alpha:
+                                                            .6 *
+                                                            (1 -
+                                                                _pulse.value /
+                                                                    .7),
+                                                      ),
+                                                      spreadRadius:
+                                                          9 * _pulse.value / .7,
                                                     ),
-                                                    spreadRadius:
-                                                        9 * _pulse.value / .7,
-                                                  ),
-                                                ]
-                                              : null,
+                                                  ]
+                                                : null,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),

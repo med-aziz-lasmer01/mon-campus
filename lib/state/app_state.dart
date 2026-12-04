@@ -184,10 +184,14 @@ class AppState extends ChangeNotifier {
   /// The registered student (null before registration).
   StudentProfile? get sp => profiles.profile;
 
-  /// Prénom + groupe. Only read on screens shown after registration.
+  /// Prénom + groupe. Only read on screens shown after registration. No
+  /// prénom stays empty ("Bonjour."); no group yet is [À CONFIRMER].
   Profile get profile => sp == null
       ? Profile(acText(S.prenom), acText(S.groupe))
-      : Profile(sp!.prenom, sp!.groupe);
+      : Profile(sp!.prenom, sp!.groupe.isEmpty ? acText(S.groupe) : sp!.groupe);
+
+  /// The group as the server functions take it ("" = none yet).
+  String get groupId => sp?.groupe ?? '';
 
   CampusData? _mergedFor;
   StudentProfile? _mergedProfile;
@@ -298,15 +302,30 @@ class AppState extends ChangeNotifier {
       campus.announcements.any((a) => !user.readIds.contains(a.id));
   DayLineModel dayLine(String? room) => dayline(sday, now, room);
 
+  /// Outside teaching hours (or on a day without a decision): the line of the
+  /// next day with courses, labelled with that day. Null when no course is
+  /// known at all.
+  DayLineModel? get nextDayLine {
+    final t = now, first = campus.slots.first.start;
+    final day = t.min < first && sday.classes(t.day).isNotEmpty
+        ? t.day
+        : sday.nextDayWithClasses(t.day);
+    if (day == null) return null;
+    final at = Wall(day, first);
+    final d = DecisionEngine(campus, sday, st).decide(at);
+    // the break after the morning class, as the line shows it
+    return dayline(sday, at, d?.room, preview: true);
+  }
+
   /// Trust text of a room (Campy facts).
   String trustTxt(String n) {
     final t = now, s = st, sv = s.surveyFor(t);
     final svt = sv == null ? '' : F.hm(sv.at.min);
     if (s.releveConflict(n, t)) return AC(L.acReleveConflit);
-    if (s.crowdConflict(n, t)) return AC(L.acCrowdConflit);
     switch (s.status(n, t)) {
       case RoomStatus.ok:
         if (s.okSource(n, t) == OkSource.timetable) return Tpl.libreEdt;
+        if (s.okSource(n, t) == OkSource.known) return Tpl.libreConnus;
         if (s.okSource(n, t) == OkSource.releve) {
           return Tpl.releveParToi(F.hm(s.releveFor(n, t)!.min));
         }
@@ -878,7 +897,7 @@ class AppState extends ChangeNotifier {
           .extract(
             (path: kept ?? doc.path, ext: doc.ext, mime: doc.mime),
             kind: 'notes',
-            group: profile.group,
+            group: groupId,
             rooms: campus.roomIds,
             slots: [
               for (final s in campus.slots) [F.hm(s.start), F.hm(s.end)],
@@ -978,7 +997,7 @@ class AppState extends ChangeNotifier {
       LlmReply reply;
       try {
         reply = await llm
-            .chat(history, profile.group, at, pack, retry: retry)
+            .chat(history, groupId, at, pack, retry: retry)
             .timeout(llmTimeout);
       } catch (_) {
         reply = LlmReply.fail('timeout');

@@ -40,11 +40,12 @@ void main() {
     final c = st.counts(at(11, 30));
     expect([c.libres, c.occ], [13, 12]);
   });
-  test('11:50: Salle 4 occ, stale survey rooms nv', () {
+  test('11:50: Salle 4 occ, stale survey → only the known timetables', () {
     final st = StatusEngine(campus);
     expect(st.status('Salle 4', at(11, 50)), RoomStatus.occ);
-    expect(st.status('Salle 7', at(11, 50)), RoomStatus.nv);
-    expect(st.status('Salle 2', at(11, 50)), RoomStatus.nv);
+    for (final r in ['Salle 7', 'Salle 2']) {
+      expect(st.okSource(r, at(11, 50)), OkSource.known, reason: r);
+    }
   });
   test('day without timetable → no decision room', () {
     final d = DecisionEngine(

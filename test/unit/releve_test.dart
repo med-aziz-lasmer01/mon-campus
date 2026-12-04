@@ -15,11 +15,11 @@ import '../helpers.dart';
 FixedClock sat() => FixedClock(DateTime(2026, 12, 5, 10, 0));
 
 void main() {
-  test('Sat 10:00 with no data → no decision room', () async {
+  test('Sat 10:00, no survey → free from the known timetables', () async {
     final app = await makeApp(clock: sat());
-    expect(app.decRoom, isNull);
+    expect(app.st.okSource(app.decRoom!, app.now), OkSource.known);
     // Amphi: Cr Proba et statistique (SI2-Gr1, Sat slot 1)
-    expect([app.counts.occ, app.counts.nv], [1, 25]);
+    expect([app.counts.occ, app.counts.nv], [1, 0]);
     app.dispose();
   });
 
@@ -33,7 +33,7 @@ void main() {
       expect(app.trustTxt('Salle 7'), 'relevé par toi · 10:00');
       // never extended beyond the current slot
       expect(F.hm(app.st.freeUntil('Salle 7', app.now)!), '10:00');
-      expect([app.counts.libres, app.counts.nv], [1, 24]);
+      expect([app.counts.libres, app.counts.nv], [25, 0]);
       // Campy uses the same StatusEngine
       final a = (app.ai as LocalAiClient).route(
         'wyn n3adi taw',
@@ -50,7 +50,7 @@ void main() {
     app.user.releves
       ..add(Releve('Salle 7', const Day(2026, 12, 5), 1, true, 10 * 60 + 30))
       ..add(Releve('Salle 8', const Day(2026, 12, 4), 0, true, 9 * 60));
-    expect(app.decRoom, isNull);
+    expect(app.st.okSource('Salle 7', app.now), OkSource.known);
     expect(app.st.releveFor('Salle 7', app.now), isNull);
     app.dispose();
   });

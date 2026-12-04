@@ -32,8 +32,10 @@ class HomeScreen extends StatelessWidget {
     final page = app.revPage;
     final sv = app.survey;
     final svt = sv == null ? null : F.hm(sv.at.min);
-    final verified = room != null && app.st.okSource(room, d!.freeFrom) != null;
+    final source = room == null ? null : app.st.okSource(room, d!.freeFrom);
+    final verified = source == OkSource.survey;
     final ex = app.nearestExam;
+    final nextLine = d == null ? app.nextDayLine : null;
     final rel =
         room == null || app.st.okSource(room, d!.freeFrom) != OkSource.releve
         ? null
@@ -58,6 +60,8 @@ class HomeScreen extends StatelessWidget {
                       )
                     : (svt != null && verified
                           ? Tpl.verifieeTrust(svt)
+                          : source == OkSource.known
+                          ? Tpl.libreConnus
                           : Tpl.libreEdt),
               ),
               Expanded(
@@ -145,7 +149,12 @@ class HomeScreen extends StatelessWidget {
                 ),
             ],
           ),
-          if (d != null) DayLine(app.dayLine(room)),
+          if (d != null)
+            DayLine(app.dayLine(room))
+          else if (nextLine != null) ...[
+            Label(Tpl.ligneProchain(nextLine.preview!)),
+            DayLine(nextLine),
+          ],
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 4,

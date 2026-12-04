@@ -315,7 +315,13 @@ class _CampyScreenState extends State<CampyScreen> {
 
   /// A Campy message: plain text, nothing else. A model answer is its own
   /// sentence; a deterministic one is its sentence and the app's lines.
-  Widget _ans(String? q, Custom? custom, bool fresh, {String? key, Answer? frozen}) {
+  Widget _ans(
+    String? q,
+    Custom? custom,
+    bool fresh, {
+    String? key,
+    Answer? frozen,
+  }) {
     final style = T.body(16, w: FontWeight.w500, h: 1.45);
     Widget body;
     if (custom != null) {
@@ -333,10 +339,7 @@ class _CampyScreenState extends State<CampyScreen> {
             : TextDirection.ltr,
         child: SizedBox(
           width: double.infinity,
-          child: Tx(
-            [a.dj, if (!a.ai) ...a.facts].join('\n'),
-            style: style,
-          ),
+          child: Tx([a.dj, if (!a.ai) ...a.facts].join('\n'), style: style),
         ),
       );
     }
