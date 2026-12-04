@@ -10,6 +10,7 @@ import 'package:mon_campus/state/app_state.dart';
 
 import '../fixtures/onboarding_states.dart';
 import '../fixtures/presets.dart';
+import '../fixed_clock.dart';
 import '../fixtures/register.dart';
 
 Answer ask(AppState app, String q) =>
@@ -170,6 +171,36 @@ void main() {
       // the student's own Wednesday: freeFrom = end of the class in progress
       expect(F.hm(app.decision!.freeFrom.min), '11:40');
       expect(ask(app, S.chips[1]).tool, Tpl.toolTonEdt);
+      app.dispose();
+    },
+  );
+
+  test(
+    'empty timetable, not skipped (SI2-Gr1): verified entries are used',
+    () async {
+      final app = await register('Aziz', 'SI2-Gr1');
+      expect(app.sp!.skipped.timetable, isFalse);
+      expect(app.sp!.timetable, isEmpty);
+      expect(app.merged.edtSource, EdtSource.verified);
+      expect(app.sday.classes(app.today).map((e) => e.label), [
+        'Conception',
+        'Ing. BD',
+      ]);
+      app.dispose();
+    },
+  );
+
+  test(
+    'a day without classes: next day with real entries, never guessed',
+    () async {
+      final app = await register(
+        'Aziz',
+        'SI2-Gr1',
+        clock: FixedClock(DateTime(2026, 12, 4, 10, 0)),
+      );
+      // Fri 4 Dec: nothing; next real entries: Wed 9 Dec (Thu 3 is past)
+      expect(app.sday.classes(app.today), isEmpty);
+      expect(F.dayCaps(app.sday.nextDayWithClasses(app.today)!), 'MER. 9 DÉC');
       app.dispose();
     },
   );

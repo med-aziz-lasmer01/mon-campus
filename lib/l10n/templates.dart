@@ -166,6 +166,7 @@ abstract final class Tpl {
   static String tombe(String? v) => 'Tombe souvent : ${V(v, 'anciens DS')}';
   static final String dateAC = 'date ${AC('date')}';
   static String prochainCreneau(String s) => 'Prochain créneau · $s';
+  static String prochainJour(String j) => 'Prochain jour avec cours : $j';
 
   static final String prochainAC = 'Prochain cours · ${AC('emploi du temps')}';
   static const prochainLead = 'Prochain cours';

@@ -95,15 +95,13 @@ Merged merge(CampusData c, StudentProfile? p) {
   if (p.timetable.isNotEmpty) {
     own = [for (final e in p.timetable) entryOf(e, g)];
     src = EdtSource.profile;
-  } else if (p.skipped.timetable) {
+  } else {
+    // nothing entered (skipped or not): the verified entries of the group
     own = [
       for (final e in c.timetable)
         if (e.group == g) e,
     ];
     src = own.isEmpty ? EdtSource.none : EdtSource.verified;
-  } else {
-    own = const [];
-    src = EdtSource.none;
   }
   final userOcc = [
     for (final e in p.timetable)

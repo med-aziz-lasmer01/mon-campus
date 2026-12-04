@@ -283,7 +283,14 @@ class CoursScreen extends StatelessWidget {
                 room: V(k.room, L.acSalle),
               ),
             ),
-          if (classes.isEmpty && !complete) const TbcBox(L.acEdt),
+          if (classes.isEmpty && !complete) ...[
+            const TbcBox(L.acEdt),
+            if (app.sday.nextDayWithClasses(today) case final d?)
+              Text(
+                Tpl.prochainJour(F.dayCaps(d)),
+                style: T.mono(14, w: FontWeight.w600),
+              ),
+          ],
           if (later.later.isEmpty && complete)
             Tx(
               Tpl.plusDeCours(

@@ -34,6 +34,15 @@ class StudentDay {
       (campus.groupDaysComplete[group]?.contains(d.weekday) ?? false) ||
       ownDays.contains(d.weekday);
 
+  /// The next day after [d] (within a week) that has at least one real entry.
+  Day? nextDayWithClasses(Day d) {
+    for (var i = 1; i <= 7; i++) {
+      final x = d.add(i);
+      if (classes(x).isNotEmpty) return x;
+    }
+    return null;
+  }
+
   /// Class in progress at [t] (now inside its slot), if any.
   TimetableEntry? inProgress(Wall t) {
     for (final e in classes(t.day)) {
