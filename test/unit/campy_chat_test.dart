@@ -114,6 +114,8 @@ void main() {
     expect(ex.dj, startsWith('You have '));
     expect(ex.facts, dj.facts, reason: 'campus data stays in French');
     expect(ex.tool, dj.tool);
+    final an = app.ai.route('any news?', ctx);
+    expect([an.key, an.dj], ['annonces', startsWith('2 announcements')]);
     final fr = app.ai.route('Quelle salle est libre ?', ctx);
     expect(fr.dj, isNot(startsWith('You')));
     app.dispose();

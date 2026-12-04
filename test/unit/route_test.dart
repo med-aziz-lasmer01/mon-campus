@@ -20,13 +20,27 @@ void main() {
     'win nqra lyoum': 'salles',
     'fama info jdida?': 'annonces',
     'info 3 fergha?': 'salles',
+    // step 4 · weights (taw / win / wyn = 0.5, wa9tech = 1, cours strong)
+    'chnowa 3andi taw?': 'cours',
+    'wa9tech yebda el cours?': 'cours',
+    'wyn n3adi': 'salles',
+    'taw': 'salles',
+    // English keywords
+    'is there a free room now?': 'salles',
+    'what do I have today?': 'cours',
+    'when is the algo exam?': 'examens',
+    'any news?': 'annonces',
+    'where can I study?': 'salles',
+    'my schedule tomorrow': 'cours',
     // not recognised → Campy IA
     'chkoun ynajem y3awenni fil revision?': 'none',
+    'chnowa a9rab 7aja lazemni nhadharlha?': 'none',
+    'kifeh net3allem java?': 'none',
   };
   for (final e in table.entries) {
     test('"${e.key}" → ${e.value}', () => expect(route(e.key), e.value));
   }
-  test('the 3 tool chips still route the same way', () {
+  test('the 3 former chip questions still route the same way', () {
     expect(
       [
         'Wa9tech el devoir ?',
