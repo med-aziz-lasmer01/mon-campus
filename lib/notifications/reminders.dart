@@ -80,11 +80,26 @@ DateTime? reminderAt(Exam e, String tag) {
   };
 }
 
-class LocalReminders implements Reminders {
-  LocalReminders(this.location);
-  final tz.Location location;
+/// The few calls of flutter_local_notifications the app makes — a seam so
+/// tests can check what is scheduled (and when) without a device.
+abstract class NotifPlugin {
+  Future<bool> init();
+  Future<void> requestPermission();
+  Future<bool> canScheduleExact();
+  Future<void> requestExact();
+  Future<void> cancel(int id);
+  Future<void> schedule(
+    int id,
+    tz.TZDateTime at, {
+    required String title,
+    required String body,
+    required bool exact,
+  });
+  Future<void> show(int id, {required String title, required String body});
+}
+
+class FlnPlugin implements NotifPlugin {
   final _p = FlutterLocalNotificationsPlugin();
-  bool _ready = false;
 
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -102,14 +117,64 @@ class LocalReminders implements Reminders {
       >();
 
   @override
+  Future<bool> init() async {
+    await _p.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_stat_mc'),
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Future<void> requestPermission() async =>
+      _android?.requestNotificationsPermission();
+
+  @override
+  Future<bool> canScheduleExact() async =>
+      await _android?.canScheduleExactNotifications() ?? true;
+
+  @override
+  Future<void> requestExact() async => _android?.requestExactAlarmsPermission();
+
+  @override
+  Future<void> cancel(int id) => _p.cancel(id: id);
+
+  @override
+  Future<void> schedule(
+    int id,
+    tz.TZDateTime at, {
+    required String title,
+    required String body,
+    required bool exact,
+  }) => _p.zonedSchedule(
+    id: id,
+    scheduledDate: at,
+    notificationDetails: _details,
+    androidScheduleMode: exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle,
+    title: title,
+    body: body,
+  );
+
+  @override
+  Future<void> show(int id, {required String title, required String body}) =>
+      _p.show(id: id, title: title, body: body, notificationDetails: _details);
+}
+
+/// Ids: exams 1000 + exam × 3 + tag, announcements 5000+, revisions 7000+.
+class LocalReminders implements Reminders {
+  LocalReminders(this.location, {NotifPlugin? plugin})
+    : _p = plugin ?? FlnPlugin();
+  final tz.Location location;
+  final NotifPlugin _p;
+  bool _ready = false;
+
+  @override
   Future<void> init() async {
     try {
-      await _p.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_mc'),
-        ),
-      );
-      _ready = true;
+      _ready = await _p.init();
     } catch (e) {
       debugPrint('notifications indisponibles: $e');
     }
@@ -118,25 +183,20 @@ class LocalReminders implements Reminders {
   @override
   Future<void> requestPermission() async {
     if (!_ready) return;
-    await _android?.requestNotificationsPermission();
+    await _p.requestPermission();
   }
 
   @override
   Future<bool> exactAllowed() async {
     if (!_ready) return true;
-    return await _android?.canScheduleExactNotifications() ?? true;
+    return _p.canScheduleExact();
   }
 
   @override
   Future<void> openExactSettings() async {
     if (!_ready) return;
-    await _android?.requestExactAlarmsPermission();
+    await _p.requestExact();
   }
-
-  Future<AndroidScheduleMode> _mode() async =>
-      (await _android?.canScheduleExactNotifications() ?? false)
-      ? AndroidScheduleMode.exactAllowWhileIdle
-      : AndroidScheduleMode.inexactAllowWhileIdle;
 
   tz.TZDateTime _tz(DateTime wall) => tz.TZDateTime(
     location,
@@ -155,9 +215,9 @@ class LocalReminders implements Reminders {
   ) async {
     if (!_ready) return;
     for (var i = 0; i < 64; i++) {
-      await _p.cancel(id: 1000 + i);
+      await _p.cancel(1000 + i);
     }
-    final mode = await _mode();
+    final exact = await _p.canScheduleExact();
     for (var i = 0; i < exams.length && i < 20; i++) {
       final e = exams[i];
       for (var t = 0; t < reminderTags.length; t++) {
@@ -165,11 +225,10 @@ class LocalReminders implements Reminders {
         final on = toggles[e.id]?[tag] ?? defaultToggles[tag]!;
         final at = reminderAt(e, tag);
         if (!on || at == null || !at.isAfter(now)) continue;
-        await _p.zonedSchedule(
-          id: 1000 + i * 3 + t,
-          scheduledDate: _tz(at),
-          notificationDetails: _details,
-          androidScheduleMode: mode,
+        await _p.schedule(
+          1000 + i * 3 + t,
+          _tz(at),
+          exact: exact,
           title: Tpl.rappelTitre(e.mat),
           body: Tpl.rappelCorps(
             tag,
@@ -184,10 +243,9 @@ class LocalReminders implements Reminders {
   Future<void> announce(Announcement a) async {
     if (!_ready) return;
     await _p.show(
-      id: 5000 + a.id.hashCode % 1000,
+      5000 + a.id.hashCode % 1000,
       title: Tpl.nouvelleAnnonce(a.title),
       body: a.body ?? acText(L.acContenu),
-      notificationDetails: _details,
     );
   }
 
@@ -199,11 +257,10 @@ class LocalReminders implements Reminders {
     required String body,
   }) async {
     if (!_ready) return;
-    await _p.zonedSchedule(
-      id: 7000 + id % 1000,
-      scheduledDate: _tz(at),
-      notificationDetails: _details,
-      androidScheduleMode: await _mode(),
+    await _p.schedule(
+      7000 + id % 1000,
+      _tz(at),
+      exact: await _p.canScheduleExact(),
       title: title,
       body: body,
     );
