@@ -240,7 +240,6 @@ class _CampyScreenState extends State<CampyScreen> {
         container: true,
         label: L.revision,
         child: NoteCard(
-          shadow: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
@@ -252,7 +251,7 @@ class _CampyScreenState extends State<CampyScreen> {
               Text(F.pages(app.capturedPages), style: T.title(20, h: 1.2)),
               Btn(
                 S.capturerPage,
-                
+                kind: BtnKind.hot,
                 wide: true,
                 minHeight: 56,
                 fontSize: 16,
@@ -276,8 +275,7 @@ class _CampyScreenState extends State<CampyScreen> {
           container: true,
           label: L.revision,
           child: NoteCard(
-            shadow: true,
-            child: Column(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
@@ -291,7 +289,7 @@ class _CampyScreenState extends State<CampyScreen> {
                 ),
                 Btn(
                   S.rivezli,
-                  
+                  kind: BtnKind.hot,
                   wide: true,
                   minHeight: 56,
                   fontSize: 16,
@@ -344,7 +342,6 @@ class _CampyScreenState extends State<CampyScreen> {
       k: k,
     ),
     EndItem() => NoteCard(
-      shadow: true,
       child: Semantics(
         liveRegion: true,
         child: Column(
@@ -393,16 +390,6 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
-  /// Times and room names of a fact in mono, the rest in Inter.
-  String _monoFact(String f) {
-    final names = [...app.campus.roomIds, ...app.roomTexts]
-      ..sort((a, b) => b.length - a.length);
-    final re = RegExp(
-      '⟦[^⟧]*⟧|(\\d{1,2}:\\d{2}|(?:${names.map(RegExp.escape).join('|')})(?![A-Za-z0-9]))',
-    );
-    return f.replaceAllMapped(re, (m) => m[1] == null ? m[0]! : '`${m[1]}`');
-  }
-
   Widget _ans(
     String? q,
     Custom? custom,
@@ -436,32 +423,30 @@ class _CampyScreenState extends State<CampyScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          if (a.ai)
-            _Reveal(
-              a.dj,
-              style: T.body(16, w: FontWeight.w500, h: 1.45),
-              rtl: a.lang.toLowerCase().startsWith('ar'),
-              animate: fresh && !app.reduceMotion,
-              onDone: _scrollThread,
-            )
-          else
-            Tx(a.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
+          // an Arabic reply reads right to left
+          Directionality(
+            textDirection: a.lang.toLowerCase().startsWith('ar')
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: SizedBox(
+              width: double.infinity,
+              child: Tx(
+                a.dj,
+                style: T.body(16, w: FontWeight.w500, h: 1.45),
+              ),
+            ),
+          ),
           if (a.ai && a.key != 'refuse')
             Text(
               a.general ? S.campyIaGeneral : S.campyIa,
-              style: T.body(14, w: FontWeight.w600, c: K.muted),
+              style: T.label(c: K.muted),
             ),
           if (a.facts.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                for (final f in a.facts)
-                  Tx(
-                    _monoFact(f),
-                    style: T.body(14, h: 1.4),
-                    mono: T.mono(14, w: FontWeight.w600, h: 1.4),
-                  ),
+                for (final f in a.facts) Tx(f, style: T.mono(14, h: 1.5)),
               ],
             ),
           for (final tool in [
@@ -542,8 +527,6 @@ class _CampyScreenState extends State<CampyScreen> {
       container: true,
       label: L.question(k),
       child: NoteCard(
-        // the live question is the screen's primary card
-        shadow: r == chat.round && k == chat.qk && !chat.quizDone,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
@@ -687,11 +670,12 @@ class _CampyScreenState extends State<CampyScreen> {
   // ------------------------------------------------------------ chip row + composer
   Widget _chipRow() {
     final kids = chat.chipRow == 'wa9f'
-        ? [ChipBtn(text: S.wa9f, fontSize: 14, onTap: app.wa9f)]
+        ? [ChipBtn(text: S.wa9f, fontSize: 12, onTap: app.wa9f)]
         : [
             if (chat.chipRow == 'ask')
               ChipBtn(
-                fontSize: 14,
+                or: true,
+                fontSize: 12,
                 text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
                 onTap: chat.paused ? app.kammel : app.raja3ni,
               ),
@@ -884,80 +868,6 @@ class _CampyScreenState extends State<CampyScreen> {
   }
 }
 
-/// A model reply appearing at ~20 ms per character (at once with
-/// reduce-motion). Screen readers get the whole sentence.
-class _Reveal extends StatefulWidget {
-  const _Reveal(
-    this.text, {
-    required this.style,
-    required this.rtl,
-    required this.animate,
-    required this.onDone,
-  });
-  final String text;
-  final TextStyle style;
-  final bool rtl, animate;
-  final VoidCallback onDone;
-  @override
-  State<_Reveal> createState() => _RevealState();
-}
-
-class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: 20 * widget.text.characters.length),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!widget.animate || Motion.reduceOf(context)) {
-      _c.value = 1;
-    } else if (_c.status == AnimationStatus.dismissed) {
-      _c.forward().then((_) {
-        if (mounted) widget.onDone();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: Semantics(
-      label: widget.text,
-      excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) {
-          final chars = widget.text.characters;
-          final n = (chars.length * _c.value).floor();
-          // the hidden rest keeps the card from jumping line by line
-          return Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: chars.take(n).toString()),
-                if (n < chars.length)
-                  TextSpan(
-                    text: chars.skip(n).toString(),
-                    style: const TextStyle(color: Color(0x00000000)),
-                  ),
-              ],
-            ),
-            style: widget.style,
-            textDirection: widget.rtl ? TextDirection.rtl : TextDirection.ltr,
-          );
-        },
-      ),
-    ),
-  );
-}
-
 /// `.verdict` — ✓ Juste / ✗ Pas tout à fait (Derja check).
 class VerdictMark extends StatelessWidget {
   const VerdictMark(this.ok, {super.key});
@@ -992,7 +902,7 @@ class VerdictMark extends StatelessWidget {
           ),
           Text(
             (ok ? S.juste : S.pasToutAFait).toUpperCase(),
-            style: T.body(14, w: FontWeight.w700),
+            style: T.mono(14, w: FontWeight.w700, ls: .56),
           ),
         ],
       ),
@@ -1116,7 +1026,7 @@ class _VerdictCardState extends State<_VerdictCard> {
                 if (!ok) ...[
                   Text(
                     S.manque,
-                    style: T.body(14, w: FontWeight.w600),
+                    style: T.mono(12, w: FontWeight.w600, ls: .48),
                   ),
                   for (final m in st.missing)
                     Container(
@@ -1146,6 +1056,7 @@ class _VerdictCardState extends State<_VerdictCard> {
                     color: K.paper,
                     border: Border.all(color: K.ink, width: 2),
                     borderRadius: BorderRadius.circular(K.r10),
+                    boxShadow: K.shadow,
                   ),
                   child: Row(
                     spacing: 8,

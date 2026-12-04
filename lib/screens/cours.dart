@@ -58,7 +58,8 @@ class CoursScreen extends StatelessWidget {
         child: NoteCard(
           dashed: !full,
           border: full ? K.ink : K.slate,
-          bw: 1.5,
+          bw: full ? 2 : 1.5,
+          shadow: false,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,63 +133,39 @@ class CoursScreen extends StatelessWidget {
                   Semantics(
                     label: S.prochainExamen,
                     container: true,
-                    // paper, orange frame and a 6px band: ink text only
                     child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       decoration: BoxDecoration(
-                        color: K.paper,
-                        border: Border.all(color: K.orange, width: 2),
+                        color: K.orange,
+                        border: Border.all(color: K.ink, width: 2),
                         borderRadius: BorderRadius.circular(K.r10),
                         boxShadow: K.shadow,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(K.r10 - 2),
-                        child: Stack(
-                          children: [
-                            const Positioned(
-                              left: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: 6,
-                              child: ColoredBox(color: K.orange),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 8, 16, 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: 8,
-                                children: [
-                                  Row(
-                                    spacing: 16,
-                                    children: [
-                                      MiniCal(first.date!.diff(today)),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              first.mat,
-                                              style: T.title(16, h: 1.2),
-                                            ),
-                                            Tx(
-                                              '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.where, 'salle')}${_tag(first, const {'date', 'time', 'room'})}',
-                                              style: m,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (first.time != null) _togs(first),
-                                  Tx(
-                                    Tpl.tombe(first.tombe),
-                                    style: T.mono(12, h: 1.4),
-                                  ),
-                                ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 8,
+                        children: [
+                          Row(
+                            spacing: 16,
+                            children: [
+                              MiniCal(first.date!.diff(today)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(first.mat, style: T.title(16, h: 1.2)),
+                                    Tx(
+                                      '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.where, 'salle')}${_tag(first, const {'date', 'time', 'room'})}',
+                                      style: m,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                          if (first.time != null) _togs(first),
+                          Tx(Tpl.tombe(first.tombe), style: T.mono(12, h: 1.4)),
+                        ],
                       ),
                     ),
                   ),
@@ -271,6 +248,7 @@ class CoursScreen extends StatelessWidget {
                                         width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(K.r6),
+                                      boxShadow: K.shadow2,
                                     ),
                                     child: Text(
                                       S.maintenantMk,

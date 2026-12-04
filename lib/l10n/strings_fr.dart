@@ -79,7 +79,7 @@ abstract final class S {
   static const erreurDonnees =
       "Données du campus illisibles. Réinstalle la dernière version de l'application.";
   static const campy = 'Campy';
-  static const campySub = 'tes notes + le campus';
+  static const campySub = 'tes notes + les données du campus';
   static const rivezli = 'Rivezli';
   static const wa9f = 'Wa9f';
   static const askPlaceholder = 'Es2el Campy…';
@@ -108,8 +108,6 @@ abstract final class S {
   static const barkFetet = '2 min fetet.';
   static const campyIa = 'Campy IA · données du campus';
   static const campyIaGeneral = 'Campy IA · réponse générale';
-  static const captureUnePage = 'Capture une page';
-  static const legIci = 'ICI · ta décision';
   static const campyLimite =
       "Campy IA : limite d'utilisation atteinte pour aujourd'hui. Réessaie plus tard.";
   static const campyOccupe =

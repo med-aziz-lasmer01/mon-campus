@@ -56,10 +56,8 @@ void main() {
     await t.tap(find.text('Zid fasserli'));
     await settle(t);
     expect(llm.calls, 2);
-    final arabic = t
-        .widgetList<RichText>(find.byType(RichText))
-        .where((w) => w.text.toPlainText() == 'راجع كل يوم.');
-    expect(arabic.single.textDirection, TextDirection.rtl);
+    final arabic = find.text('راجع كل يوم.', findRichText: true);
+    expect(Directionality.of(t.element(arabic.first)), TextDirection.rtl);
 
     reply = const LlmReply(kind: 'refuse', text: 'Ma n7kich 3al sport.');
     app.ask('chkoun rbe7 el match?');

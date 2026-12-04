@@ -19,7 +19,6 @@ class RoomTile extends StatelessWidget {
     this.border = K.ink,
     this.dashed = false,
     this.shadow = 0,
-    this.bw = 1.5,
     this.decorationImage,
     this.badges = const [],
     this.toggled,
@@ -29,7 +28,7 @@ class RoomTile extends StatelessWidget {
   final bool selected, dashed;
   final bool? toggled;
   final Color color, fg, border;
-  final double shadow, bw;
+  final double shadow;
   final CustomPainter? decorationImage;
   final List<Widget> badges;
 
@@ -44,7 +43,6 @@ class RoomTile extends StatelessWidget {
     border: border,
     dashed: dashed,
     shadow: shadow,
-    bw: bw,
     padding: EdgeInsets.zero,
     minHeight: 0,
     minWidth: 0,

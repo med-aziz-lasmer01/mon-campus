@@ -100,9 +100,9 @@ class Press extends StatefulWidget {
     this.onTap,
     this.color = K.paper,
     this.border = K.ink,
-    this.bw = 1.5,
+    this.bw = 2,
     this.radius = K.r10,
-    this.shadow = 0,
+    this.shadow = 3,
     this.dashed = false,
     this.padding = EdgeInsets.zero,
     this.minHeight = 48,
@@ -243,7 +243,6 @@ class Btn extends StatelessWidget {
     this.child,
     this.label,
     this.width,
-    this.raised,
   });
   final String text;
   final VoidCallback? onTap;
@@ -253,13 +252,8 @@ class Btn extends StatelessWidget {
   final Widget? child;
   final String? label;
   final double? width;
-
-  /// 2px border + 3px hard shadow: by default only the primary button
-  /// (secondary buttons are flat with a 1.5px border).
-  final bool? raised;
   @override
   Widget build(BuildContext context) {
-    final up = raised ?? kind != BtnKind.sec;
     final (bg, fg) = switch (kind) {
       BtnKind.pri => (K.ink, K.paper),
       BtnKind.sec => (K.paper, K.ink),
@@ -272,8 +266,7 @@ class Btn extends StatelessWidget {
       label: label,
       color: enabled ? bg : null,
       border: enabled ? K.ink : K.muted,
-      bw: up ? 2 : 1.5,
-      shadow: enabled && up ? 3 : 0,
+      shadow: enabled ? 3 : 0,
       minHeight: minHeight,
       padding: EdgeInsets.symmetric(horizontal: width == null ? 16 : 0),
       child:
@@ -356,6 +349,7 @@ class ChipBtn extends StatelessWidget {
     color: or ? K.orange : K.paper,
     bw: or ? 2 : 1.5,
     radius: K.r6,
+    shadow: or ? 3 : 0,
     padding: padding,
     child:
         child ??
@@ -390,28 +384,17 @@ class Toggle extends StatelessWidget {
     onTap: onTap,
     enabled: enabled,
     toggled: enabled ? on : false,
-    color: null,
-    noBorder: true,
+    color: on && enabled ? K.ink : null,
+    border: enabled ? K.ink : K.muted,
+    shadow: 0,
     minWidth: 64,
-    child: Container(
-      height: 40,
-      constraints: const BoxConstraints(minWidth: 64),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: on && enabled ? K.ink : null,
-        border: Border.all(color: enabled ? K.ink : K.muted, width: 1.5),
-        borderRadius: BorderRadius.circular(K.r10),
-      ),
-      child: Center(
-        widthFactor: 1,
-        child: Text(
-          text,
-          style: T.mono(
-            fontSize,
-            w: FontWeight.w700,
-            c: !enabled ? K.muted : (on ? K.paper : K.ink),
-          ),
-        ),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: Text(
+      text,
+      style: T.mono(
+        fontSize,
+        w: FontWeight.w700,
+        c: !enabled ? K.muted : (on ? K.paper : K.ink),
       ),
     ),
   );
@@ -447,7 +430,7 @@ class SwitchBtn extends StatelessWidget {
             width: 48,
             height: 28,
             decoration: BoxDecoration(
-              color: on ? K.ink : K.paper,
+              color: on ? K.green : K.paper,
               border: Border.all(color: K.ink, width: 2),
               borderRadius: BorderRadius.circular(28),
             ),
@@ -481,8 +464,8 @@ class NoteCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.bw,
-    this.shadow = false,
+    this.bw = 2,
+    this.shadow = true,
     this.dashed = false,
     this.border = K.ink,
     this.color = K.paper,
@@ -490,9 +473,7 @@ class NoteCard extends StatelessWidget {
   });
   final Widget child;
   final EdgeInsets padding;
-  /// Defaults to 2px for the screen's primary card ([shadow]), else 1.5px.
-  final double? bw;
-  final double radius;
+  final double bw, radius;
   final bool shadow, dashed;
   final Color border, color;
   @override
@@ -502,9 +483,7 @@ class NoteCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(radius),
-        border: dashed
-            ? null
-            : Border.all(color: border, width: bw ?? (shadow ? 2 : 1.5)),
+        border: dashed ? null : Border.all(color: border, width: bw),
         boxShadow: shadow ? K.shadow : null,
       ),
       child: child,
@@ -513,7 +492,7 @@ class NoteCard extends StatelessWidget {
         ? CustomPaint(
             foregroundPainter: DashedPainter(
               color: border,
-              width: bw ?? 1.5,
+              width: bw,
               radius: radius,
             ),
             child: c,
@@ -677,12 +656,10 @@ class TrustBadge extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: K.paper,
+        color: check ? K.green : K.paper,
         borderRadius: BorderRadius.circular(K.r6),
         border: switch (s) {
-          RoomStatus.soon ||
-          RoomStatus.ok ||
-          RoomStatus.me => Border.all(color: K.green, width: 2),
+          RoomStatus.soon => Border.all(color: K.green, width: 2),
           RoomStatus.nv => null,
           _ => Border.all(color: K.ink, width: 2),
         },
@@ -693,7 +670,7 @@ class TrustBadge extends StatelessWidget {
               style: T.mono(
                 size < 20 ? 12 : 14,
                 w: FontWeight.w700,
-                c: K.ink,
+                c: K.white,
                 h: 1,
               ),
             )
@@ -734,8 +711,8 @@ class TrustBadge extends StatelessWidget {
               height: 11,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: K.paper,
-                border: Border.all(color: K.orange, width: 2),
+                color: K.orange,
+                border: Border.all(color: K.ink, width: 1.5),
               ),
             ),
           ),
