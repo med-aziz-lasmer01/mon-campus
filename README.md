@@ -205,10 +205,10 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 In the Cours and Examens steps, in this order:
 
 1. « Importer » the verified timetable of the group (when `campus.json` has one).
-2. « Importer mon document »: PDF (file picker), Photo (camera) or Capture d'écran (gallery).
+2. « Importer mon document »: a sheet with ONE choice, « GALERIE » (the photo library: a photo or a screenshot of the document). No camera, no PDF. The sheet closes with « Annuler » or by pulling its handle down.
 3. « Saisir à la main »: the manual form, unchanged.
 
-- **Flow:** the file is copied locally, then uploaded to `user-files/<uid>/{pdf|img}_{timetable|exam}/<local_id>.<ext>` with a `files` row (awaited). Then the Edge Function `doc-extract` reads it with Gemini: temperature 0, 30 s, JSON schema, « Ne devine jamais ». The thinking scribble shows while it reads.
+- **Flow:** the file is copied locally, then uploaded to `user-files/<uid>/img_{timetable|exam}/<local_id>.<ext>` with a `files` row (awaited). Then the Edge Function `doc-extract` reads it with Gemini: temperature 0, 30 s, JSON schema, « Ne devine jamais ». The thinking scribble shows while it reads.
 - **Validation in Dart** (`lib/logic/doc_import.dart`), before anything is shown:
   - weekday 1–6;
   - the start time must be one of the 6 slot starts, else slot `null` + flagged;
@@ -240,21 +240,22 @@ In the Cours and Examens steps, in this order:
 
 ## Campy IA
 
-Campy = deterministic router + tools; Gemini (server-side, key never in the app) only for questions the router doesn't recognise; every AI reply checked against the campus facts; offline = router only.
+Campy = a plain chatbot (messages + composer, no suggestion chips; the MC app icon is its avatar). Deterministic router + tools first; a bare greeting gets a deterministic reply in its language; Gemini (server-side, key never in the app) only for the rest; every AI reply checked against the campus facts; offline = router only.
 
 - **Flow** (`lib/state/app_state.dart` · `_answerAsk`):
-  1. `route(q)` hits → the existing deterministic answer; the model is not called.
+  1. `route(q)` hits → the existing deterministic answer; the model is not called. English questions get English wording (`lib/l10n/strings_en.dart`), same facts; the campus data stays in French. A message that is only a greeting (aslema, ahla, selem, saha, marhaba · bonjour, salut, bonsoir, coucou · hello, hi, hey) → « Aslema! Chnowa t7eb ta3ref 3al campus? » / « Bonjour ! Que veux-tu savoir sur le campus ? » / « Hello! What do you want to know about the campus? », no model call.
   2. Otherwise, when the cloud config is present, the device is online and the anonymous session exists, the app sends `{q, group, facts}` to the Edge Function `campy-ask`. The facts are at most 40, with stable ids (`dec:now`, `cal:now`, `salles:counts`, `salle:Salle 7`, `cours:wd3s0`, `ex:algo`, `ann:a1`), built from the same engines as the screens; a null field is written `[À CONFIRMER]`. Never the name, photos, notes, profile or Campy history.
-  3. The reply is checked by `lib/ai/llm_guard.dart`. The intent must be known and every `fact_id` must exist in the pack. Every time, number, date, room name and subject name in the sentence must appear in the cited facts. Otherwise the reply is rejected.
-  4. **Accepted:** the existing answer card shows the model's sentence. The facts listed are the app's own text for the cited ids, never the model's. The card has the tool chip and the action button of that intent, plus « Campy IA · vérifié sur les données ». **Rejected with a valid intent:** the deterministic answer for that intent. **Otherwise** (none, error, quota, timeout of 9 s, offline): « Ma na3rafch. Je réponds seulement avec les données du campus. »
+  3. The model answers in the user's language with `intent` = `campus` (from the facts, cited), `general` (greeting, culture, advice, motivation; may cite nothing) or `none`.
+  4. The reply is checked by `lib/ai/llm_guard.dart`, for both intents. Every `fact_id` must exist in the pack (a campus reply needs at least one). Every time, number, date, room name and subject name in the sentence must appear in the cited facts; a room outside the 26 is rejected. Each room mention is judged by the words next to it (3 tokens, same clause): next to « fergha / libre / emchi / rou7 / a9ra / nqra » it must be ok/me; a room that isn't free passes only with a negation next to it (« mouch fergha », « réservée »…) or as a plain mention backed by a cited course/exam fact. « S1 » and « salle d'info » are not rooms.
+  5. **campus accepted:** the answer card shows the model's sentence, the app's own text for the cited facts, the tool chip and action of the most cited tool, and « Campy IA · vérifié sur les données ». **general accepted:** the sentence with « Campy IA » only (no tool chip). **campus rejected** with valid facts: the deterministic answer of that tool. **Otherwise** (none, error, quota, timeout of 9 s, offline): « Ma na3rafch. Je réponds seulement avec les données du campus. »
 - QUIZ and EKTEB never call the model; grading stays deterministic.
-- Each turn goes to `campy_messages` through the outbox, with `meta: {llm, accepted, fact_ids}`.
+- Each turn goes to `campy_messages` through the outbox, with `meta: {llm, accepted, fact_ids, intent}`. The table's `tool` check is unchanged (no new migration): greetings and general replies are stored with `tool = 'none'`.
 - **Server** (`supabase/`):
   - `migrations/20261205000000_ai_calls.sql`: the `ai_calls` table, RLS (owner select + insert), index `(owner, created_at)`.
   - `functions/campy-ask/index.ts`:
     - requires the user JWT (401 otherwise);
     - allows 40 `campy` calls per owner per 24 h (otherwise 429 `{"error":"quota"}`);
-    - calls Gemini `generateContent` with temperature 0.2, an 8 s timeout and a JSON schema `{intent, dj, fact_ids}`;
+    - calls Gemini `generateContent` with the multilingual system instruction, temperature 0.3, an 8 s timeout and a JSON schema `{intent: campus|general|none, dj, fact_ids}`;
     - returns `{"intent":"none","dj":"","fact_ids":[],"error":"llm"}` on any model error.
   - `GEMINI_API_KEY` and `GEMINI_MODEL` are Supabase secrets only.
 - **Deploy** (once, from a machine logged in to Supabase):
@@ -278,7 +279,24 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - [ ] Campy: ask « wyn n3adi taw » (routes to salles).
 - [ ] Build with `--dart-define-from-file=supabase.env.json` if the cloud copy is shown; Mes données then says « Sauvegardé dans le cloud · HH:MM ».
 
-**Last round (5 Dec 2026)**
+**Last round (4 Dec 2026, fix round 2)**
+
+- Built:
+  - **Full SI2-Gr1 week** (S1 2026/2027, official photo): 27 entries in `campus.json`, `groupDaysComplete.SI2-Gr1 = [1…6]`; uploaded to the `campus-data` bucket. A slot split between sub-groups is stored once per room (both rooms occupied) and shown as one course naming both (« Labo Telecom2 / Info 2 »).
+  - **Campy:** no suggestion chips; MC avatar in the header and beside every answer; deterministic greetings in Derja / French / English; `campy-ask` v2 (campus / general / none, answers in the user's language); « Campy IA » vs « Campy IA · vérifié sur les données »; English wording of the deterministic answers.
+  - **Guard:** per-mention meaning for every intent (see Campy IA).
+  - **Router:** taw / win / wyn = 0.5, wa9tech = 1, cours / séance / emploi / jadwel strong, English keywords.
+  - **Document import:** gallery only (one « GALERIE » button; pull-down to dismiss); `file_picker` removed.
+  - **Reminders:** tests through a fake notifications plugin (`test/unit/reminders_test.dart`).
+  - **Migrations:** the two placeholder files are kept; local = remote (6 versions).
+  - **Keyboard:** on every screen the composer / answer field / form footer stays right above the keyboard; Campy scrolls to the latest message when it opens.
+- Live proof (4 Dec 2026, from the dev machine; no phone connected):
+  - Anonymous sign-in, REST `POST /auth/v1/signup` with the project's publishable key: **422 `signup_disabled`** (the previous round got `anonymous_provider_disabled`). Supabase creates anonymous users only when « Allow new users to sign up » is also on. **Mes données would show « Cloud · Connexion refusée par le serveur ».** Fix: Dashboard › Authentication › Sign In / Providers: « Allow new users to sign up » ON and « Allow anonymous sign-ins » ON.
+  - Because of that, `campy-ask` and `doc-extract` could not be called with a user JWT, and Gemini was not exercised.
+  - Remote row counts (read-only query): `auth.users` 0 (anonymous 0), `ai_calls` 0, `files` 0, `releves` 0, `campy_messages` 0, `profiles` 0.
+  - **Not run (needs the phone):** fresh install → Cloud · Connecté; the 4 Campy questions; the gallery import of the official timetable (form pre-filled + saved); a relevé row; « Don't keep activities » → Capture. Result: **NOT DONE**. The document import is therefore **not proven live** and must not be shipped as working until a real timetable image fills the form and saves.
+
+**Fix round 1 (4 Dec 2026)**
 
 - Built:
   - the real cloud link state in Mes données; sign-in at start, not only when something is queued;
@@ -309,11 +327,9 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
-The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". **Today, Friday 4 December, there is no Friday timetable, so the home screen has no decision.**
+The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". SI2-Gr1's full week is now in `campus.json`, so every course shows its room; but one group's timetable proves no room free, so **the home decision still needs a survey or a relevé for the slot you film.**
 
-1. **Saturday 5 December**: the timetables of **all 12 groups**, or at least a Saturday-morning survey.
-   - Add them to `timetable`, plus `timetablesComplete."6": true` once every group is entered, and `groupDaysComplete["SI2-Gr1"]: [3, 6]`.
-   - **Or** add a `surveys` entry dated Saturday, taken during the slot you will film. A survey is valid only within its own slot.
+1. **Saturday 5 December**: a Saturday survey (`surveys`, dated Saturday, taken during the slot you will film — a survey is valid only within its own slot), **or** the timetables of the other 11 groups for Saturday plus `timetablesComplete."6": true` once every group is entered. On camera, a relevé (« Libre maintenant ») also makes a room the decision, labelled « relevé par toi ».
 2. Missing exam and announcement fields:
    - the Archi exam room: `exams[id=archi].room`
    - the Réseaux exam date and time: `exams[id=reseaux].date` and `.time`
@@ -339,7 +355,8 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 | Algo II capture reference | `campus.json` → `exams[id=algo].captureRef` |
 | `[À CONFIRMER · date limite]` | `campus.json` → `announcements[id=a1].deadline` |
 | `[À CONFIRMER · phrase salles · Plan B]` | `campus.json` → `surveys[…].freeUntil["Salle 8"]` = end of day |
-| `[À CONFIRMER · salle]` on the home screen, `[À CONFIRMER · emploi du temps]`, `[À CONFIRMER · phrase cours]` | `campus.json` → `timetable` + `timetablesComplete` / `groupDaysComplete`, or `surveys` for the current day |
+| `[À CONFIRMER · salle]` on the home screen | a survey for the current slot (`surveys`), a relevé (own or another student's), or `timetablesComplete[weekday] = true` once every group's timetable of that day is known |
+| `[À CONFIRMER · emploi du temps]`, `[À CONFIRMER · phrase cours]` | other groups: `campus.json` → `timetable` + `groupDaysComplete`. SI2-Gr1's week is filled. `phrase cours` stays while classes remain today (no verified sentence for that case) |
 | Rooms marked "non vérifiée" | a survey for the slot, or `timetablesComplete[weekday] = true` |
 | Unrecognised page: `[À CONFIRMER · ch. · p.]` + questions `[À CONFIRMER]` | `student.json` → `pages[]` / `quiz{}` for that page (questions are never generated) |
 
@@ -347,10 +364,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +174: All tests passed!   (5 Dec 2026, last round; 128 → 141 → 152 → 174)
+flutter test               → +217: All tests passed!   (4 Dec 2026, fix round 2; 128 → 141 → 152 → 174 → 217)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
-                           → app-arm64-v8a-release.apk (33.4 MB, the one to submit)
-                             app-armeabi-v7a-release.apk (27.3 MB) · app-x86_64-release.apk (35.1 MB)
+                           → app-arm64-v8a-release.apk (32.3 MB, the one to submit)
+                             app-armeabi-v7a-release.apk (26.3 MB) · app-x86_64-release.apk (34.1 MB)
                              signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
 ```
 
@@ -434,7 +451,12 @@ flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env
 - **Time wheels.** The value stays [À CONFIRMER · heure] until the student turns or taps a wheel, so the wheel's resting position (07:00) is never saved as a default.
 - **Forbidden values** are also refused inside typed text (matière, abréviation): « valeur non reconnue ».
 - **Captured page counts** are now stored apart from the seeded counts (`captured` in `mc.user.v1`); a pre-registration `counts` entry is ignored. `UserRepository` no longer exposes `profile`: `AppState.profile` reads `ProfileRepository`.
-- **Router.** « taw » is now a salles context word (Step 4), so a question containing it is answered by the router, never by Campy IA.
+- **Router.** « taw », « win », « wyn » are salles context words worth 0.5: alone they still route to salles (a question with only « taw » is answered by the router, never by Campy IA), but they never outweigh another keyword.
+- **`timetablesComplete['SI2-Gr1']`** was not added: `timetablesComplete` is keyed by weekday and means « every group's timetable of that day is known », which would make every unlisted room free. One group's week proves no room free, so only `groupDaysComplete.SI2-Gr1` is set. The home decision card therefore still shows `[À CONFIRMER · salle]` on a day with no survey and no relevé (own or another student's); every course of the week now has its room.
+- **Split slots** (two rooms or two subjects for sub-groups): stored once per room; the student's day shows one course naming both; « Importer » brings a same-subject split slot without a room (the student picks theirs) and skips a two-subject slot (Thu 10:10 and 13:30).
+- **Subject names** of the new entries are the photo's text as printed (« Programation java », « Théorie Lang et Auto », « Gestion d'entrepri »…); the three subjects already verified keep their full names.
+- **« Salle D » vs « salle d'info ».** A letter glued to an apostrophe or another letter is not Salle A–E; « Salle D » followed by a space and a word still counts as the room (stricter than « space + non-letter », so an uncited « Salle D fergha » can never slip through).
+- **Campy chip row.** The bottom row keeps only « Rivezli » / « Rja3 … » (the revision flow); the 3 question chips are gone.
 - **`doc-extract` group check.** It compares against the exact list of the 12 group ids rather than the regex `^[A-Z0-9]{2,4}-Gr\d{1,2}$`, which would have refused SI3, TIC3 and TIC1-Grp3.
 - **Crowd relevés** are read only for the current slot, every 2 min while Maintenant or Salles is visible. A relevé changed in the same slot updates the same row (same `local_id`), as the unique index requires.
 - **Fast path** is 4 taps to the last step (groupe · Suivant · Plus tard · Plus tard) + « Voir ma décision »: « Suivant » is needed to leave step 1.
@@ -450,10 +472,10 @@ Filmed on Saturday, on the real phone, in real time, with real data (release APK
 
 | Time | Shot |
 |---|---|
-| 0:00 | Fresh install → prénom « Aziz » → SI2-Gr1 → « Importer mon document » → Photo of the official timetable → review: rows « lu dans ton document · à vérifier », [À CONFIRMER] fields completed by hand → C'est noté |
+| 0:00 | Fresh install → prénom « Aziz » → SI2-Gr1 → « Importer mon document » → GALERIE → the official timetable photo → review: rows « lu dans ton document · à vérifier », [À CONFIRMER] fields completed by hand → C'est noté |
 | 0:30 | Home: the decision from the Saturday survey (« Va en … », trust label) |
 | 0:50 | Salles: a room → « Libre maintenant ». On a second phone, the same room shows « relevé par un étudiant · HH:MM » |
-| 1:20 | Campy: « wyn n3adi taw » (router, tool chip), then « chkoun ynajem y3awenni fil revision? » (Campy IA, label « Campy IA · vérifié sur les données ») |
+| 1:20 | Campy: « aslema » (deterministic greeting), « chnowa 3andi lyoum? » (router, tool chip), « kifeh net3allem java? » (« Campy IA »), « chnowa a9rab 7aja lazemni nhadharlha? » (« Campy IA · vérifié sur les données ») |
 | 1:50 | Photo of p.19 → « Campy a lu ta page » → quiz → Chouf → Ekteb « Pas tout à fait » → corrections → J+2 |
 | 2:35 | Upload a new `campus.json` with a 3rd announcement to the `campus-data` bucket → the notification arrives on the phone (foreground sync, ≤ 2 min) |
 | 2:50 | Mes données: « Cloud · Connecté (anonyme) » and « Sauvegardé dans le cloud · HH:MM » |
