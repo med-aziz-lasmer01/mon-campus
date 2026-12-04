@@ -150,13 +150,6 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 4,
             children: [
-              Btn(
-                S.abda,
-                wide: true,
-                minHeight: 56,
-                fontSize: 16,
-                onTap: app.abda,
-              ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -229,9 +222,10 @@ class HomeScreen extends StatelessWidget {
                 TextBtn(S.ok, onTap: app.boucleok),
               ],
             ),
-          TopH(
-            left: H1(Tpl.bonjour(app.profile.name)),
-            right: CamBtn(onTap: app.cam),
+          // the header keeps its 48px, so nothing below it moves
+          SizedBox(
+            height: 48,
+            child: TopH(left: H1(Tpl.bonjour(app.profile.name))),
           ),
           flipped,
           IntrinsicHeight(

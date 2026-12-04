@@ -28,11 +28,9 @@ abstract final class S {
   static const boucleTxt = 'Photo → quiz → Ekteb';
   static const ok = 'OK';
   static const vaEn = 'Va en';
-  static const abda = 'Abda';
   static const bark = '2 min bark';
   static const pasLibre = 'Pas libre ?';
   static const taDecision = 'Ta décision';
-  static const camLabel = 'Capturer une page de cours';
   static const voiciSalles = 'Voici toutes les salles relevées.';
   static const jySuis = "J'y suis ✓";
 

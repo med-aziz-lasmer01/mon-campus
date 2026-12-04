@@ -168,7 +168,7 @@ class ChatEngine {
     setTrail('quiz');
   }
 
-  /// Abda, Rivezli, full, commencer, bark: ALWAYS a new round; the thread is kept.
+  /// Rivezli, full, commencer, bark: ALWAYS a new round; the thread is kept.
   void startQuiz({bool bark = false}) {
     for (final st in qs[round]?.values ?? const <QState>[]) {
       st.folded = true;

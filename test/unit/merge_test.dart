@@ -134,8 +134,8 @@ void main() {
     expect(app.capturedPages, 0);
     expect(app.merged.edtSource, EdtSource.none);
     expect(ask(app, 'Chnowa 3andi lyoum ?').dj, AC('phrase cours'));
-    app.abda();
-    expect(app.screen, 8, reason: 'Abda opens Capture instead of a quiz');
+    app.bark();
+    expect(app.screen, 8, reason: 'no revision page: Capture, not a quiz');
     app.dispose();
   });
 

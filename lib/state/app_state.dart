@@ -695,19 +695,6 @@ class AppState extends ChangeNotifier {
     showToast(Tpl.verifieeParToi(room, F.hm(now.min)));
   }
 
-  void abda() {
-    final r = decRoom;
-    if (revPage == null) {
-      // No revision page yet: capture one first.
-      cam();
-      if (r != null) showToast(Tpl.direction(r, revisionMinutes));
-      return;
-    }
-    if (r == null) return show(5);
-    _startQuiz();
-    showToast(Tpl.direction(r, revisionMinutes), (S.jySuis, 'here:$r'));
-  }
-
   void bark() => _startQuiz(bark: true);
   void raja3ni() => _startQuiz();
   void full() => _startQuiz();

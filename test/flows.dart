@@ -46,8 +46,9 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   app.show(2);
   await t.pump(const Duration(seconds: 2));
 
-  // 1 · Abda → "port destination" → the reply card is BELOW the user bubble
-  await tapText(t, S.abda.toUpperCase());
+  // 1 · the quiz (Capture › "commencer") → "port destination" → the reply
+  // card is BELOW the user bubble
+  app.commencer();
   await t.pump(const Duration(milliseconds: 300));
   await answer(t, 'port destination', S.verifier.toUpperCase());
   await t.pump(const Duration(milliseconds: 100));
@@ -120,7 +121,6 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   await t.pump(const Duration(seconds: 2));
   expect(find.text(S.boucle.toUpperCase()), findsOneWidget);
   expect(find.text('Bonjour, Aziz.'), findsOneWidget);
-  expect(find.bySemanticsLabel(S.camLabel), findsOneWidget);
   expect(rt("t'as raté 2 questions · tirées de ta page 19"), findsOneWidget);
 
   // 8 · Back to Campy → Rivezli: no error, new Q1, old folds intact

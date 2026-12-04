@@ -436,21 +436,3 @@ class H1 extends StatelessWidget {
       Semantics(header: true, child: Text(text, style: T.h1()));
 }
 
-/// Camera button (`.camb`).
-class CamBtn extends StatelessWidget {
-  const CamBtn({super.key, required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Press(
-    onTap: onTap,
-    label: S.camLabel,
-    minWidth: 48,
-    minHeight: 48,
-    excludeSemantics: true,
-    child: SizedBox(
-      width: 44,
-      height: 44,
-      child: Center(child: Ico.icon(Ico.camera)),
-    ),
-  );
-}
