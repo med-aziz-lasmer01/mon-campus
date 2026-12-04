@@ -101,12 +101,11 @@ class _CampyScreenState extends State<CampyScreen> {
     }
     final items = chat.render();
     final sheet = chat.sheet;
-    final lastAns = items.isNotEmpty ? items.last : null;
     return Scr(
       top: [_head()],
       nav: Nav(app, '7'),
       bottom: [
-        if (chat.chipRow != 'none') _chipRow(),
+        if (chat.composer == 'ask' && chat.hasAsk) _newConversation(),
         if (chat.composer != 'none') _composer(),
       ],
       overlay: [
@@ -130,15 +129,13 @@ class _CampyScreenState extends State<CampyScreen> {
         child: Body(
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: items.isEmpty
-              ? [_first()]
-              : [
-                  for (var i = 0; i < items.length; i++)
-                    KeyedSubtree(
-                      key: i == items.length - 1 ? _lastKey : null,
-                      child: _item(items[i], last: items[i] == lastAns),
-                    ),
-                ],
+          children: [
+            for (var i = 0; i < items.length; i++)
+              KeyedSubtree(
+                key: i == items.length - 1 ? _lastKey : null,
+                child: _item(items[i]),
+              ),
+          ],
         ),
       ),
     );
@@ -229,82 +226,8 @@ class _CampyScreenState extends State<CampyScreen> {
     }
   }
 
-  // ------------------------------------------------------------ first screen
-  /// No revision page for this student yet: the card counts their pages
-  /// and offers a capture instead of a quiz.
-  Widget _firstSansPage() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      Semantics(
-        container: true,
-        label: L.revision,
-        child: NoteCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Tx(
-                '${L.revision.toUpperCase()} · ${AC(L.acPageRevision)}',
-                style: T.label(),
-              ),
-              Text(F.pages(app.capturedPages), style: T.title(20, h: 1.2)),
-              Btn(
-                S.capturerPage,
-                kind: BtnKind.hot,
-                wide: true,
-                minHeight: 56,
-                fontSize: 16,
-                onTap: app.cam,
-              ),
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _first() {
-    final p = app.revPage;
-    if (p == null) return _firstSansPage();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        Semantics(
-          container: true,
-          label: L.revision,
-          child: NoteCard(
-              child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                Tx(
-                  Tpl.revision(p.matiere, Tpl.chap(p.chap), p.p).toUpperCase(),
-                  style: T.label(),
-                ),
-                Text(
-                  Tpl.nQuestions(app.quizItems.length),
-                  style: T.title(20, h: 1.2),
-                ),
-                Btn(
-                  S.rivezli,
-                  kind: BtnKind.hot,
-                  wide: true,
-                  minHeight: 56,
-                  fontSize: 16,
-                  onTap: app.raja3ni,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   // ------------------------------------------------------------ thread items
-  Widget _item(Item it, {bool last = false}) => switch (it) {
+  Widget _item(Item it) => switch (it) {
     FoldItem(:final r, :final k, :final open) => _fold(r, k, open),
     UserItem(:final text) => Align(
       alignment: Alignment.centerRight,
@@ -332,7 +255,7 @@ class _CampyScreenState extends State<CampyScreen> {
       :final key,
       :final answer,
     ) =>
-      _ans(text, custom, fresh, key: key, frozen: answer, last: last),
+      _ans(text, custom, fresh, key: key, frozen: answer),
     QItem(:final r, :final k) => _qCard(r, k),
     ReplyItem(:final r, :final k) => _reply(r, k),
     VerdictItem(:final r, :final k) => _VerdictCard(
@@ -390,108 +313,31 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
-  Widget _ans(
-    String? q,
-    Custom? custom,
-    bool fresh, {
-    String? key,
-    Answer? frozen,
-    bool last = false,
-  }) {
+  /// A Campy message: plain text, nothing else. A model answer is its own
+  /// sentence; a deterministic one is its sentence and the app's lines.
+  Widget _ans(String? q, Custom? custom, bool fresh, {String? key, Answer? frozen}) {
+    final style = T.body(16, w: FontWeight.w500, h: 1.45);
     Widget body;
     if (custom != null) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text(custom.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
-          if (custom.btn != null)
-            Btn(
-              custom.btn!.$1,
-              kind: BtnKind.sec,
-              onTap: () => app.runAct(custom.btn!.$2),
-            ),
-        ],
-      );
+      body = Text(custom.dj, style: style);
     } else {
       final Answer a =
           frozen ??
           (key != null
               ? app.ai.answer(key, app.askContext, lang: langOf(q ?? ''))
               : app.ai.route(q!, app.askContext));
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          // an Arabic reply reads right to left
-          Directionality(
-            textDirection: a.lang.toLowerCase().startsWith('ar')
-                ? TextDirection.rtl
-                : TextDirection.ltr,
-            child: SizedBox(
-              width: double.infinity,
-              child: Tx(
-                a.dj,
-                style: T.body(16, w: FontWeight.w500, h: 1.45),
-              ),
-            ),
+      // an Arabic reply reads right to left
+      body = Directionality(
+        textDirection: a.lang.toLowerCase().startsWith('ar')
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        child: SizedBox(
+          width: double.infinity,
+          child: Tx(
+            [a.dj, if (!a.ai) ...a.facts].join('\n'),
+            style: style,
           ),
-          if (a.ai && a.key != 'refuse')
-            Text(
-              a.general ? S.campyIaGeneral : S.campyIa,
-              style: T.label(c: K.muted),
-            ),
-          if (a.facts.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
-              children: [
-                for (final f in a.facts) Tx(f, style: T.mono(14, h: 1.5)),
-              ],
-            ),
-          for (final tool in [
-            if (a.tools.isNotEmpty) ...a.tools else if (!a.ai) ?a.tool,
-          ])
-            Enter(
-              always: fresh,
-              delay: const Duration(milliseconds: 260),
-              duration: const Duration(milliseconds: 260),
-              curve: K.spring,
-              fx: Kf.pop,
-              child: CustomPaint(
-                foregroundPainter: DashedPainter(
-                  color: K.slate,
-                  width: 2,
-                  radius: K.r6,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    Tpl.outil(tool),
-                    style: T.mono(14, w: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ),
-          if (a.act != null)
-            Btn(
-              a.act!.$1,
-              kind: BtnKind.sec,
-              onTap: () => app.runAct(a.act!.$2),
-            ),
-          if (a.suggest.isNotEmpty && last)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in a.suggest)
-                  ChipBtn(text: s, fontSize: 14, onTap: () => app.ask(s)),
-              ],
-            ),
-        ],
+        ),
       );
     }
     final card = Container(
@@ -667,40 +513,13 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
-  // ------------------------------------------------------------ chip row + composer
-  Widget _chipRow() {
-    final kids = chat.chipRow == 'wa9f'
-        ? [ChipBtn(text: S.wa9f, fontSize: 12, onTap: app.wa9f)]
-        : [
-            if (chat.chipRow == 'ask')
-              ChipBtn(
-                or: true,
-                fontSize: 12,
-                text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
-                onTap: chat.paused ? app.kammel : app.raja3ni,
-              ),
-            for (final q in S.chips)
-              ChipBtn(
-                text: q,
-                fontSize: 14,
-                onTap: () => app.ask(q, chip: true),
-              ),
-            if (chat.hasAsk)
-              TextBtn(S.nouvelleConversation, onTap: app.newConversation),
-          ];
-    return Semantics(
-      container: true,
-      label: S.raccourcis,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-        decoration: BoxDecoration(
-          color: K.paper,
-          border: Border(top: BorderSide(color: K.inkA(.2), width: 1.5)),
-        ),
-        child: Wrap(spacing: 8, runSpacing: 8, children: kids),
-      ),
-    );
-  }
+  // ------------------------------------------------------------ composer
+  Widget _newConversation() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    color: K.paper,
+    alignment: Alignment.centerLeft,
+    child: TextBtn(S.nouvelleConversation, onTap: app.newConversation),
+  );
 
   Widget _composer() {
     final mode = chat.composer;

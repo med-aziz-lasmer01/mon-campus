@@ -840,13 +840,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A suggested-question chip ([chip]) is answered by the router alone;
-  /// anything typed goes to campy-chat when it is reachable.
-  void ask(String q, {bool chip = false}) {
+  /// A typed question: campy-chat when it is reachable.
+  void ask(String q) {
     if (chat.chat != Chat.ask) return;
     chat.askBegin(q);
     _render();
-    _answerAsk(q, chip: chip);
+    _answerAsk(q);
   }
 
   /// Bumped by "Nouvelle conversation": a reply still on its way is dropped.
@@ -892,17 +891,17 @@ class AppState extends ChangeNotifier {
 
   /// campy-chat when reachable; every reply is checked by the guard; a refused
   /// reply is asked again once, then the router.
-  Future<void> _answerAsk(String q, {bool chip = false}) async {
+  Future<void> _answerAsk(String q) async {
     final epoch = _askEpoch;
     // a lost session is opened again, silently
-    if (!chip && llm.configured && !llm.active && cloud.uid == null) {
+    if (llm.configured && !llm.active && cloud.uid == null) {
       await cloud.signIn();
       if (epoch != _askEpoch) return;
     }
-    if (chip || !llm.active) {
+    if (!llm.active) {
       Timer(Duration(milliseconds: _rm ? 0 : 900), () {
         if (epoch != _askEpoch) return;
-        chip || !llm.configured
+        !llm.configured
             ? _routerReply(q, llm: false)
             : _unavailable(q, 'offline');
       });
@@ -984,7 +983,6 @@ class AppState extends ChangeNotifier {
         dj: r.text.trim(),
         ai: true,
         general: g.kind == 'general',
-        suggest: r.suggest,
         lang: lang,
       );
     }
@@ -1008,7 +1006,6 @@ class AppState extends ChangeNotifier {
       tools: tools.toList(),
       act: act,
       ai: true,
-      suggest: r.suggest,
       lang: lang,
     );
   }

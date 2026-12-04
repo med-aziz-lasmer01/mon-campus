@@ -245,17 +245,6 @@ void main() {
       app.dispose();
     });
 
-    test('the suggested-question chips → router, no model', () async {
-      final (app, llm) = await appWith((_) => rep('general', 'x'));
-      for (final q in S.chips) {
-        app.ask(q, chip: true);
-        await idle();
-        expect(routerDj(app), isNot(S.fallback), reason: q);
-      }
-      expect(llm.calls, 0);
-      app.dispose();
-    });
-
     test('QUIZ and EKTEB never call the model', () async {
       final (app, llm) = await appWith((_) => rep('general', 'x'));
       app.raja3ni();

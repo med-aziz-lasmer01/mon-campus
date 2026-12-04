@@ -102,7 +102,7 @@ abstract final class S {
   static const fini = 'Fini';
   static const retourAccueil = "Retour à l'accueil";
   static const fermer = 'Fermer';
-  static const hedhiSo2la = 'Hedhi so2la ? Wa9f el quiz bech nja3wbek.';
+  static const hedhiSo2la = 'Hedhi so2la ? Kammel el quiz, w ba3d es2elni.';
   static const barkFetet = '2 min fetet.';
   static const campyIa = 'Campy IA · données du campus';
   static const campyIaGeneral = 'Campy IA · réponse générale';
@@ -114,11 +114,6 @@ abstract final class S {
   static const docOccupe =
       'La lecture ne répond pas pour le moment — réessaie dans un instant';
   static const nouvelleConversation = 'Nouvelle conversation';
-  static const chips = [
-    'Wa9tech el devoir ?',
-    'Chnowa 3andi lyoum ?',
-    'Wyn n3adi taw ?',
-  ];
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';
   static const raccourcis = 'Raccourcis';

@@ -60,7 +60,6 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   // 2 · During Chouf: no "Wa9f" chip, no composer button
   await t.pump(const Duration(milliseconds: 800));
   expect(find.text(q[0].fr), findsOneWidget);
-  expect(find.text(S.wa9f), findsNothing);
   expect(find.text(S.verifier.toUpperCase()), findsNothing);
   expect(find.text(S.corriger.toUpperCase()), findsNothing);
 
@@ -123,10 +122,10 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   expect(find.text('Bonjour, Aziz.'), findsOneWidget);
   expect(rt("t'as raté 2 questions · tirées de ta page 19"), findsOneWidget);
 
-  // 8 · Back to Campy → Rivezli: no error, new Q1, old folds intact
+  // 8 · Back to Campy → a new round: no error, new Q1, old folds intact
   await t.tap(inNav(S.navCampy));
   await t.pump(const Duration(milliseconds: 500));
-  await tapText(t, S.rivezli);
+  app.raja3ni();
   await t.pump(const Duration(milliseconds: 500));
   expect(t.takeException(), isNull);
   expect(app.chat.round, 2);

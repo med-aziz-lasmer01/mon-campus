@@ -158,8 +158,8 @@ void main() {
         checkText(t, 'SI1-Gr2 $n');
         await expectLater(t, meetsGuideline(androidTapTargetGuideline));
         if (n == 7) {
-          expect(find.text('0 page'), findsOneWidget);
-          expect(find.text(S.capturerPage.toUpperCase()), findsOneWidget);
+          // no top card: an empty chat
+          expect(find.text(S.capturerPage.toUpperCase()), findsNothing);
         }
         if (n == 2) {
           expect(

@@ -27,9 +27,8 @@ class QState {
 }
 
 class Custom {
-  const Custom(this.dj, [this.btn]);
+  const Custom(this.dj);
   final String dj;
-  final (String, String)? btn; // (label, action)
 }
 
 class Msg {
@@ -235,7 +234,7 @@ class ChatEngine {
         // a real question, not an answer: never auto-reroute
         thread.add(Msg('user', text: v));
         thread.add(
-          const Msg('ans', custom: Custom(S.hedhiSo2la, (S.wa9f, 'wa9f'))),
+          const Msg('ans', custom: Custom(S.hedhiSo2la)),
         );
         fresh = thread.length - 1;
         return null;
@@ -303,7 +302,7 @@ class ChatEngine {
     barkLeft--;
     if (barkLeft == 0) {
       thread.add(
-        const Msg('ans', custom: Custom(S.barkFetet, (S.full, 'full'))),
+        const Msg('ans', custom: Custom(S.barkFetet)),
       );
       fresh = thread.length - 1;
       return true;
@@ -416,15 +415,6 @@ class ChatEngine {
     }
     if (thinking) out.add(const ThinkItem());
     return out;
-  }
-
-  /// Chip row: none | wa9f | ask.
-  String get chipRow {
-    if (sheet != null || chat == Chat.ekteb) return 'none';
-    // nothing yet: the questions only (the card already holds "Rivezli")
-    if (thread.isEmpty) return 'start';
-    if (chat == Chat.quiz) return cur?.phase == Phase.posted ? 'wa9f' : 'none';
-    return 'ask';
   }
 
   /// Composer: none | ask | quiz | wait | done | ekteb.

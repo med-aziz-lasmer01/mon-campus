@@ -17,7 +17,6 @@ class Answer {
     this.ai = false,
     this.general = false,
     this.tools = const [],
-    this.suggest = const [],
     this.lang = '',
   });
   final String key;
@@ -35,9 +34,9 @@ class Answer {
   /// "données du campus", no tool chip.
   final bool general;
 
-  /// Model replies only: the tool chips of the cited facts, up to 3 follow-up
-  /// questions and the reply's language ("ar" renders right to left).
-  final List<String> tools, suggest;
+  /// Model replies only: the tools of the cited facts (logged, never shown)
+  /// and the reply's language ("ar" renders right to left).
+  final List<String> tools;
   final String lang;
 }
 

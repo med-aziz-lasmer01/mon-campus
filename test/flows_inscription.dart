@@ -78,7 +78,8 @@ Future<AppState> runInscription(
   await t.pump();
   await t.tap(find.bySemanticsLabel(S.envoyer).last);
   await settleUi(t, 1500);
-  expect(find.text(Tpl.outil(Tpl.toolTonEdt)), findsOneWidget);
+  // plain text: no tool card under the answer
+  expect(find.textContaining('Outil'), findsNothing);
   expect(
     rt("Cr Conception des systèmes d'information · 08:30–10:00 · Amphi"),
     findsOneWidget,

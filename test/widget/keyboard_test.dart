@@ -44,7 +44,9 @@ void main() {
     final send = find.bySemanticsLabel(S.envoyer);
     expectAboveKeyboard(t, send.last, 'send button');
     // the last Campy answer is visible above the composer
-    final last = find.text("Lyoum kmelt. Ba3d 11:40 ma 3andekch cours.").last;
+    final last = find
+        .textContaining('Lyoum kmelt.', findRichText: true)
+        .last;
     expect(t.getRect(last).bottom, lessThanOrEqualTo(t.getRect(field).top));
     // typing + send works with the keyboard open
     await t.enterText(find.byType(EditableText), 'aslema');

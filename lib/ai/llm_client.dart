@@ -31,7 +31,6 @@ class LlmReply {
     required this.text,
     this.lang = 'aeb-Latn',
     this.factIds = const [],
-    this.suggest = const [],
     this.actionType = 'none',
     this.actionValue = '',
     this.error,
@@ -40,7 +39,7 @@ class LlmReply {
   /// campus | general | refuse.
   final String kind;
   final String lang, text;
-  final List<String> factIds, suggest;
+  final List<String> factIds; // "suggest" in the reply is ignored
 
   /// none | go_room | open_screen.
   final String actionType, actionValue;
@@ -65,10 +64,6 @@ class LlmReply {
       lang: str(j['lang']),
       text: str(j['text']),
       factIds: strs(j['fact_ids']),
-      suggest: [
-        for (final s in strs(j['suggest']))
-          if (s.trim().isNotEmpty && s.length <= 40) s.trim(),
-      ].take(3).toList(),
       actionType: str(action['type'], 'none'),
       actionValue: str(action['value']),
       error: j['error'] is String ? j['error'] as String : null,

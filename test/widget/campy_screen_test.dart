@@ -1,68 +1,98 @@
-// Campy screen: the MC avatar, the question chips with Rivezli, labels of a
-// model answer, Arabic right to left, follow-up chips, "Nouvelle conversation".
-import 'package:flutter_test/flutter_test.dart';
+// Campy is a normal chatbot: header, plain-text messages, composer and
+// "Nouvelle conversation". No chip and no tool card, before or after an answer.
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
+import 'package:mon_campus/widgets/basics.dart';
 import 'package:mon_campus/widgets/campy_bits.dart';
 
 import '../unit/llm_test.dart' show FakeLlm;
 import 'harness.dart';
 
+/// Nothing chip-like, no tool card, no answer button.
+void expectPlain(WidgetTester t, String where) {
+  expect(find.byType(ChipBtn), findsNothing, reason: where);
+  expect(find.byType(NoteCard), findsNothing, reason: where);
+  for (final s in [
+    'Outil',
+    'Campy IA ·',
+    'Rivezli',
+    'RIVEZLI',
+    'Wyn n3adi taw',
+    'Chnowa 3andi lyoum',
+    'Wa9tech el devoir',
+    'VOIR LES',
+    'Zid fasserli',
+  ]) {
+    expect(find.textContaining(s), findsNothing, reason: '$where: $s');
+  }
+}
+
 void main() {
-  testWidgets('chips beside Rivezli; avatar in the header and by answers', (
-    t,
-  ) async {
-    final app = await pumpApp(t);
-    app.goTo('7');
-    await t.pump();
-    await settle(t);
-    for (final c in S.chips) {
-      expect(find.text(c), findsOneWidget, reason: c);
-    }
-    expect(find.byType(CampyAvatar), findsOneWidget, reason: 'header');
-    expect(find.text(S.campySub), findsOneWidget);
-    expect(find.text(S.nouvelleConversation), findsNothing);
-
-    await t.tap(find.text(S.chips[2]));
-    await settle(t);
-    expect(find.textContaining('Salle 7 fergha'), findsOneWidget);
-    expect(find.byType(CampyAvatar), findsNWidgets(2), reason: 'header + 1');
-
-    await t.tap(find.text(S.nouvelleConversation));
-    await settle(t);
-    expect(find.textContaining('Salle 7 fergha'), findsNothing);
-    await finish(t, app);
-  });
-
-  testWidgets('model answers: label, follow-ups, Arabic right to left', (
-    t,
-  ) async {
-    var reply = const LlmReply(
-      kind: 'general',
-      text: 'Ebda b les bases.',
-      suggest: ['Zid fasserli'],
-    );
+  testWidgets('zero chips before and after every kind of answer', (t) async {
+    var reply = const LlmReply(kind: 'general', text: 'Ebda b les bases.');
     final llm = FakeLlm((_) => reply);
     final app = await pumpApp(t, llm: llm);
     app.goTo('7');
     await t.pump();
+    await settle(t);
+    expect(find.byType(CampyAvatar), findsOneWidget, reason: 'header only');
+    expect(find.text(S.nouvelleConversation), findsNothing);
+    expectPlain(t, 'empty');
+
     app.ask('kifeh net3allem java?');
     await settle(t);
-    expect(find.text(S.campyIaGeneral), findsOneWidget);
-    expect(find.text('Zid fasserli'), findsOneWidget);
+    expect(find.text('Ebda b les bases.', findRichText: true), findsOneWidget);
+    expectPlain(t, 'general');
 
-    reply = const LlmReply(kind: 'general', text: 'راجع كل يوم.', lang: 'ar');
-    await t.tap(find.text('Zid fasserli'));
+    // a campus reply with follow-ups and an action: text only
+    reply = LlmReply.fromJson({
+      'kind': 'campus',
+      'lang': 'aeb-Latn',
+      'text': 'Emchi l Salle 7, fergha.',
+      'fact_ids': ['salle:Salle 7'],
+      'suggest': ['Zid fasserli'],
+      'action': {'type': 'go_room', 'value': 'Salle 7'},
+    });
+    app.ask('wyn nemchi?');
     await settle(t);
-    expect(llm.calls, 2);
+    expect(
+      find.text('Emchi l Salle 7, fergha.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining("J'Y VAIS"), findsNothing);
+    expectPlain(t, 'campus');
+
+    // a router answer (the model failed): its lines, as text
+    reply = LlmReply.fail('quota');
+    app.ask("wa9tech l'examen mta3 algo");
+    await settle(t);
+    expect(find.textContaining(S.campyLimite, findRichText: true), findsOne);
+    expect(
+      find.textContaining('Algorithmes II', findRichText: true),
+      findsOneWidget,
+    );
+    expectPlain(t, 'router');
+
+    await t.tap(find.text(S.nouvelleConversation));
+    await settle(t);
+    expect(find.textContaining('Ebda', findRichText: true), findsNothing);
+    expectPlain(t, 'cleared');
+    await finish(t, app);
+  });
+
+  testWidgets('an Arabic reply reads right to left', (t) async {
+    final llm = FakeLlm(
+      (_) => const LlmReply(kind: 'general', text: 'راجع كل يوم.', lang: 'ar'),
+    );
+    final app = await pumpApp(t, llm: llm);
+    app.goTo('7');
+    await t.pump();
+    app.ask('kifech?');
+    await settle(t);
     final arabic = find.text('راجع كل يوم.', findRichText: true);
     expect(Directionality.of(t.element(arabic.first)), TextDirection.rtl);
-
-    reply = const LlmReply(kind: 'refuse', text: 'Ma n7kich 3al sport.');
-    app.ask('chkoun rbe7 el match?');
-    await settle(t);
-    expect(find.text(S.campyIaGeneral), findsNWidgets(2), reason: 'not refuse');
     await finish(t, app);
   });
 }
