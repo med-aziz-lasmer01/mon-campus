@@ -1,8 +1,5 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// A document picked by the student: local path, extension, mime.
 typedef PickedDoc = ({String path, String ext, String mime});
@@ -21,6 +18,9 @@ abstract class DocSource {
 
   /// One PDF file (Campy's "+").
   Future<PickedDoc?> pdf();
+
+  /// What was picked when Android killed the app while a picker was open.
+  Future<List<PickedDoc>> lost();
 }
 
 PickedDoc docOf(String path) {
@@ -42,52 +42,32 @@ PickedDoc docOf(String path) {
 class DeviceDocSource implements DocSource {
   final _images = ImagePicker();
 
-  @override
-  Future<List<PickedDoc>> pickFiles() async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
-    );
-    final out = <PickedDoc>[];
-    for (final f in files) {
-      var path = f.path;
-      if (path == null) {
-        // not on the local disk (cloud provider): copy it first
-        final dir = await getTemporaryDirectory();
-        path = '${dir.path}/import-${out.length}-${f.name}';
-        await File(path).writeAsBytes(await f.readAsBytes());
-      }
-      out.add(docOf(path));
-    }
-    return out;
+  /// The activity's own picker: its result survives the app being killed.
+  static const _channel = MethodChannel('mc/picker');
+
+  static const _photos = ['image/jpeg', 'image/png', 'image/webp'];
+
+  Future<List<PickedDoc>> _pick(
+    List<String> mimes, {
+    bool multiple = false,
+  }) async {
+    final paths = await _channel.invokeListMethod<String>('pick', {
+      'mimes': mimes,
+      'multiple': multiple,
+    });
+    return [for (final p in paths ?? const <String>[]) docOf(p)];
   }
 
   @override
-  Future<PickedDoc?> pdf() async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
-    );
-    final f = files.firstOrNull;
-    if (f == null) return null;
-    var path = f.path;
-    if (path == null) {
-      final dir = await getTemporaryDirectory();
-      path = '${dir.path}/cours-${f.name}';
-      await File(path).writeAsBytes(await f.readAsBytes());
-    }
-    return docOf(path);
-  }
+  Future<List<PickedDoc>> pickFiles() =>
+      _pick(const ['application/pdf', ..._photos], multiple: true);
 
   @override
-  Future<PickedDoc?> gallery() async {
-    final x = await _images.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 90,
-      maxWidth: 2400,
-    );
-    return x == null ? null : docOf(x.path);
-  }
+  Future<PickedDoc?> pdf() async =>
+      (await _pick(const ['application/pdf'])).firstOrNull;
+
+  @override
+  Future<PickedDoc?> gallery() async => (await _pick(_photos)).firstOrNull;
 
   @override
   Future<PickedDoc?> camera() async {
@@ -97,5 +77,17 @@ class DeviceDocSource implements DocSource {
       maxWidth: 2400,
     );
     return x == null ? null : docOf(x.path);
+  }
+
+  @override
+  Future<List<PickedDoc>> lost() async {
+    final paths = await _channel.invokeListMethod<String>('lost');
+    if (paths != null && paths.isNotEmpty) {
+      return [for (final p in paths) docOf(p)];
+    }
+    // a camera shot
+    final r = await _images.retrieveLostData();
+    final x = r.file;
+    return x == null ? const [] : [docOf(x.path)];
   }
 }

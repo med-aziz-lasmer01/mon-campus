@@ -484,6 +484,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (lost != null) unawaited(_readPhoto(lost));
     unawaited(_afterLoad());
+    unawaited(_resumePick());
   }
 
   // ----------------------------------------------------------- lost capture
@@ -973,15 +974,24 @@ class AppState extends ChangeNotifier {
     if (src == null || chat.chat != Chat.ask || chat.thinking) return;
     _render();
     PickedDoc? doc;
+    await _pendingPick({'for': 'campy', 'pdf': pdf});
     try {
       doc = pdf ? await src.pdf() : await src.gallery();
     } catch (e) {
       debugPrint('photo: $e');
     }
+    await _pendingPick(null);
     if (doc == null) return;
+    await _reviseDoc(doc);
+  }
+
+  /// The photo or PDF of a course, read then revised in the chat.
+  Future<void> _reviseDoc(PickedDoc doc) async {
+    final pdf = doc.ext == 'pdf';
     final epoch = _askEpoch;
     final sent = pdf ? S.pdfEnvoye : S.photoEnvoyee;
-    chat.askBegin(sent);
+    // a resumed pick has already shown it
+    if (!chat.thinking) chat.askBegin(sent);
     _render();
     if (!docs.active) {
       chat.say(S.campyHorsLigne);
@@ -1000,6 +1010,70 @@ class AppState extends ChangeNotifier {
     }
     _render();
     _logLines([sent, chat.askMsgs.last.custom!.dj]);
+  }
+
+  // ------------------------------------------------ a pick that lost the app
+  static const pickKey = 'pendingPick';
+
+  /// What the picker is open for, in case Android kills the app meanwhile.
+  Future<void> _pendingPick(Map<String, Object?>? what) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (what == null) {
+      await prefs.remove(pickKey);
+    } else {
+      await prefs.setString(
+        pickKey,
+        jsonEncode({...what, 'at': clock.now().toIso8601String()}),
+      );
+    }
+  }
+
+  /// The app restarted while a picker was open: back where the student was,
+  /// with what was picked.
+  Future<void> _resumePick() async {
+    final src = docSource;
+    if (src == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(pickKey);
+      if (raw == null) return;
+      await prefs.remove(pickKey);
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final age = clock.now().difference(DateTime.parse(j['at'] as String));
+      if (age.isNegative || age > const Duration(minutes: 30)) return;
+      final campy = j['for'] == 'campy';
+      if (campy) {
+        show(7);
+      } else {
+        if (j['editing'] == true) {
+          mesDonnees();
+        } else if (ob == null) {
+          startOnboarding();
+        }
+        if (ob == null) return;
+        obGoto(j['step'] as int);
+      }
+      var docs0 = await src.lost();
+      if (docs0.isEmpty) {
+        // the activity may deliver its result a moment after the start
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        docs0 = await src.lost();
+      }
+      if (docs0.isEmpty) return;
+      // the network state is not known yet just after a start
+      for (var i = 0; i < 20 && !docs.active; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      if (campy) {
+        chat.askBegin(docs0.first.ext == 'pdf' ? S.pdfEnvoye : S.photoEnvoyee);
+        _render();
+        await _reviseDoc(docs0.first);
+      } else {
+        await obImportDocs(docs0.take(maxDocs).toList());
+      }
+    } catch (e) {
+      debugPrint('choix perdu: $e');
+    }
   }
 
   /// doc-extract, kind "notes": the student's own course page or PDF.

@@ -450,11 +450,13 @@ extension Onboarding on AppState {
     o.docMsg = null;
     _render();
     var picked = <PickedDoc>[];
+    await _pendingPick({'for': 'import', 'editing': o.editing, 'step': o.step});
     try {
       picked = camera ? [?await src.camera()] : await src.pickFiles();
     } catch (e) {
       debugPrint('document: $e');
     }
+    await _pendingPick(null);
     if (ob != o) return;
     final cut = picked.length > maxDocs;
     if (picked.isEmpty) return _render();

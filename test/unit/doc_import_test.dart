@@ -60,6 +60,9 @@ class FakeSource implements DocSource {
   @override
   Future<PickedDoc?> camera() async => docOf('shot.jpg');
   @override
+  Future<List<PickedDoc>> lost() async => lostDocs;
+  List<PickedDoc> lostDocs = const [];
+  @override
   Future<PickedDoc?> pdf() async => docOf('cours.pdf');
   @override
   Future<PickedDoc?> gallery() async => docOf('photo.jpg');
