@@ -87,18 +87,23 @@ function parseInput(b: unknown): Input | null {
 // gemini-3.5-flash): on a quota, overload or retired-model error the next
 // model is tried. Overload is retried once with a backoff first.
 const FALLBACKS = [
-  "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
   "gemini-3-flash-preview",
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
 ];
 const TOTAL_MS = 22000, EACH_MS = 11000;
 
+// a model out of quota is left alone for a while (per function instance)
+const resting = new Map<string, number>();
+
 type Generated = { res: Response } | { error: "quota" | "busy" | "llm" };
 
 async function generate(key: string, first: string, body: string): Promise<Generated> {
-  const models = [...new Set([first, ...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS)])];
+  const all = [...new Set([first, ...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS)])];
+  const awake = all.filter((m) => (resting.get(m) ?? 0) < Date.now());
+  const models = awake.length ? awake : all;
   const end = Date.now() + TOTAL_MS;
   let quota = false, busy = false;
   for (const model of models) {
@@ -129,6 +134,7 @@ async function generate(key: string, first: string, body: string): Promise<Gener
       console.error("gemini", res.status, model, (await res.text()).replace(/\s+/g, " ").slice(0, 300));
       if (res.status === 429) {
         quota = true;
+        resting.set(model, Date.now() + 10 * 60 * 1000);
         break;
       }
       if (res.status !== 503 && res.status !== 500) break;
