@@ -47,17 +47,23 @@ If `key.properties` is missing, the release build is signed with the debug key s
 
 ```
 lib/
-  main.dart · app.dart · router.dart        App(campus:, user:, ai:, clock:) — everything is injected
+  main.dart · app.dart · router.dart        App(campus:, user:, profiles:, ai:, clock:) — everything is injected
   theme/      tokens.dart (12 locked colours) · text.dart (12/14/16/20/28/54)
   l10n/       strings_fr.dart (fixed copy) · templates.dart (computed copy, AC()/V() placeholders, a11y labels)
-  data/       models.dart (+ validation) · campus_repository · file_campus_repository · user_repository
-              local_user_repository · sync · photo_source
+  data/       models.dart (+ validation) · models/profile.dart · campus_repository · file_campus_repository
+              user_repository · local_user_repository · profile_repository · local_profile_repository
+              sync · photo_source
   ai/         ai_client · local_ai_client (ML Kit OCR on device) · route · grading · ocr_matcher
-  logic/      clock · slots · status · decision · dayline · countdown · chat_engine      (pure, unit-tested)
+  logic/      clock · slots · status · decision · dayline · countdown · chat_engine
+              profile_validator · data_merge                                       (pure, unit-tested)
   state/      app_state.dart — show(n) and every data-act of the HTML, same names
+              onboarding.dart — the registration form's state and actions (part of AppState)
   screens/    accueil · home (Maintenant | Plan B | Hors ligne) · cours · salles · infos · campy · capture
+              onboarding/ (screen 10: step_toi · step_cours · step_examens · step_note)
   widgets/    Press/Btn/TextBtn/ChipBtn/Toggle/SwitchBtn/NoteCard/Tx/TbcBox/TrustBadge · Stamp · RoughBorder
               PenUnderline · DayLine · MiniCal · PageDrawing · Trail · Ring · ChoufTimer · Think · Nav · Toast · Sheet
+              room_picker (RoomTile, shared with Salles) · slot_row (CourseCard, shared with Cours)
+              course_sheet · exam_sheet (date picker, 5-min wheels) · group_grid · form_bits
   notifications/reminders.dart
 test/  unit/ widget/ golden/ fixtures/presets.dart (port of preset()) · fixed_clock.dart · flows.dart
 integration_test/app_test.dart
@@ -102,9 +108,81 @@ integration_test/app_test.dart
 
 ---
 
-## 3. DATA TO FILL BEFORE FILMING (in priority order)
+## 3. Inscription (registration)
 
-The app runs on the phone's real clock. Without the data below it honestly shows "Va en [À CONFIRMER · salle]". **Today, Friday 4 December, there is no Friday timetable, so the home screen has no decision.**
+On first launch the student registers **once**: prénom + groupe, then (optional) their timetable and their exams. Everything stays on the phone: no account, no password, no network. From then on every later launch opens straight on the decision card.
+
+### Flow
+
+| Launch | Screen |
+|---|---|
+| `onboarded == false` | Accueil → « C'est parti → » → 1 · Toi → 2 · Cours → 3 · Examens → 4 · C'est noté → « Voir ma décision → » |
+| `onboarded == true` | Maintenant (or Plan B / Hors ligne by the usual rules). Accueil and the form never come back. |
+| draft on disk, not registered | the form, at the step where it was left (`profile.draft.json`, saved on every change) |
+
+- **1 · Toi (required).** Prénom (letters, Arabic script, space, hyphen, apostrophe; 1–30) and one of the 12 groups (no default). « Suivant → » stays disabled until both are valid.
+- **2 · Cours (optional).** Day tabs LUN–SAM × the 6 official slots. A tap opens the course sheet (matière, abréviation, Cr/TD/TP, the 26 rooms or « Je ne sais pas »). If `campus.json` holds verified entries for the group, an explicit **« Importer »** card copies them (tag « vérifié »; editing one makes it the student's). « Plus tard » skips the step.
+- **3 · Examens (optional).** « À compléter »: the null fields of the group's verified exams (Archi · salle, Réseaux · date / heure / salle), each one tappable; verified fields are read-only. « Tes examens »: the student's own exams (French date picker limited to today → 31 July 2027, 07:00–19:00 wheels in 5-minute steps, room grid, « Je ne sais pas » everywhere). « Plus tard » skips the step.
+- **4 · C'est noté.** Green stamp + haptic, `{prénom} · {groupe}`, `{n} cours · {m} examens`, `{k} champs complétés`, and any conflict with verified data as a dashed line.
+- **Mes données** (Cours → « Modifier »): the review step with the saved values, the sections Toi / Cours / Examens, the entries dropped on load, and « Effacer mes données » (confirmation sheet). Erasing deletes `profile.json`, cancels the exam reminders and returns to Accueil; captured pages and quiz rounds are kept.
+- **Fast path:** type the prénom, then 5 taps (groupe · Suivant · Plus tard · Plus tard · Voir ma décision). The decision card is then on screen: a free room in 0 taps.
+
+### Storage — `profile.json` (app documents directory)
+
+Written atomically (temp file, then rename). `shared_preferences` keeps `profile_v1_path` and `onboarded`.
+
+```json
+{
+  "version": 1, "createdAt": "ISO-8601", "updatedAt": "ISO-8601",
+  "prenom": "…", "groupe": "one of the 12 groups of campus.json",
+  "timetable": [{"weekday": 1, "slot": 0, "type": "Cr|TD|TP", "mat": "…", "court": "…|null", "room": "room id|null", "source": "user|imported"}],
+  "exams": [{"id": "…", "fills": "campus exam id|null", "mat": "…", "date": "YYYY-MM-DD|null", "time": "HH:MM|null", "room": "room id|null", "source": "user"}],
+  "skipped": {"timetable": false, "exams": false}
+}
+```
+
+An unreadable `profile.json` is renamed `profile.bad.json` and the app falls back to Accueil; it never crashes.
+
+### Validation (`lib/logic/profile_validator.dart`, also run on load)
+
+| Field | Rule |
+|---|---|
+| prénom | trimmed, 1–30, letters / space / hyphen / apostrophe |
+| groupe | exactly one of the 12 |
+| weekday · slot | 1–6 (LUN–SAM) · 0–5 (the official slots only) |
+| type · matière · abréviation | Cr/TD/TP · 1–60 · optional, ≤ 12 |
+| room | one of the 26 room ids, or null (« Je ne sais pas ») |
+| (weekday, slot) | at most one course |
+| exam date · time | null, or today → 2027-07-31 · null, or 07:00–19:00 in 5-minute steps |
+| fills | null, or a campus exam visible to the student's group |
+| any text | the build prompt's forbidden values (Salle 6, Amphi A, B12, C04, A04, Labo 2, 12:40, 14:10) are refused |
+
+Invalid entries found on load are dropped and listed in Mes données (« 1 entrée ignorée : salle inconnue »).
+
+### Precedence (`lib/logic/data_merge.dart`, §5.1)
+
+- **The student's classes:** `profile.timetable` (user or imported) → else, if the step was skipped, the verified entries of the group → else nothing (the existing "no timetable" placeholders).
+- **Occupancy:** the student's rooms count as occupied at their (weekday, slot), labelled « Occupée · selon ton emploi du temps ». The student's data never makes a room free and never sets `timetablesComplete`.
+- **Exams:** the campus exams of the group (`exams[].groups`), their null fields filled by the student's answers (`fills`), then the student's own exams. **A non-null verified value always wins**; a different student value is shown as « Ta saisie : X · donnée vérifiée : Y ».
+- **Labels:** a value entered by the student is followed by « saisi par toi »; it is never « vérifiée sur place ». Campy's tool chip says « Outil · ton emploi du temps », « Outil · tes examens », or « Outil · tes examens + calendrier vérifié ».
+- **Seed notes:** p.19, its quiz and the page counts of `student.json` belong to `owner` (Aziz · SI2-Gr1). They load only for a matching profile (case-insensitive prénom, exact groupe). Anyone else starts with 0 pages: the Campy card offers « Capturer une page » and Abda opens Capture.
+
+### What turns from [À CONFIRMER] into real data
+
+| Field | Becomes real when |
+|---|---|
+| Architecture des systèmes · salle | a profile exam fills it (« saisi par toi ») |
+| Services des réseaux · date (and heure, salle) | a profile exam fills it |
+| Any course room | the student picks a room (not « Je ne sais pas ») |
+| Any profile exam date / heure / salle | the student enters it |
+
+Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent », the Algo II capture reference, the S1 registration deadline, the Plan B Derja line (Salle 8), and the line numbers of uncaptured pages.
+
+---
+
+## 4. DATA TO FILL BEFORE FILMING (in priority order)
+
+The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". **Today, Friday 4 December, there is no Friday timetable, so the home screen has no decision.**
 
 1. **Saturday 5 December**: the timetables of **all 12 groups**, or at least a Saturday-morning survey.
    - Add them to `timetable`, plus `timetablesComplete."6": true` once every group is entered, and `groupDaysComplete["SI2-Gr1"]: [3, 6]`.
@@ -122,12 +200,14 @@ The app runs on the phone's real clock. Without the data below it honestly shows
    - "Hedhi so2la ? Wa9f el quiz bech nja3wbek."
    - the three questions, the expected answers, and the "Behi !" lines.
 
-## 4. [À CONFIRMER] list
+## 5. [À CONFIRMER] list
 
 | Shown | JSON path that fills it |
 |---|---|
-| `[À CONFIRMER · salle]` (Archi) | `campus.json` → `exams[id=archi].room` |
-| `[À CONFIRMER · date]` (Réseaux) | `campus.json` → `exams[id=reseaux].date` (+ `time`; the J-7/J-1/H-2 reminders follow) |
+| `[À CONFIRMER · salle]` (Archi) | `campus.json` → `exams[id=archi].room`, or the student in Inscription · Examens (shown « saisi par toi ») |
+| `[À CONFIRMER · date]` (Réseaux) | `campus.json` → `exams[id=reseaux].date` (+ `time`; the J-7/J-1/H-2 reminders follow), or the student in Inscription · Examens |
+| `[À CONFIRMER · salle]` on a course | the student picks the room in the course sheet |
+| `{n} min · [À CONFIRMER · page à réviser]`, « RÉVISION · [À CONFIRMER · page à réviser] » | a profile other than the seed notes' owner: a captured page with its stored lines and quiz in `student.json` |
 | `Tombe souvent : [À CONFIRMER · anciens DS]` | `campus.json` → `exams[id=algo].tombe` |
 | Algo II capture reference | `campus.json` → `exams[id=algo].captureRef` |
 | `[À CONFIRMER · date limite]` | `campus.json` → `announcements[id=a1].deadline` |
@@ -136,12 +216,12 @@ The app runs on the phone's real clock. Without the data below it honestly shows
 | Rooms marked "non vérifiée" | a survey for the slot, or `timetablesComplete[weekday] = true` |
 | Unrecognised page: `[À CONFIRMER · ch. · p.]` + questions `[À CONFIRMER]` | `student.json` → `pages[]` / `quiz{}` for that page (questions are never generated) |
 
-## 5. Test results
+## 6. Test results
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +46: All tests passed!   (4 Dec 2026)
-flutter build apk --release → app-release.apk (81.6 MB), signed CN=NEXORA, package tn.nexora.moncampus
+flutter test               → +90: All tests passed!   (4 Dec 2026; 46 before the registration form, all still green)
+flutter build apk --release → app-release.apk (84.9 MB), signed CN=NEXORA, package tn.nexora.moncampus
 ```
 
 - `test/unit/`: every §9 assertion, plus:
@@ -155,11 +235,18 @@ flutter build apk --release → app-release.apk (81.6 MB), signed CN=NEXORA, pac
   - rounds after "end"; data integrity; forbidden strings; the locked palette.
 - `test/widget/guidelines_test.dart`: every BOARD and LOOP state (Motion excluded) at 390×844, 360×640 and 412×915, plus text ×1.3 at 390×844 and 360×640. It fails on any overflow, any font under 12, any tap target under 48×48, or any text painted in slate or amber.
 - The same checks on a day with no data (Fri 4 Dec 10:00, the no-decision placeholder state), at 360×640, text ×1 and ×1.3.
-- Release APK installed and launched on an Android emulator (API 37) with the real clock: Accueil, Maintenant, Cours and Campy render, with no crash in logcat. The `integration_test` on a device has not yet been run to completion.
-- `test/golden/`: goldens of every BOARD and LOOP state at 390×844 (`test/golden/goldens/`).
+- Release APK installed and launched on an Android emulator (API 37) with the real clock: Accueil, Maintenant, Cours and Campy render, with no crash in logcat. The `integration_test` files have not been run on a device: they run as widget tests in `flutter test`. On a test phone (it reinstalls the app): `flutter test integration_test -d <device>`.
+- `test/golden/`: goldens of every BOARD and LOOP state at 390×844 (`test/golden/goldens/`), and of every registration step and sheet (`goldens/inscription/`).
+- **Registration (44 new tests):**
+  - `test/unit/profile_validator_test.dart`: empty matière, prénom with digits, weekday 7, slot 6, room « Salle 6 », duplicate (weekday, slot), exam time 25:00 and 10:03, a date before today: all rejected; a null room accepted; forbidden values refused in typed text; drops on load and their reasons.
+  - `test/unit/merge_test.dart` (FixedClock Wed 2 Dec 2026 11:30): Aziz/SI2-Gr1 + « Importer » keeps every §9 assertion (14/11/1, Salle 7 dès 11:40, Salle 4 avoided, Plan B Salle 8 13/12, the day line, JEU. 08:30 TP JEE, J-6/J-14, the exact Derja lines); archi.room = « Salle B » shows « saisi par toi » with no placeholder; a conflicting value keeps the verified one and shows the conflict line; SI1-Gr2 hides the 3 SI2 exams and the seed notes (0 page, Abda → Capture); student courses are « occupée selon ton emploi du temps » and never free.
+  - `test/unit/profile_storage_test.dart`: save → reload equality (atomic write, pointer, `onboarded`); a corrupt `profile.json` → Accueil + `profile.bad.json`; a dropped entry is logged; the draft survives a restart and reopens the form; Effacer.
+  - `test/widget/guidelines_test.dart`: every step and sheet at 360×640, 390×844, 412×915, text ×1 and ×1.3; every screen of a student without the seed notes.
+  - `test/widget/inscription_flow_test.dart` + `integration_test/inscription_test.dart` (by taps): fresh install → Importer → MER shows 2 courses → Archi salle = Salle B → C'est noté → « Bonjour, Aziz. », Va en Salle 7, dès 11:40 → Campy « Chnowa 3andi lyoum ? » with « Outil · ton emploi du temps » → Cours « Salle B · saisi par toi » → restart opens on the decision card → Modifier → Effacer → Accueil. Fast path (SI2-Gr1 and TIC3): 5 taps, then a free room in ≤ 3.
+  - `test/unit/data_test.dart`: `lib/` contains neither « Aziz » nor « SI2-Gr1 »; the exams are scoped to SI2-Gr1; forbidden strings still 0.
 - `test/widget/flow_test.dart` and `integration_test/app_test.dart`: the 10 steps of §11, by taps, with a FixedClock set to Wed 2 Dec 2026 11:30. On a device: `flutter test integration_test`.
 
-## 6. Écarts
+## 7. Écarts
 
 **§2, what is not reproduced**
 
@@ -200,17 +287,38 @@ flutter build apk --release → app-release.apk (81.6 MB), signed CN=NEXORA, pac
 
 - `minSdk` is **24**, not 23. Flutter 3.50 no longer supports API 23, and the Flutter tool rewrites any lower value to `flutter.minSdkVersion` (24) at build time.
 
+**Inscription (registration form)**
+
+- **Accueil.** The preview card (« Dès … » / « Va en … ») is hidden until a profile exists. Accueil is only shown before registration, so in practice it is hidden.
+- **Student without the seed notes (new copy).** Home hero: « `{revisionMinutes} min` · [À CONFIRMER · page à réviser] ». Campy card: « RÉVISION · [À CONFIRMER · page à réviser] », « {n} page(s) », button « Capturer une page ». Abda, « 2 min bark » and « Rivezli » open Capture instead of a quiz.
+- **New occupancy copy.** Trust « occupée selon ton emploi du temps », sheet « Occupée · selon ton emploi du temps » / « Occupée selon ton emploi du temps. ».
+- **The student's own day.** A weekday on which the student entered at least one course counts as their complete day (« Plus de cours aujourd'hui », « Lyoum kmelt », next class); it is labelled as their data (« Outil · ton emploi du temps »). A weekday with no course entered stays unknown (placeholders). Without this, a student-entered timetable could never produce those lines, and §5.2 asks for them.
+- **Occupancy scope.** A student's course makes its room occupied at its own slot only. It never makes a room « réservée bientôt » (that would steer the student away from their own next room) and never makes one free.
+- **Exam date bound.** « today → 2027-07-31 » is checked when the student saves the exam. On load only the upper bound is checked: a saved exam does not become invalid once it is past; it simply leaves the list of upcoming exams.
+- **`exams[].groups`.** An exam without this key would be visible to every group. All three exams carry `["SI2-Gr1"]`.
+- **Changing groupe** in step 1 removes the completions of the previous group's exams.
+- **Importer** replaces any course on the same (day, slot). An imported course left unchanged keeps « vérifié »; edited, it becomes the student's (`source: user`).
+- **Summary counts.** « {m} examens » counts the student's own exams; completed fields of campus exams are counted in « {k} champs complétés ».
+- **Mes données** opens on the review step (the « C'est noté » stamp heads it too), with chips Toi / Cours / Examens to reach steps 1–3.
+- **Date picker.** Flutter's Material date picker, in French (`GlobalMaterialLocalizations`) and themed to the notebook (paper, ink, green selection, Bricolage header, no elevation, no ripple). Its layout stays Material's.
+- **Time wheels.** The value stays [À CONFIRMER · heure] until the student turns or taps a wheel, so the wheel's resting position (07:00) is never saved as a default.
+- **Forbidden values** are also refused inside typed text (matière, abréviation): « valeur non reconnue ».
+- **Captured page counts** are now stored apart from the seeded counts (`captured` in `mc.user.v1`); a pre-registration `counts` entry is ignored. `UserRepository` no longer exposes `profile`: `AppState.profile` reads `ProfileRepository`.
+- **Fast path** is 4 taps to the last step (groupe · Suivant · Plus tard · Plus tard) + « Voir ma décision »: « Suivant » is needed to leave step 1.
+- **Tests.** The inscription goldens are taken at 390×844; the guideline checks (overflow, font ≥ 12, tap targets, slate/amber text) run at 360×640, 390×844 and 412×915, text ×1 and ×1.3. The integration test keeps the profile in memory, so a device's real registration is never touched; the disk storage is covered by the `LocalProfileRepository` unit tests.
+
 **Outside §2/§6/§8 (a problem in the HTML, fixed)**
 
 - **Campy toast.** In the HTML the toast sits 88px from the bottom, over the composer, for 6 s, so "Vérifier" cannot be tapped. In Campy it now drops from the top (the HTML's `drop` keyframe). It stays at the bottom on every other screen.
 
-## 7. Three-minute video script
+## 8. Three-minute video script
 
-Film in the app during Saturday classes, after the data in §3 is filled in.
+Film in the app during Saturday classes, after the data in §4 is filled in. Start from a fresh install (or Cours → Modifier → Effacer mes données).
 
 | Time | Shot |
 |---|---|
-| 0:00 | Decision card → Abda |
+| 0:00 | **Registration, under 15 s:** C'est parti → prénom « Aziz » → SI2-Gr1 → Suivant → **Importer** → Suivant → Plus tard → Voir ma décision |
+| 0:15 | Decision card → Abda |
 | 0:30 | Campy empty screen → the 3 questions, each with its tool chip |
 | 1:15 | "Pas libre ?" → Plan B → Annuler; "J'y suis ✓" |
 | 1:45 | Photo of p.19 → "Campy a lu ta page" → Q1 in the chat → Chouf → Ekteb "Pas tout à fait" → corrections → J+2 |
@@ -219,11 +327,11 @@ Film in the app during Saturday classes, after the data in §3 is filled in.
 
 **Pitch line (Data & IA):** « OCR sur l'appareil, Campy répond depuis les vraies données du campus avec l'outil affiché, correction Ekteb déterministe — zéro donnée inventée. »
 
-## 8. Submission checklist (Sunday 6 December, evening, iz-academy.com)
+## 9. Submission checklist (Sunday 6 December, evening, iz-academy.com)
 
 - [ ] GitHub link. Check that `key.properties` and `*.jks` are **not** in the repo.
 - [ ] APK: `build/app/outputs/flutter-apk/app-release.apk`
-- [ ] Video (3 min, filmed in the app, after the data in §3 is filled in)
+- [ ] Video (3 min, filmed in the app, after the data in §4 is filled in)
 
 Store description: « MON CAMPUS — Tfakker bel Derja. Ekteb bel français. Une décision, pas un tableau de bord. »
 
