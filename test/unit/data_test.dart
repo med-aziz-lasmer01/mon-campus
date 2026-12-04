@@ -48,7 +48,7 @@ void main() {
     final st = StudentData.fromJson(
       jsonDecode(read('assets/data/student.json')) as Map<String, dynamic>,
     );
-    expect(st.profile.name, 'Aziz');
+    expect([st.owner.name, st.owner.group], ['Aziz', 'SI2-Gr1']);
     expect(st.page('reseaux-ch1-p19').lignes.map((l) => l.n), [6, 7, 8]);
     expect(st.quiz['reseaux-ch1-p19']!.length, 3);
   });
@@ -121,6 +121,27 @@ void main() {
         expect(s.contains(b), isFalse, reason: '"$b" in ${f.path}');
       }
     }
+  });
+
+  test('lib/ never hard-codes the seed profile', () {
+    for (final f in textFiles('lib', {'.dart'})) {
+      final s = f.readAsStringSync();
+      for (final b in ['Aziz', 'SI2-Gr1']) {
+        expect(s.contains(b), isFalse, reason: '"$b" in ${f.path}');
+      }
+    }
+    // only the seed notes' owner names them
+    final st = read('assets/data/student.json');
+    expect(
+      st.contains('"owner": {"prenom": "Aziz", "groupe": "SI2-Gr1"}'),
+      isTrue,
+    );
+  });
+
+  test('campus exams are scoped to the group of the verified data', () {
+    expect(campus.exams.map((e) => e.groups), [
+      for (var i = 0; i < 3; i++) ['SI2-Gr1'],
+    ]);
   });
 
   test('only the locked palette appears in lib/', () {

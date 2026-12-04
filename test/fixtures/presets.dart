@@ -77,11 +77,11 @@ void preset(AppState app, String v) {
   app.user.reports.clear();
   app.user.checkins.clear();
   app.cap = 'shoot';
-  app.capFor = app.revPage.matiere;
+  app.capFor = app.revPage!.matiere;
   app.offline = false;
   app.reading = null;
   app.edit = null;
-  app.user.lu[app.revPage.id] = [for (final l in app.revPage.lignes) l.txt];
+  app.user.lu[app.revPage!.id] = [for (final l in app.revPage!.lignes) l.txt];
   final c = app.chat = ChatEngine(
     items: app.quizItems,
     ai: app.ai,
@@ -236,8 +236,8 @@ void preset(AppState app, String v) {
       recognised: true,
       ocrLines: const [],
       page: app.revPage,
-      match: matchPage(app.revPage, [
-        for (final l in app.revPage.lignes) l.txt!,
+      match: matchPage(app.revPage!, [
+        for (final l in app.revPage!.lignes) l.txt!,
       ]),
     );
   }

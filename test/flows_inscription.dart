@@ -1,0 +1,157 @@
+// Registration flows by taps (FixedClock, Wed 2 Dec 2026 11:30). Shared by
+// test/widget/inscription_flow_test.dart and integration_test/.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:mon_campus/l10n/strings_fr.dart';
+import 'package:mon_campus/l10n/templates.dart';
+import 'package:mon_campus/logic/status.dart';
+import 'package:mon_campus/state/app_state.dart';
+
+import 'flows.dart';
+
+/// Rebuilds the app on the same stored profile ("process restart").
+typedef Restart = Future<AppState> Function(WidgetTester t, AppState old);
+
+Future<void> settleUi(WidgetTester t, [int ms = 600]) async {
+  for (var i = 0; i < ms ~/ 100; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> tapRich(WidgetTester t, String s) async {
+  final f = rt(s);
+  expect(f, findsWidgets, reason: '"$s"');
+  await t.ensureVisible(f.last);
+  await t.pump();
+  await t.tap(f.last);
+  await t.pump();
+}
+
+/// §7.2 · integration test, steps 1–6.
+Future<AppState> runInscription(
+  WidgetTester t,
+  AppState app,
+  Restart restart,
+) async {
+  // 1 · Fresh install → Accueil → form
+  expect(app.screen, 1);
+  expect(find.text(S.cestParti.toUpperCase()), findsOneWidget);
+  await tapText(t, S.cestParti.toUpperCase());
+  await settleUi(t);
+  await t.enterText(find.byType(TextField), 'Aziz');
+  await t.pump();
+  await tapText(t, 'SI2-Gr1');
+  await tapText(t, S.suivant.toUpperCase());
+  await settleUi(t);
+  await tapText(t, S.importer.toUpperCase());
+  await settleUi(t, 300);
+  await tapText(t, 'MER');
+  await settleUi(t, 300);
+  expect(find.text("Conception des systèmes d'information"), findsOneWidget);
+  expect(find.text('Ingénierie des bases de données'), findsOneWidget);
+  await tapText(t, S.suivant.toUpperCase());
+  await settleUi(t);
+  await tapRich(t, 'Architecture des systèmes · salle');
+  await settleUi(t, 300);
+  await tapText(t, 'Salle B');
+  await tapText(t, S.enregistrer.toUpperCase());
+  await settleUi(t, 300);
+  expect(rt('salle Salle B · saisi par toi'), findsOneWidget);
+  await tapText(t, S.suivant.toUpperCase());
+  await settleUi(t);
+  expect(find.text(S.cestNote.toUpperCase()), findsWidgets);
+  await tapText(t, S.voirDecision.toUpperCase());
+  await settleUi(t, 2000);
+
+  // 2 · The decision card
+  expect(app.screen, 2);
+  expect(find.text('Bonjour, Aziz.'), findsOneWidget);
+  expect(find.text(S.vaEn.toUpperCase()), findsOneWidget);
+  expect(find.text('SALLE 7'), findsOneWidget);
+  expect(find.textContaining('DÈS 11:40'), findsOneWidget);
+
+  // 3 · Campy · "Chnowa 3andi lyoum ?" → the imported Wednesday courses
+  await t.tap(inNav(S.navCampy));
+  await settleUi(t);
+  await tapText(t, S.chips[1]);
+  await settleUi(t, 1500);
+  expect(find.text(Tpl.outil(Tpl.toolTonEdt)), findsOneWidget);
+  expect(
+    rt("Cr Conception des systèmes d'information · 08:30–10:00 · Amphi"),
+    findsOneWidget,
+  );
+  expect(
+    rt('Cr Ingénierie des bases de données · 10:10–11:40 · Amphi'),
+    findsOneWidget,
+  );
+
+  // 4 · Cours: Archi "Salle B · saisi par toi", no Archi room placeholder
+  await t.tap(inNav(S.navCours));
+  await settleUi(t, 1000);
+  expect(rt('Salle B · ${S.saisiParToi}'), findsOneWidget);
+  expect(rt(acText(L.acSalle)), findsNothing);
+
+  // 5 · Restart → straight to the decision card
+  app = await restart(t, app);
+  expect(app.screen, 2);
+  expect(find.text(S.cestParti.toUpperCase()), findsNothing);
+  expect(find.text('Bonjour, Aziz.'), findsOneWidget);
+
+  // 6 · Cours → Modifier → Effacer mes données → Effacer → Accueil
+  await t.tap(inNav(S.navCours));
+  await settleUi(t, 1000);
+  await tapText(t, S.modifier);
+  await settleUi(t);
+  await tapText(t, S.effacerDonnees);
+  await settleUi(t, 300);
+  expect(find.text(S.effacerQ), findsOneWidget);
+  await tapText(t, S.effacer.toUpperCase());
+  await settleUi(t, 1000);
+  expect(app.screen, 1);
+  expect(app.profiles.onboarded, isFalse);
+  expect(find.text(S.cestParti.toUpperCase()), findsOneWidget);
+  expect(t.takeException(), isNull);
+  return app;
+}
+
+/// Fast path: prénom + groupe + Suivant + Plus tard + Plus tard + Voir ma
+/// décision; then a free room in ≤ 3 taps.
+Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
+  var taps = 0;
+  Future<void> tap(String s) async {
+    taps++;
+    await tapText(t, s);
+    await settleUi(t);
+  }
+
+  await tapText(t, S.cestParti.toUpperCase());
+  await settleUi(t);
+  await t.enterText(find.byType(TextField), 'Aziz');
+  await t.pump();
+  await tap(groupe);
+  await tap(S.suivant.toUpperCase());
+  await tap(S.plusTard);
+  await tap(S.plusTard);
+  await tap(S.voirDecision.toUpperCase());
+  await settleUi(t, 1500);
+  expect(taps, 5);
+  expect(app.profiles.onboarded, isTrue);
+  expect(app.sp!.skipped.timetable && app.sp!.skipped.exams, isTrue);
+
+  // a free room: already on the decision card (0 taps)
+  final room = app.decRoom!;
+  expect(find.text(S.vaEn.toUpperCase()), findsOneWidget);
+  expect(find.text(room.toUpperCase()), findsOneWidget);
+  expect(app.st.status(room, app.decision!.freeFrom), RoomStatus.ok);
+  // and from the Salles grid: 1 tap on the nav, 1 on the tile
+  var roomTaps = 0;
+  await t.tap(inNav(S.navSalles));
+  roomTaps++;
+  await settleUi(t, 1500);
+  await tapText(t, room);
+  roomTaps++;
+  await settleUi(t, 300);
+  expect(find.text(S.jyVais.toUpperCase()), findsOneWidget);
+  expect(roomTaps, lessThanOrEqualTo(3));
+  expect(t.takeException(), isNull);
+}

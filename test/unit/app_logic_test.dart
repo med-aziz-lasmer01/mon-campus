@@ -63,12 +63,12 @@ void main() {
         F.hm(app.campus.slots[n.e.slot].start),
         n.e.type,
         n.e.mat,
-        n.e.room,
+        n.e.room!,
       ),
       'Prochain cours · JEU. 08:30 · TP JEE · Labo Telecom2',
     );
     expect(
-      Tpl.whyQuestions(app.quizItems.length, app.revPage.p),
+      Tpl.whyQuestions(app.quizItems.length, app.revPage!.p),
       '3 questions · tirées de ta page 19',
     );
   });
@@ -123,7 +123,7 @@ void main() {
     app.finloop();
     expect(app.chat.trail, 'fini');
     expect(
-      Tpl.rate(app.chat.missed.length, app.revPage.p),
+      Tpl.rate(app.chat.missed.length, app.revPage!.p),
       "t'as raté 2 questions · tirées de ta page 19",
     );
   });

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/app.dart';
+import 'package:mon_campus/data/profile_repository.dart';
 import 'package:mon_campus/state/app_state.dart';
 
 import '../fixed_clock.dart';
@@ -12,9 +13,12 @@ Future<AppState> pumpApp(
   Size size = const Size(390, 844),
   double textScale = 1,
   FixedClock? clock,
+  ProfileRepository? profiles,
 }) async {
   late AppState app;
-  await t.runAsync(() async => app = await makeApp(clock: clock));
+  await t.runAsync(
+    () async => app = await makeApp(clock: clock, profiles: profiles),
+  );
   t.view.physicalSize = size * 3;
   t.view.devicePixelRatio = 3;
   t.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -27,6 +31,7 @@ Future<AppState> pumpApp(
       state: app,
       campus: app.campusRepo,
       user: app.user,
+      profiles: app.profiles,
       ai: app.ai,
       clock: app.clock,
     ),

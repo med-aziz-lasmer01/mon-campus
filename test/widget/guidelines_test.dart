@@ -1,10 +1,15 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/data/models/profile.dart';
+import 'package:mon_campus/l10n/strings_fr.dart';
+import 'package:mon_campus/l10n/templates.dart';
 import 'package:mon_campus/theme/tokens.dart';
 
-import '../fixtures/presets.dart';
 import '../fixed_clock.dart';
+import '../fixtures/onboarding_states.dart';
+import '../fixtures/presets.dart';
+import '../fixtures/profiles.dart';
 import 'harness.dart';
 
 /// Every text span on screen: font size ≥ 12, never painted in slate or amber.
@@ -92,4 +97,79 @@ void main() {
       handle.dispose();
     },
   );
+
+  // Registration form: every step and every sheet.
+  for (final size in const [Size(360, 640), Size(390, 844), Size(412, 915)]) {
+    for (final scale in const [1.0, 1.3]) {
+      testWidgets(
+        'inscription at ${size.width.toInt()}×${size.height.toInt()} · text ×$scale',
+        (t) async {
+          final handle = t.ensureSemantics();
+          final app = await pumpApp(
+            t,
+            size: size,
+            textScale: scale,
+            profiles: MemProfiles(),
+          );
+          for (final v in obStates) {
+            final where =
+                'inscription $v @${size.width.toInt()}×${size.height.toInt()} ×$scale';
+            obEntry(app, v);
+            await t.pump();
+            await settle(t);
+            expect(t.takeException(), isNull, reason: where);
+            checkText(t, where);
+            await expectLater(
+              t,
+              meetsGuideline(androidTapTargetGuideline),
+              reason: where,
+            );
+          }
+          await finish(t, app);
+          handle.dispose();
+        },
+      );
+    }
+  }
+
+  testWidgets('a student without seed notes (SI1-Gr2): every screen fits', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    for (final scale in [1.0, 1.3]) {
+      final app = await pumpApp(
+        t,
+        size: const Size(360, 640),
+        textScale: scale,
+        profiles: MemProfiles(
+          profileOf(
+            'Aziz',
+            'SI1-Gr2',
+            skipped: const Skipped(timetable: true, exams: true),
+          ),
+        ),
+      );
+      expect(app.screen, 2);
+      for (final n in [2, 4, 5, 6, 7, 8]) {
+        n == 8 ? app.cam() : app.show(n, anim: false);
+        await t.pump();
+        await settle(t);
+        expect(t.takeException(), isNull, reason: 'screen $n ×$scale');
+        checkText(t, 'SI1-Gr2 $n');
+        await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+        if (n == 7) {
+          expect(find.text('0 page'), findsOneWidget);
+          expect(find.text(S.capturerPage.toUpperCase()), findsOneWidget);
+        }
+        if (n == 2) {
+          expect(
+            find.textContaining(acText(L.acPageRevision), findRichText: true),
+            findsOneWidget,
+          );
+        }
+      }
+      await finish(t, app);
+    }
+    handle.dispose();
+  });
 }

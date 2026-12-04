@@ -4,10 +4,12 @@ import 'package:mon_campus/ai/local_ai_client.dart';
 import 'package:mon_campus/data/file_campus_repository.dart';
 import 'package:mon_campus/data/local_user_repository.dart';
 import 'package:mon_campus/data/photo_source.dart';
+import 'package:mon_campus/data/profile_repository.dart';
 import 'package:mon_campus/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixed_clock.dart';
+import 'fixtures/profiles.dart';
 
 class FakePhotos implements PhotoSource {
   String? next = 'test-photo.jpg';
@@ -25,13 +27,17 @@ Future<List<String>> ocrP19(String _) async =>
       ]
     : const [];
 
-/// Builds an AppState on the real bundled data with a FixedClock.
+/// Builds an AppState on the real bundled data with a FixedClock. Default
+/// profile: [azizSkipped] (the verified data of SI2-Gr1, as before the
+/// registration form existed).
 Future<AppState> makeApp({
   FixedClock? clock,
   OcrFn? ocr,
   PhotoSource? photos,
+  ProfileRepository? profiles,
+  Map<String, Object> prefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(prefs);
   final campus = FileCampusRepository(
     bundled: () async => File('assets/data/campus.json').readAsString(),
   );
@@ -43,6 +49,7 @@ Future<AppState> makeApp({
   final app = AppState(
     campusRepo: campus,
     user: user,
+    profiles: profiles ?? MemProfiles(azizSkipped()),
     ai: ai,
     clock: clock ?? refClock(),
     photos: photos ?? FakePhotos(),
