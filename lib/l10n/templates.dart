@@ -110,6 +110,11 @@ abstract final class Tpl {
   // Maintenant
   static String bonjour(String p) => p.isEmpty ? 'Bonjour.' : 'Bonjour, $p.';
   static String taDecisionDes(String t) => 'Ta décision · dès $t';
+  static String revientLe(Day d) => 'Revient le ${F.dayCaps(d)} (J+2)';
+  static String revisionPageTitre(String mat) => 'Révision · $mat';
+  static String revisionPageCorps(String question) =>
+      'Pas tout à fait la dernière fois : $question';
+  static String pageEnvoyee(String mat) => 'Ma page · $mat';
   static String ligneProchain(Day d) =>
       'Ligne du jour · prochain jour de cours : ${F.dayCaps(d)}';
   static String merciSignale(String p, String room) =>

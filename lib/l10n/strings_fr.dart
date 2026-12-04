@@ -113,11 +113,22 @@ abstract final class S {
   static const campyHorsLigne = 'Pas de connexion : Campy IA est indisponible.';
   static const docOccupe =
       'La lecture ne répond pas pour le moment — réessaie dans un instant';
-  static const envoyerPhoto = 'Envoyer une photo';
+  static const envoyerPhoto = 'Envoyer une photo ou un PDF';
   static const photoEnvoyee = 'Photo envoyée';
   static const imageIllisible = "Je n'ai pas pu lire cette image";
-  static const photoFini = 'Kmelna. Zid taswira bel « + » ken t7eb.';
+  static const photoFini = 'Kmelna. Zid taswira wala PDF bel « + » ken t7eb.';
   static const nouvelleConversation = 'Nouvelle conversation';
+  static const historique = 'Historique';
+  static const conversations = 'Tes conversations';
+  static const joindre = 'Joindre un cours';
+  static const galerieImage = 'Galerie (image)';
+  static const fichierPdf = 'Fichier (PDF)';
+  static const pdfEnvoye = 'PDF envoyé';
+  static const docCoursIllisible = "Je n'ai pas pu lire ce document";
+  static const tesNotes =
+      "Je ne donne pas de méthode : on révise sur tes notes. Voici une question sur ta page.";
+  static const envoieTaPage =
+      'Je ne donne pas de méthode : on révise sur ton cours. Envoie ta page avec « + », je te pose des questions dessus.';
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';
   static const raccourcis = 'Raccourcis';

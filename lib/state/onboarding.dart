@@ -822,6 +822,7 @@ extension Onboarding on AppState {
     if (ownsSeed != _chatSeed) {
       _chatSeed = ownsSeed;
       chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
+      _restoreChat();
     }
     capFor = _capSubject;
     show(_homeScreen);
@@ -923,6 +924,8 @@ extension Onboarding on AppState {
   /// Deletes the profile and its reminders. Captured pages and quiz rounds
   /// are kept.
   Future<void> obEraseConfirm() async {
+    await history.clear();
+    chat.clearAsk();
     await profiles.clear();
     await profiles.clearDraft();
     ob = null;

@@ -116,3 +116,26 @@ String route(String q) {
   }
   return best;
 }
+
+/// How to memorise or revise (FR, EN, Derja, Arabic). Campy gives no method:
+/// it answers with the revision of the student's own page.
+bool asksStudyMethod(String q) {
+  if (RegExp(
+    r'(كيف|كيفاش|طريقة|نصيحة).{0,20}(حفظ|أحفظ|احفظ|نحفظ|مراجعة|أراجع|اراجع|نراجع|أذاكر|اذاكر|مذاكرة)',
+  ).hasMatch(q)) {
+    return true;
+  }
+  final t = norm(q);
+  if (RegExp(
+    r'pomodoro|feynman|flash ?cards?|repetition espacee|spaced repetition|par c(oe|œ)ur|rote learning',
+  ).hasMatch(t)) {
+    return true;
+  }
+  const study =
+      r'(memoris|memoriz|retenir|apprend|apprentissage|revis|revoir mes|study|studying|n7fed|nahfed|7afd|7fadh|hfadh|7fidh|ta7fidh|nraj[a3]|nrej|raj3ni|rivez|riviz|nrivi)';
+  const how =
+      r'(comment|how|kifeh|kifech|kifach|methode|method|technique|astuces?|conseils?|tips|tariqa|tarika)';
+  return RegExp('\\b$how\\b.{0,40}$study').hasMatch(t) ||
+      RegExp('$study.{0,40}\\b(methode|method|technique|tips)\\b').hasMatch(t) ||
+      RegExp(r'\b(nheb|aide[- ]?moi a|je veux|help me|fais[- ]?moi)\b.{0,15}(nraj|nrivi|reviser|memoriser|revise|memorize|n7fed)').hasMatch(t);
+}

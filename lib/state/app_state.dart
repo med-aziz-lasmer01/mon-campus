@@ -10,6 +10,9 @@ import '../ai/ai_client.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
+import '../ai/lang.dart' show langOf;
+import '../ai/route.dart' show asksStudyMethod;
+import '../data/chat_history.dart';
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
 import '../data/cloud_repository.dart';
@@ -455,6 +458,8 @@ class AppState extends ChangeNotifier {
     if (outbox.enabled) await outbox.load();
     _chatSeed = ownsSeed;
     chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
+    await history.load();
+    _restoreChat();
     capFor = _capSubject;
     if (profiles.onboarded) {
       screen = _homeScreen;
@@ -665,7 +670,97 @@ class AppState extends ChangeNotifier {
     animate = false;
     if (screen == 7) scrollReq++;
     _consumeModeHit();
+    _saveChat();
     notifyListeners();
+  }
+
+  // ----------------------------------------------------------- conversations
+  /// Every Campy conversation, saved on the phone.
+  final ChatHistory history = ChatHistory();
+
+  /// The sheet open over Campy: 'history' | 'attach'.
+  String? campySheet;
+
+  /// What a message showed, kept as shown (a router answer is recomputed
+  /// while it is on screen).
+  final Expando<ChatLine> _lines = Expando();
+  final Expando<Msg> _msgs = Expando();
+
+  ChatLine _lineOf(Msg m) => _lines[m] ??= () {
+    if (m.t == 'user') return ChatLine(true, m.text!);
+    final c = m.custom;
+    if (c != null) return ChatLine(false, c.dj, ok: c.ok, note: c.note);
+    final a =
+        m.answer ??
+        (m.key != null
+            ? ai.answer(m.key!, askContext, lang: langOf(m.text ?? ''))
+            : ai.route(m.text!, askContext));
+    return ChatLine(false, _plain([a.dj, if (!a.ai) ...a.facts].join('\n')));
+  }();
+
+  Msg _msgOf(ChatLine l) => _msgs[l] ??= () {
+    final m = l.student
+        ? Msg('user', text: l.text)
+        : Msg(
+            'ans',
+            custom: Custom(l.text, ok: l.ok, note: l.note),
+            said: l.text,
+          );
+    _lines[m] = l;
+    return m;
+  }();
+
+  void _saveChat() {
+    final msgs = chat.askMsgs.toList();
+    if (msgs.isEmpty) return;
+    var c = history.current;
+    if (c == null) {
+      c = Conversation(newLocalId(), clock.now().toIso8601String());
+      history.all.add(c);
+      history.currentId = c.id;
+    }
+    c
+      ..lines = [for (final m in msgs) _lineOf(m)]
+      ..photo = chat.photo
+      ..photoAt = chat.photoAt;
+    unawaited(history.save());
+  }
+
+  void _restoreChat() {
+    final c = history.current;
+    if (c == null) return;
+    chat.restoreAsk(
+      [for (final l in c.lines) _msgOf(l)],
+      c.photo,
+      c.photoAt,
+    );
+  }
+
+  void openHistory() {
+    campySheet = 'history';
+    _render();
+  }
+
+  void openAttach() {
+    if (docSource == null || chat.chat != Chat.ask || chat.thinking) return;
+    campySheet = 'attach';
+    _render();
+  }
+
+  void closeCampySheet() {
+    campySheet = null;
+    _render();
+  }
+
+  /// A conversation of the list, to read and continue.
+  void openConversation(String id) {
+    _saveChat();
+    _askEpoch++;
+    campySheet = null;
+    history.currentId = id;
+    _restoreChat();
+    unawaited(history.save());
+    _render();
   }
 
   void showToast(String msg, [(String, String)? action]) {
@@ -871,29 +966,52 @@ class AppState extends ChangeNotifier {
   /// Bumped by "Nouvelle conversation": a reply still on its way is dropped.
   int _askEpoch = 0;
 
-  /// Campy's "+": one gallery photo, read server-side, then revised in the
-  /// chat with deterministic grading.
-  Future<void> sendPhoto() async {
+  /// Campy's "+": one gallery photo or one PDF, read server-side, then
+  /// revised in the chat with deterministic grading.
+  Future<void> sendPhoto() => _sendCourse(pdf: false);
+  Future<void> sendPdf() => _sendCourse(pdf: true);
+
+  Future<void> _sendCourse({required bool pdf}) async {
+    campySheet = null;
     final src = docSource;
     if (src == null || chat.chat != Chat.ask || chat.thinking) return;
+    _render();
     PickedDoc? doc;
     try {
-      doc = await src.gallery();
+      doc = pdf ? await src.pdf() : await src.gallery();
     } catch (e) {
       debugPrint('photo: $e');
     }
     if (doc == null) return;
     final epoch = _askEpoch;
-    chat.askBegin(S.photoEnvoyee);
+    final sent = pdf ? S.pdfEnvoye : S.photoEnvoyee;
+    chat.askBegin(sent);
     _render();
     if (!docs.active) {
       chat.say(S.campyHorsLigne);
       return _render();
     }
+    final json = await _readNotesOf(doc);
+    if (epoch != _askEpoch) return;
+    final questions = readNotes(json);
+    if (questions.isNotEmpty) {
+      chat.revient = Tpl.revientLe(today.add(2));
+      chat.photoStart(questions);
+    } else {
+      chat.say(
+        _serviceNotice(json) ??
+            (pdf ? S.docCoursIllisible : S.imageIllisible),
+      );
+    }
+    _render();
+    _logLines([sent, chat.askMsgs.last.custom!.dj]);
+  }
+
+  /// doc-extract, kind "notes": the student's own course page or PDF.
+  Future<Map<String, dynamic>> _readNotesOf(PickedDoc doc) async {
     final kept = await user.storeImport(doc.path, doc.ext);
-    Map<String, dynamic> json;
     try {
-      json = await docs
+      return await docs
           .extract(
             (path: kept ?? doc.path, ext: doc.ext, mime: doc.mime),
             kind: 'notes',
@@ -905,26 +1023,68 @@ class AppState extends ChangeNotifier {
           )
           .timeout(docTimeout);
     } catch (_) {
-      json = {'unreadable': true, 'error': 'timeout'};
+      return {'unreadable': true, 'error': 'timeout'};
     }
-    if (epoch != _askEpoch) return;
-    final questions = readNotes(json);
-    if (questions.isNotEmpty) {
-      chat.photoStart(questions);
-    } else {
-      chat.say(switch (json['error']) {
+  }
+
+  /// A failed service is said as such, never as "unreadable". Null when the
+  /// document itself could not be read.
+  static String? _serviceNotice(Map<String, dynamic> json) =>
+      switch (json['error']) {
         'quota' => S.campyLimite,
         'busy' || 'llm' || 'timeout' || 'auth' => S.campyOccupe,
         'network' || 'off' => S.campyHorsLigne,
-        _ => S.imageIllisible,
+        _ => null,
+      };
+
+  /// Student then Campy lines of a revision → campy_messages.
+  void _logLines(List<String> lines) {
+    if (!outbox.enabled) return;
+    for (var i = 0; i < lines.length; i++) {
+      _logMsg('quiz', i == 0 ? 'student' : 'campy', lines[i], {
+        'conv': ?history.currentId,
       });
     }
-    _render();
   }
 
+  /// A wrong answer: the chapter comes back in two days.
+  void _scheduleRevision(String mat, String question) => unawaited(
+    reminders.revision(
+      id: clock.now().millisecondsSinceEpoch ~/ 1000,
+      at: clock.now().add(const Duration(hours: 48)),
+      title: Tpl.revisionPageTitre(mat),
+      body: Tpl.revisionPageCorps(question),
+    ),
+  );
+
+  /// The subject of the page being revised in the chat.
+  String _revising = '';
+
+  /// How to memorise or revise: no method, the revision of the student's own
+  /// page (the photo already sent, else the saved page, else ask for it).
+  void _reviseNotes(String q) {
+    if (chat.photo.isNotEmpty) {
+      chat.askEnd(q, answer: _said(S.tesNotes), said: S.tesNotes);
+      chat.photoStart(chat.photo);
+      return _render();
+    }
+    final seeded = quizItems.isNotEmpty;
+    final text = seeded ? S.tesNotes : S.envoieTaPage;
+    chat.askEnd(q, answer: _said(text), said: text);
+    _render();
+    if (seeded) _startQuiz();
+  }
+
+  static Answer _said(String text) =>
+      Answer(key: 'general', dj: text, ai: true, general: true, lang: 'fr');
+
   void newConversation() {
+    _saveChat();
     _askEpoch++;
+    campySheet = null;
+    history.currentId = null;
     chat.clearAsk();
+    unawaited(history.save());
     _render();
   }
 
@@ -964,6 +1124,12 @@ class AppState extends ChangeNotifier {
   /// reply is asked again once, then the router.
   Future<void> _answerAsk(String q) async {
     final epoch = _askEpoch;
+    if (asksStudyMethod(q)) {
+      Timer(Duration(milliseconds: _rm ? 0 : 300), () {
+        if (epoch == _askEpoch) _reviseNotes(q);
+      });
+      return;
+    }
     // a lost session is opened again, silently
     if (llm.configured && !llm.active && cloud.uid == null) {
       await cloud.signIn();
@@ -1014,6 +1180,10 @@ class AppState extends ChangeNotifier {
       final why = reply.error;
       why == null ? _routerReply(q, llm: true) : _unavailable(q, why);
       return;
+    }
+    // the model must never hand out a memorisation method
+    if (g.kind == 'general' && asksStudyMethod(reply.text)) {
+      return _reviseNotes(q);
     }
     final shown = _shown(q, reply, g);
     chat.askEnd(q, answer: shown, said: shown.dj);
@@ -1193,6 +1363,7 @@ class AppState extends ChangeNotifier {
   }) {
     if (!outbox.enabled) return;
     final meta = {
+      'conv': ?history.currentId,
       'llm': llm,
       'accepted': accepted,
       'kind': ?kind,
@@ -1219,11 +1390,21 @@ class AppState extends ChangeNotifier {
   void submit(String v) {
     final k = chat.qk;
     final stq = chat.cur;
+    final asked = chat.photoQuiz ? chat.photo[chat.photoAt].q : null;
+    chat.revient = Tpl.revientLe(today.add(2));
     final r = chat.submit(v);
     switch (r) {
-      case 'photo':
+      case 'photo' || 'photo:ko':
         _render();
         buzz();
+        if (r == 'photo:ko') {
+          _scheduleRevision(_revising.isEmpty ? _capSubject : _revising, asked!);
+        }
+        final n = chat.askMsgs.toList();
+        _logLines([
+          v.trim(),
+          for (final m in n.skip(n.length - 2)) m.custom!.dj,
+        ]);
         return;
       case 'ask':
         _render();
@@ -1433,8 +1614,55 @@ class AppState extends ChangeNotifier {
     _render();
   }
 
+  /// "C'est ça": the stored, recognised page keeps its own loop; any other
+  /// page is read (doc-extract) and revised in Campy.
   void capok() {
     final m = capFor;
+    final stored = revPage != null && m == revPage!.matiere && pageRecognised;
+    final path = photoPath;
+    if (!stored && path != null && docs.active) {
+      unawaited(_quizFromPage(m, path));
+      return;
+    }
+    _keepPage(m);
+  }
+
+  Future<void> _quizFromPage(String m, String path) async {
+    if (capBusy) return;
+    capBusy = true;
+    cap = 'reading';
+    _render();
+    final json = await _readNotesOf(docOf(path));
+    capBusy = false;
+    if (screen != 8) return;
+    final questions = readNotes(json);
+    if (questions.isEmpty) {
+      final service = _serviceNotice(json);
+      // an unreadable page is not counted; a read that failed keeps it
+      if (service == null) {
+        cap = 'shoot';
+        reading = null;
+        _render();
+        return showToast(S.imageIllisible);
+      }
+      _keepPage(m, quiz: false);
+      return showToast(service);
+    }
+    _countPage(m);
+    cap = 'shoot';
+    _revising = m;
+    if (chat.chat != Chat.ask) wa9f();
+    newConversation();
+    chat.askBegin(Tpl.pageEnvoyee(m));
+    chat.revient = Tpl.revientLe(today.add(2));
+    chat.photoStart(questions);
+    show(7);
+    _saveChat();
+    _logLines([Tpl.pageEnvoyee(m), questions.first.q]);
+  }
+
+  /// The captured page: counted, kept on the phone and in the cloud.
+  void _countPage(String m) {
     user.pageCounts[m] = (user.pageCounts[m] ?? 0) + 1;
     final path = photoPath;
     if (path != null) {
@@ -1455,8 +1683,12 @@ class AppState extends ChangeNotifier {
       });
     }
     user.save();
+  }
+
+  void _keepPage(String m, {bool quiz = true}) {
+    _countPage(m);
     final page = revPage;
-    if (page != null && m == page.matiere) {
+    if (quiz && page != null && m == page.matiere) {
       chat.setTrail('classee');
       renderTrailHit = chat.trailHit;
       chat.trailHit = null;

@@ -61,6 +61,8 @@ class ScreenRouter extends StatelessWidget {
             app.back();
           case 10:
             app.obBack();
+          case 7 when app.campySheet != null:
+            app.closeCampySheet();
           default:
             app.goTo('now');
         }

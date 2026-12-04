@@ -29,8 +29,14 @@ class QState {
 }
 
 class Custom {
-  const Custom(this.dj);
+  const Custom(this.dj, {this.ok, this.note});
   final String dj;
+
+  /// A graded answer: Juste (green) or Pas tout à fait (red).
+  final bool? ok;
+
+  /// Under the verdict: when the chapter comes back.
+  final String? note;
 }
 
 class Msg {
@@ -193,9 +199,9 @@ class ChatEngine {
   bool get photoQuiz => photoAt < photo.length;
 
   /// A Campy message in plain text.
-  void say(String text) {
+  void say(String text, {bool? ok, String? note}) {
     thinking = false;
-    thread.add(Msg('ans', custom: Custom(text)));
+    thread.add(Msg('ans', custom: Custom(text, ok: ok, note: note)));
     fresh = thread.length - 1;
   }
 
@@ -207,11 +213,15 @@ class ChatEngine {
 
   /// The answer to the current question, graded like the Derja check: every
   /// keyword present, "Juste" or "Pas tout à fait", never a number.
-  bool photoAnswer(String v) {
+  bool photoAnswer(String v, {String? revient}) {
     final q = photo[photoAt];
     final ok = quizOk(v, q.cles);
     thread.add(Msg('user', text: v));
-    say(ok ? S.juste : '${S.pasToutAFait}\n${S.reponseAttendue} ${q.attendu}');
+    say(
+      ok ? S.juste : '${S.pasToutAFait}\n${S.reponseAttendue} ${q.attendu}',
+      ok: ok,
+      note: ok ? null : revient,
+    );
     photoAt++;
     say(photoQuiz ? photo[photoAt].q : S.photoFini);
     return ok;
@@ -233,6 +243,17 @@ class ChatEngine {
 
   bool get hasAsk => thread.any(_isAsk);
 
+  /// The ASK messages (the saved conversation).
+  Iterable<Msg> get askMsgs => thread.where(_isAsk);
+
+  /// A saved conversation takes the place of the one on screen.
+  void restoreAsk(List<Msg> msgs, List<PhotoQuestion> questions, int at) {
+    clearAsk();
+    thread.addAll(msgs);
+    photo = questions;
+    photoAt = at;
+  }
+
   /// The ASK turns of the thread, oldest first.
   List<({String role, String text})> get askTurns => [
     for (final m in thread)
@@ -251,6 +272,9 @@ class ChatEngine {
     fresh = -1;
   }
 
+  /// Said under a wrong answer of a photo revision.
+  String? revient;
+
   /// Returns what the app must do next: 'ask' (run the thinking delay),
   /// 'chouf' (start Chouf in 700 ms), 'verdict' (buzz), or null.
   String? submit(String v) {
@@ -261,8 +285,7 @@ class ChatEngine {
       // while a photo is being revised, a message is an answer (a real
       // question, recognised and ending with "?", is still answered)
       if (photoQuiz && !(v.endsWith('?') && r.route(v) != 'none')) {
-        photoAnswer(v);
-        return 'photo';
+        return photoAnswer(v, revient: revient) ? 'photo' : 'photo:ko';
       }
       askBegin(v);
       return 'ask';

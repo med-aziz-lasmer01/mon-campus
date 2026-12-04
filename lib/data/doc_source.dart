@@ -18,6 +18,9 @@ abstract class DocSource {
 
   /// One photo from the gallery (Campy's "+").
   Future<PickedDoc?> gallery();
+
+  /// One PDF file (Campy's "+").
+  Future<PickedDoc?> pdf();
 }
 
 PickedDoc docOf(String path) {
@@ -57,6 +60,23 @@ class DeviceDocSource implements DocSource {
       out.add(docOf(path));
     }
     return out;
+  }
+
+  @override
+  Future<PickedDoc?> pdf() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    final f = files.firstOrNull;
+    if (f == null) return null;
+    var path = f.path;
+    if (path == null) {
+      final dir = await getTemporaryDirectory();
+      path = '${dir.path}/cours-${f.name}';
+      await File(path).writeAsBytes(await f.readAsBytes());
+    }
+    return docOf(path);
   }
 
   @override

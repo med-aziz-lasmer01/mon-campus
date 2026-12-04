@@ -12,6 +12,13 @@ class PhotoQuestion {
 
   /// Every keyword must be in the student's answer (like the Derja check).
   final List<String> cles;
+
+  Map<String, dynamic> toJson() => {'q': q, 'attendu': attendu, 'cles': cles};
+  static PhotoQuestion fromJson(Map<String, dynamic> j) => PhotoQuestion(
+    q: j['q'] as String,
+    attendu: j['attendu'] as String,
+    cles: (j['cles'] as List).cast<String>(),
+  );
 }
 
 /// The questions of a doc-extract "notes" reply. Empty = unreadable (or no

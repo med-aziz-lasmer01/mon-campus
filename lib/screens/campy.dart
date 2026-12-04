@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../ai/ai_client.dart';
 import '../ai/lang.dart' show langOf;
+import '../data/models.dart' show Day;
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
 import '../logic/chat_engine.dart';
@@ -18,6 +19,9 @@ import '../widgets/motion.dart';
 import '../widgets/paper.dart';
 import '../widgets/rough.dart';
 import '../widgets/stamp.dart';
+
+/// A message that begins in Arabic letters reads right to left.
+final _rtl = RegExp(r'^[^A-Za-zÀ-ÿ]*[\u0600-\u06FF]');
 
 /// Screen 7 · Campy — ONE thread (ASK · QUIZ · EKTEB), by rounds.
 class CampyScreen extends StatefulWidget {
@@ -105,8 +109,16 @@ class _CampyScreenState extends State<CampyScreen> {
       top: [_head()],
       nav: Nav(app, '7'),
       bottom: [
-        if (chat.composer == 'ask' && chat.hasAsk) _newConversation(),
-        if (chat.composer != 'none') _composer(),
+        if (app.campySheet == 'history')
+          _historySheet()
+        else if (app.campySheet == 'attach')
+          _attachSheet()
+        else ...[
+          if (chat.composer == 'ask' &&
+              (chat.hasAsk || app.history.all.isNotEmpty))
+            _newConversation(),
+          if (chat.composer != 'none') _composer(),
+        ],
       ],
       overlay: [
         if (sheet != null)
@@ -325,7 +337,41 @@ class _CampyScreenState extends State<CampyScreen> {
     final style = T.body(16, w: FontWeight.w500, h: 1.45);
     Widget body;
     if (custom != null) {
-      body = Text(custom.dj, style: style);
+      final ok = custom.ok;
+      // Juste (green) / Pas tout à fait (red), then what was expected
+      final rest = ok == null
+          ? custom.dj
+          : custom.dj.split('\n').skip(1).join('\n');
+      final text = Directionality(
+        textDirection: _rtl.hasMatch(rest)
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(rest, style: style),
+        ),
+      );
+      body = ok == null
+          ? text
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Stamp(
+                  kind: ok ? StampKind.green : StampKind.red,
+                  text: ok ? S.juste : S.pasToutAFait,
+                  fontSize: 20,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  hit: true,
+                ),
+                if (rest.isNotEmpty) text,
+                if (custom.note != null)
+                  Text(custom.note!, style: T.mono(12, w: FontWeight.w600)),
+              ],
+            );
     } else {
       final Answer a =
           frozen ??
@@ -521,7 +567,119 @@ class _CampyScreenState extends State<CampyScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 24),
     color: K.paper,
     alignment: Alignment.centerLeft,
-    child: TextBtn(S.nouvelleConversation, onTap: app.newConversation),
+    child: Wrap(
+      spacing: 24,
+      children: [
+        TextBtn(S.nouvelleConversation, onTap: app.newConversation),
+        if (app.history.all.isNotEmpty)
+          TextBtn(S.historique, onTap: app.openHistory),
+      ],
+    ),
+  );
+
+  /// Every saved conversation, newest first; a tap reopens it.
+  Widget _historySheet() => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .6,
+    ),
+    child: SheetBox(
+      label: S.conversations,
+      flexible: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(S.conversations, style: T.title(20, h: 1.2)),
+              ),
+              TextBtn(S.fermer, onTap: app.closeCampySheet),
+            ],
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(right: 4, bottom: 4),
+              children: [
+                for (final c in app.history.all.reversed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Press(
+                      key: ValueKey(c.id),
+                      onTap: () => app.openConversation(c.id),
+                      selected: c.id == app.history.currentId,
+                      label: '${c.title}, ${_when(c.at)}',
+                      excludeSemantics: true,
+                      align: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: T.body(16, w: FontWeight.w600),
+                            ),
+                            Text(
+                              _when(c.at),
+                              style: T.mono(12, c: K.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  static String _when(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return '';
+    return '${F.dayCaps(Day(t.year, t.month, t.day))} · ${F.hm(t.hour * 60 + t.minute)}';
+  }
+
+  Widget _attachSheet() => SheetBox(
+    label: S.joindre,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(S.joindre, style: T.title(20, h: 1.2))),
+            TextBtn(S.annuler, onTap: app.closeCampySheet),
+          ],
+        ),
+        Btn(
+          S.galerieImage,
+          kind: BtnKind.sec,
+          wide: true,
+          minHeight: 56,
+          onTap: app.sendPhoto,
+        ),
+        Btn(
+          S.fichierPdf,
+          kind: BtnKind.sec,
+          wide: true,
+          minHeight: 56,
+          onTap: app.sendPdf,
+        ),
+      ],
+    ),
   );
 
   Widget _composer() {
@@ -592,7 +750,7 @@ class _CampyScreenState extends State<CampyScreen> {
             kind: BtnKind.sec,
             width: 48,
             label: S.envoyerPhoto,
-            onTap: app.sendPhoto,
+            onTap: app.openAttach,
             child: Text('+', style: T.title(20, h: 1)),
           ),
           Expanded(child: sem),
