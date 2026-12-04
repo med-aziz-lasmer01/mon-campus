@@ -1,7 +1,6 @@
-// Campy as a plain multilingual chatbot: greetings, general replies, English.
+// Language detection, offline greetings and English router wording.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/ai/lang.dart';
-import 'package:mon_campus/l10n/strings_fr.dart';
 
 import 'llm_test.dart' show appWith, rep, idle, lastAns;
 
@@ -51,8 +50,11 @@ void main() {
     ('bonjour', greetFr),
     ('hello', greetEn),
   ]) {
-    test('"$q" → deterministic greeting, the LLM is not called', () async {
-      final (app, llm) = await appWith((_) => rep('general', 'x', []));
+    test('"$q" offline → deterministic greeting', () async {
+      final (app, llm) = await appWith(
+        (_) => rep('general', 'x'),
+        active: false,
+      );
       app.ask(q);
       await idle();
       expect(llm.calls, 0);
@@ -64,50 +66,8 @@ void main() {
     });
   }
 
-  test(
-    '"kifeh net3allem java?" → general reply: "Campy IA", no tool',
-    () async {
-      final (app, llm) = await appWith(
-        (_) =>
-            rep('general', 'Ebda b les bases w a3mel exercices kol nhar.', []),
-      );
-      app.ask('kifeh net3allem java?');
-      await idle();
-      expect(llm.calls, 1);
-      final a = lastAns(app).answer!;
-      expect([a.ai, a.general, a.tool, a.act], [true, true, null, null]);
-      expect(a.dj, 'Ebda b les bases w a3mel exercices kol nhar.');
-      app.dispose();
-    },
-  );
-
-  test('a campus reply → "vérifié sur les données" + tool chip', () async {
-    final (app, _) = await appWith(
-      (_) => rep('campus', 'Emchi l Salle 7, fergha.', ['salle:Salle 7']),
-    );
-    app.ask('chnowa a9rab 7aja lazemni nhadharlha?');
-    await idle();
-    final a = lastAns(app).answer!;
-    expect([a.ai, a.general, a.key], [true, false, 'salles']);
-    expect(a.tool, isNotNull);
-    expect(S.campyIa, 'Campy IA · vérifié sur les données');
-    app.dispose();
-  });
-
-  test('a general reply naming an uncited room → Ma na3rafch', () async {
-    final (app, _) = await appWith(
-      (_) => rep('general', 'Emchi a9ra fi Salle 9.', []),
-    );
-    app.ask('kifeh net3allem java?');
-    await idle();
-    final m = lastAns(app);
-    expect([m.answer, m.key], [null, null]);
-    expect(app.ai.route(m.text!, app.askContext).dj, S.fallback);
-    app.dispose();
-  });
-
   test('English questions → English wording, same facts', () async {
-    final (app, _) = await appWith((_) => rep('none', '', []));
+    final (app, _) = await appWith((_) => rep('refuse', 'x'));
     final ctx = app.askContext;
     final ex = app.ai.route('when is the algo exam?', ctx);
     final dj = app.ai.route('wa9tech imti7an algo', ctx);

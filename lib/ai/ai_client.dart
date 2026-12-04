@@ -16,6 +16,9 @@ class Answer {
     this.act,
     this.ai = false,
     this.general = false,
+    this.tools = const [],
+    this.suggest = const [],
+    this.lang = '',
   });
   final String key;
   final String dj;
@@ -28,9 +31,14 @@ class Answer {
   /// Campy IA: the sentence came from the model and passed the guard.
   final bool ai;
 
-  /// A general (non-campus) model reply: labelled "Campy IA" only, never
-  /// "vérifié sur les données", no tool chip.
+  /// A general (non-campus) model reply: labelled "réponse générale", never
+  /// "données du campus", no tool chip.
   final bool general;
+
+  /// Model replies only: the tool chips of the cited facts, up to 3 follow-up
+  /// questions and the reply's language ("ar" renders right to left).
+  final List<String> tools, suggest;
+  final String lang;
 }
 
 /// Everything Campy may cite, computed by the app from Clock + data.

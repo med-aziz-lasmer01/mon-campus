@@ -1,53 +1,94 @@
-// Campy IA: only for questions the router does not recognise. The model
-// runs server-side (Edge Function campy-ask); the app never holds a key.
+// Campy 2.0: the conversation runs server-side (Edge Function campy-chat);
+// the app never holds a key and re-checks every reply (llm_guard).
 
 /// One campus fact sent to the model, with a stable id ("ex:algo",
-/// "salle:Salle 7", "dec:now", …). A null field is written "[À CONFIRMER]".
+/// "salle:Salle 7", "dec:now", "moi:cours:wd4s0", …). A null field is written
+/// "[À CONFIRMER]".
 class Fact {
   const Fact(this.id, this.tool, this.text, {this.status});
   final String id, tool, text;
 
-  /// For room facts: the room's status (ok, me, soon, occ, rep, nv). Used by
-  /// the guard only; never sent.
+  /// For room facts: the room's status (ok, me, soon, occ, rep, nv).
   final String? status;
-  Map<String, dynamic> toJson() => {'id': id, 'tool': tool, 'text': text};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'tool': tool,
+    'text': text.length > 400 ? text.substring(0, 400) : text,
+    'status': ?status,
+  };
 }
 
-/// The model's reply, as returned by campy-ask.
+/// One turn of the ASK history.
+typedef ChatTurn = ({String role, String text}); // 'student' | 'campy'
+
+/// At most this many turns of the thread are sent, each ≤ [maxTurnLen] chars.
+const maxTurns = 12, maxTurnLen = 500, maxFacts = 60;
+
+/// The model's reply, as returned by campy-chat.
 class LlmReply {
   const LlmReply({
-    required this.intent,
-    required this.dj,
-    required this.factIds,
+    required this.kind,
+    required this.text,
+    this.lang = 'aeb-Latn',
+    this.factIds = const [],
+    this.suggest = const [],
+    this.actionType = 'none',
+    this.actionValue = '',
     this.error,
   });
-  final String intent, dj;
-  final List<String> factIds;
 
-  /// 'llm' | 'quota' | 'auth' | 'network' — no usable answer.
+  /// campus | general | refuse.
+  final String kind;
+  final String lang, text;
+  final List<String> factIds, suggest;
+
+  /// none | go_room | open_screen.
+  final String actionType, actionValue;
+
+  /// 'llm' | 'quota' | 'auth' | 'network' | 'timeout' — no usable answer.
   final String? error;
 
   static LlmReply fail(String why) =>
-      LlmReply(intent: 'none', dj: '', factIds: const [], error: why);
+      LlmReply(kind: 'refuse', text: '', error: why);
 
-  static LlmReply fromJson(Map<String, dynamic> j) => LlmReply(
-    intent: j['intent'] is String ? j['intent'] as String : 'none',
-    dj: j['dj'] is String ? j['dj'] as String : '',
-    factIds: [
-      for (final x in j['fact_ids'] as List? ?? const [])
-        if (x is String) x,
-    ],
-    error: j['error'] as String?,
-  );
+  static LlmReply fromJson(Map<String, dynamic> j) {
+    final action = j['action'] is Map ? j['action'] as Map : const {};
+    String str(Object? v, [String d = '']) => v is String ? v : d;
+    List<String> strs(Object? v) => [
+      if (v is List)
+        for (final x in v)
+          if (x is String) x,
+    ];
+    return LlmReply(
+      kind: str(j['kind'], 'refuse'),
+      lang: str(j['lang']),
+      text: str(j['text']),
+      factIds: strs(j['fact_ids']),
+      suggest: [
+        for (final s in strs(j['suggest']))
+          if (s.trim().isNotEmpty && s.length <= 40) s.trim(),
+      ].take(3).toList(),
+      actionType: str(action['type'], 'none'),
+      actionValue: str(action['value']),
+      error: j['error'] is String ? j['error'] as String : null,
+    );
+  }
 }
 
 abstract class LlmClient {
   /// Cloud config present, device online and anonymous session open.
   bool get active;
 
-  /// Sends only {q, group, facts}: never the name, photos, notes, profile
-  /// or the Campy history.
-  Future<LlmReply> ask(String q, String group, List<Fact> facts);
+  /// Sends only {messages, group, now, facts}: never the name, photos, note
+  /// text or profile fields. [retry]: the previous reply held an unproven
+  /// fact.
+  Future<LlmReply> chat(
+    List<ChatTurn> messages,
+    String group,
+    String now,
+    List<Fact> facts, {
+    bool retry = false,
+  });
 }
 
 /// Default (no cloud config, tests): Campy is the router only.
@@ -56,6 +97,11 @@ class NoLlm implements LlmClient {
   @override
   bool get active => false;
   @override
-  Future<LlmReply> ask(String q, String group, List<Fact> facts) async =>
-      LlmReply.fail('off');
+  Future<LlmReply> chat(
+    List<ChatTurn> messages,
+    String group,
+    String now,
+    List<Fact> facts, {
+    bool retry = false,
+  }) async => LlmReply.fail('off');
 }

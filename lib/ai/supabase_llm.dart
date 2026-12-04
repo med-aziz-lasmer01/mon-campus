@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'llm_client.dart';
 
-/// Calls the Edge Function `campy-ask` with the anonymous session's JWT.
+/// Calls the Edge Function `campy-chat` with the anonymous session's JWT.
 /// The Gemini key lives only in the Supabase secrets.
 class SupabaseLlm implements LlmClient {
   SupabaseLlm(this.client) {
@@ -23,14 +23,24 @@ class SupabaseLlm implements LlmClient {
   bool get active => _online && client.auth.currentSession != null;
 
   @override
-  Future<LlmReply> ask(String q, String group, List<Fact> facts) async {
+  Future<LlmReply> chat(
+    List<ChatTurn> messages,
+    String group,
+    String now,
+    List<Fact> facts, {
+    bool retry = false,
+  }) async {
     try {
       final res = await client.functions.invoke(
-        'campy-ask',
+        'campy-chat',
         body: {
-          'q': q,
+          'messages': [
+            for (final m in messages) {'role': m.role, 'text': m.text},
+          ],
           'group': group,
+          'now': now,
           'facts': [for (final f in facts) f.toJson()],
+          if (retry) 'retry': true,
         },
       );
       final data = res.data;

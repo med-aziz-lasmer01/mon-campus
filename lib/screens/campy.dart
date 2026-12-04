@@ -101,6 +101,7 @@ class _CampyScreenState extends State<CampyScreen> {
     }
     final items = chat.render();
     final sheet = chat.sheet;
+    final lastAns = items.isNotEmpty ? items.last : null;
     return Scr(
       top: [_head()],
       nav: Nav(app, '7'),
@@ -135,7 +136,7 @@ class _CampyScreenState extends State<CampyScreen> {
                   for (var i = 0; i < items.length; i++)
                     KeyedSubtree(
                       key: i == items.length - 1 ? _lastKey : null,
-                      child: _item(items[i]),
+                      child: _item(items[i], last: items[i] == lastAns),
                     ),
                 ],
         ),
@@ -303,7 +304,7 @@ class _CampyScreenState extends State<CampyScreen> {
   }
 
   // ------------------------------------------------------------ thread items
-  Widget _item(Item it) => switch (it) {
+  Widget _item(Item it, {bool last = false}) => switch (it) {
     FoldItem(:final r, :final k, :final open) => _fold(r, k, open),
     UserItem(:final text) => Align(
       alignment: Alignment.centerRight,
@@ -331,7 +332,7 @@ class _CampyScreenState extends State<CampyScreen> {
       :final key,
       :final answer,
     ) =>
-      _ans(text, custom, fresh, key: key, frozen: answer),
+      _ans(text, custom, fresh, key: key, frozen: answer, last: last),
     QItem(:final r, :final k) => _qCard(r, k),
     ReplyItem(:final r, :final k) => _reply(r, k),
     VerdictItem(:final r, :final k) => _VerdictCard(
@@ -389,12 +390,23 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
+  /// Times and room names of a fact in mono, the rest in Inter.
+  String _monoFact(String f) {
+    final names = [...app.campus.roomIds, ...app.roomTexts]
+      ..sort((a, b) => b.length - a.length);
+    final re = RegExp(
+      '⟦[^⟧]*⟧|(\\d{1,2}:\\d{2}|(?:${names.map(RegExp.escape).join('|')})(?![A-Za-z0-9]))',
+    );
+    return f.replaceAllMapped(re, (m) => m[1] == null ? m[0]! : '`${m[1]}`');
+  }
+
   Widget _ans(
     String? q,
     Custom? custom,
     bool fresh, {
     String? key,
     Answer? frozen,
+    bool last = false,
   }) {
     Widget body;
     if (custom != null) {
@@ -421,21 +433,37 @@ class _CampyScreenState extends State<CampyScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          Tx(a.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
           if (a.ai)
+            _Reveal(
+              a.dj,
+              style: T.body(16, w: FontWeight.w500, h: 1.45),
+              rtl: a.lang.toLowerCase().startsWith('ar'),
+              animate: fresh && !app.reduceMotion,
+              onDone: _scrollThread,
+            )
+          else
+            Tx(a.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
+          if (a.ai && a.key != 'refuse')
             Text(
               a.general ? S.campyIaGeneral : S.campyIa,
-              style: T.label(c: K.muted),
+              style: T.body(14, w: FontWeight.w600, c: K.muted),
             ),
           if (a.facts.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                for (final f in a.facts) Tx(f, style: T.mono(14, h: 1.5)),
+                for (final f in a.facts)
+                  Tx(
+                    _monoFact(f),
+                    style: T.body(14, h: 1.4),
+                    mono: T.mono(14, w: FontWeight.w600, h: 1.4),
+                  ),
               ],
             ),
-          if (a.tool != null && !a.general)
+          for (final tool in [
+            if (a.tools.isNotEmpty) ...a.tools else if (!a.ai) ?a.tool,
+          ])
             Enter(
               always: fresh,
               delay: const Duration(milliseconds: 260),
@@ -454,7 +482,7 @@ class _CampyScreenState extends State<CampyScreen> {
                     vertical: 4,
                   ),
                   child: Text(
-                    Tpl.outil(a.tool!),
+                    Tpl.outil(tool),
                     style: T.mono(14, w: FontWeight.w600),
                   ),
                 ),
@@ -465,6 +493,15 @@ class _CampyScreenState extends State<CampyScreen> {
               a.act!.$1,
               kind: BtnKind.sec,
               onTap: () => app.runAct(a.act!.$2),
+            ),
+          if (a.suggest.isNotEmpty && last)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in a.suggest)
+                  ChipBtn(text: s, fontSize: 14, onTap: () => app.ask(s)),
+              ],
             ),
         ],
       );
@@ -645,14 +682,23 @@ class _CampyScreenState extends State<CampyScreen> {
   // ------------------------------------------------------------ chip row + composer
   Widget _chipRow() {
     final kids = chat.chipRow == 'wa9f'
-        ? [ChipBtn(text: S.wa9f, fontSize: 12, onTap: app.wa9f)]
+        ? [ChipBtn(text: S.wa9f, fontSize: 14, onTap: app.wa9f)]
         : [
-            ChipBtn(
-              or: true,
-              fontSize: 12,
-              text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
-              onTap: chat.paused ? app.kammel : app.raja3ni,
-            ),
+            if (chat.chipRow == 'ask')
+              ChipBtn(
+                or: true,
+                fontSize: 14,
+                text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
+                onTap: chat.paused ? app.kammel : app.raja3ni,
+              ),
+            for (final q in S.chips)
+              ChipBtn(
+                text: q,
+                fontSize: 14,
+                onTap: () => app.ask(q, chip: true),
+              ),
+            if (chat.hasAsk)
+              TextBtn(S.nouvelleConversation, onTap: app.newConversation),
           ];
     return Semantics(
       container: true,
@@ -832,6 +878,80 @@ class _CampyScreenState extends State<CampyScreen> {
       ),
     );
   }
+}
+
+/// A model reply appearing at ~20 ms per character (at once with
+/// reduce-motion). Screen readers get the whole sentence.
+class _Reveal extends StatefulWidget {
+  const _Reveal(
+    this.text, {
+    required this.style,
+    required this.rtl,
+    required this.animate,
+    required this.onDone,
+  });
+  final String text;
+  final TextStyle style;
+  final bool rtl, animate;
+  final VoidCallback onDone;
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 20 * widget.text.characters.length),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.animate || Motion.reduceOf(context)) {
+      _c.value = 1;
+    } else if (_c.status == AnimationStatus.dismissed) {
+      _c.forward().then((_) {
+        if (mounted) widget.onDone();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Semantics(
+      label: widget.text,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final chars = widget.text.characters;
+          final n = (chars.length * _c.value).floor();
+          // the hidden rest keeps the card from jumping line by line
+          return Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: chars.take(n).toString()),
+                if (n < chars.length)
+                  TextSpan(
+                    text: chars.skip(n).toString(),
+                    style: const TextStyle(color: Color(0x00000000)),
+                  ),
+              ],
+            ),
+            style: widget.style,
+            textDirection: widget.rtl ? TextDirection.rtl : TextDirection.ltr,
+          );
+        },
+      ),
+    ),
+  );
 }
 
 /// `.verdict` — ✓ Juste / ✗ Pas tout à fait (Derja check).

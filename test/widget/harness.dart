@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/app.dart';
 import 'package:mon_campus/data/profile_repository.dart';
 import 'package:mon_campus/notifications/reminders.dart';
@@ -16,6 +17,7 @@ Future<AppState> pumpApp(
   FixedClock? clock,
   ProfileRepository? profiles,
   Reminders reminders = const NoReminders(),
+  LlmClient llm = const NoLlm(),
 }) async {
   late AppState app;
   await t.runAsync(
@@ -23,6 +25,7 @@ Future<AppState> pumpApp(
       clock: clock,
       profiles: profiles,
       reminders: reminders,
+      llm: llm,
     ),
   );
   t.view.physicalSize = size * 3;

@@ -15,5 +15,6 @@ abstract final class En {
   static String annoncesSansNouvelle(int n) => '$n announcements.';
   static const voirCours = 'SEE MY CLASSES';
   static const voirInfos = 'SEE THE NEWS';
+  static const voirSalles = 'SEE THE ROOMS';
   static const jyVais = "I'M GOING";
 }

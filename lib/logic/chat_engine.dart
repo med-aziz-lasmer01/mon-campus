@@ -42,6 +42,7 @@ class Msg {
     this.custom,
     this.key,
     this.answer,
+    this.said,
   });
   final String t; // user | ans | q | reply | verdict | end
   final int? r, k, q;
@@ -54,6 +55,9 @@ class Msg {
 
   /// A frozen answer (an AI reply accepted by the guard).
   final Answer? answer;
+
+  /// ASK answers: the sentence that was shown (the history sent to campy-chat).
+  final String? said;
 }
 
 /// One rendered row of the thread.
@@ -188,10 +192,30 @@ class ChatEngine {
     thinking = true;
   }
 
-  void askEnd(String q, {String? key, Answer? answer}) {
+  void askEnd(String q, {String? key, Answer? answer, String? said}) {
     thinking = false;
-    thread.add(Msg('ans', text: q, key: key, answer: answer));
+    thread.add(Msg('ans', text: q, key: key, answer: answer, said: said));
     fresh = thread.length - 1;
+  }
+
+  static bool _isAsk(Msg m) => m.r == null && (m.t == 'user' || m.t == 'ans');
+
+  bool get hasAsk => thread.any(_isAsk);
+
+  /// The ASK turns of the thread, oldest first.
+  List<({String role, String text})> get askTurns => [
+    for (final m in thread)
+      if (_isAsk(m) && m.t == 'user')
+        (role: 'student', text: m.text!)
+      else if (_isAsk(m) && m.said != null && m.said!.isNotEmpty)
+        (role: 'campy', text: m.said!),
+  ];
+
+  /// "Nouvelle conversation": the ASK messages go, quiz rounds stay.
+  void clearAsk() {
+    thread.removeWhere(_isAsk);
+    thinking = false;
+    fresh = -1;
   }
 
   /// Returns what the app must do next: 'ask' (run the thinking delay),
@@ -396,7 +420,9 @@ class ChatEngine {
 
   /// Chip row: none | wa9f | ask.
   String get chipRow {
-    if (thread.isEmpty || sheet != null || chat == Chat.ekteb) return 'none';
+    if (sheet != null || chat == Chat.ekteb) return 'none';
+    // nothing yet: the questions only (the card already holds "Rivezli")
+    if (thread.isEmpty) return 'start';
     if (chat == Chat.quiz) return cur?.phase == Phase.posted ? 'wa9f' : 'none';
     return 'ask';
   }

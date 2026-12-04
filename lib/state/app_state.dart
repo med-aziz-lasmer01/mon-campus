@@ -10,8 +10,6 @@ import '../ai/ai_client.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
-import '../ai/lang.dart';
-import '../ai/route.dart' as router;
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
 import '../data/cloud_repository.dart';
@@ -25,6 +23,7 @@ import '../data/photo_source.dart';
 import '../data/profile_repository.dart';
 import '../data/sync.dart';
 import '../data/user_repository.dart';
+import '../l10n/strings_en.dart';
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
 import '../logic/chat_engine.dart';
@@ -71,12 +70,11 @@ class AppState extends ChangeNotifier {
   final DocSource? docSource;
   Duration docTimeout = const Duration(seconds: 40);
 
-  /// Campy IA (server-side model), only for questions the router does not
-  /// recognise. NoLlm = router only.
+  /// Campy IA (server-side model) for typed questions. NoLlm = router only.
   final LlmClient llm;
 
-  /// How long Campy waits for the model before "Ma na3rafch".
-  Duration llmTimeout = const Duration(seconds: 9);
+  /// How long Campy waits for one reply (the function times out at 12 s).
+  Duration llmTimeout = const Duration(seconds: 15);
 
   /// Foreground campus sync (new announcements while the app is open).
   final Duration syncPeriod, syncDebounce;
@@ -674,6 +672,8 @@ class AppState extends ChangeNotifier {
         return full();
       case 'go4':
         return show(4);
+      case 'go5':
+        return show(5);
       case 'go6':
         return show(6);
     }
@@ -853,78 +853,141 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void ask(String q) {
-    if (chat.chat == Chat.ask) _askCampy(q);
-  }
-
-  void _askCampy(String q) {
+  /// A suggested-question chip ([chip]) is answered by the router alone;
+  /// anything typed goes to campy-chat when it is reachable.
+  void ask(String q, {bool chip = false}) {
+    if (chat.chat != Chat.ask) return;
     chat.askBegin(q);
     _render();
-    _answerAsk(q);
+    _answerAsk(q, chip: chip);
   }
 
-  /// Router first; a bare greeting gets a deterministic reply in its
-  /// language; the model only when the router returns 'none' and it is
-  /// reachable; every model reply is checked by the guard.
-  Future<void> _answerAsk(String q) async {
-    if (router.route(q) != 'none' || greeting(q) != null || !llm.active) {
+  /// Bumped by "Nouvelle conversation": a reply still on its way is dropped.
+  int _askEpoch = 0;
+
+  void newConversation() {
+    _askEpoch++;
+    chat.clearAsk();
+    _render();
+  }
+
+  /// The deterministic reply (router → templates → "Ma na3rafch").
+  void _routerReply(String q, {required bool llm}) {
+    final a = ai.route(q, askContext);
+    chat.askEnd(q, said: _plain(a.dj));
+    _render();
+    _logAsk(q, a, llm: llm);
+  }
+
+  /// campy-chat when reachable; every reply is checked by the guard; a refused
+  /// reply is asked again once; anything else falls back to the router.
+  Future<void> _answerAsk(String q, {bool chip = false}) async {
+    final epoch = _askEpoch;
+    if (chip || !llm.active) {
       Timer(Duration(milliseconds: _rm ? 0 : 900), () {
-        chat.askEnd(q);
-        _render();
-        _logAsk(q, ai.route(q, askContext), llm: false);
+        if (epoch == _askEpoch) _routerReply(q, llm: false);
       });
       return;
     }
     final pack = factPack;
-    LlmReply? reply;
-    try {
-      reply = await llm.ask(q, profile.group, pack).timeout(llmTimeout);
-    } catch (_) {
-      reply = LlmReply.fail('timeout');
+    final turns = chat.askTurns;
+    final history = [
+      for (final t in turns.skip(
+        turns.length > maxTurns ? turns.length - maxTurns : 0,
+      ))
+        (
+          role: t.role,
+          text: t.text.length > maxTurnLen
+              ? t.text.substring(0, maxTurnLen)
+              : t.text,
+        ),
+    ];
+    final at = '${today.iso}T${F.hm(now.min)}:00+01:00';
+
+    Future<(LlmReply, GuardResult)> attempt({bool retry = false}) async {
+      LlmReply reply;
+      try {
+        reply = await llm
+            .chat(history, profile.group, at, pack, retry: retry)
+            .timeout(llmTimeout);
+      } catch (_) {
+        reply = LlmReply.fail('timeout');
+      }
+      return (reply, _guard(reply, pack));
     }
-    final g = guardReply(
-      reply,
-      pack,
-      subjects: _subjects,
-      rooms: campus.roomIds,
-      decisionRoom: decRoom,
-    );
-    final ctx = askContext, lang = langOf(q);
-    final byId = {for (final f in pack) f.id: f};
-    final tool = g.intent == 'campus'
-        ? toolOf([for (final id in reply.factIds) ?byId[id]])
-        : null;
-    final Answer shown;
-    if (g.accepted && g.intent == 'general') {
-      shown = Answer(
-        key: 'general',
-        dj: reply.dj.trim(),
-        facts: [for (final f in g.cited) f.text],
-        ai: true,
-        general: true,
-      );
-      chat.askEnd(q, answer: shown);
-    } else if (g.accepted && tool != null) {
-      final det = ai.answer(tool, ctx, lang: lang);
-      shown = Answer(
-        key: tool,
-        dj: reply.dj.trim(),
-        tool: det.tool,
-        facts: [for (final f in g.cited) f.text], // the app's own text
-        act: det.act,
-        ai: true,
-      );
-      chat.askEnd(q, answer: shown);
-    } else if (tool != null) {
-      // a campus reply the guard refused: the tool's deterministic answer
-      shown = ai.answer(tool, ctx, lang: lang);
-      chat.askEnd(q, key: tool);
-    } else {
-      shown = ai.route(q, ctx);
-      chat.askEnd(q);
+
+    var (reply, g) = await attempt();
+    if (!g.accepted && reply.error == null) {
+      (reply, g) = await attempt(retry: true);
     }
+    if (epoch != _askEpoch) return;
+    if (!g.accepted) {
+      _routerReply(q, llm: true);
+      return;
+    }
+    final shown = _shown(q, reply, g);
+    chat.askEnd(q, answer: shown, said: shown.dj);
     _render();
-    _logAsk(q, shown, llm: true, accepted: g.accepted, factIds: reply.factIds);
+    _logAsk(
+      q,
+      shown,
+      llm: true,
+      accepted: true,
+      kind: g.kind,
+      lang: reply.lang,
+      factIds: reply.factIds,
+    );
+  }
+
+  GuardResult _guard(LlmReply reply, List<Fact> pack) => guardReply(
+    reply,
+    pack,
+    subjects: _subjects,
+    rooms: campus.roomIds,
+    roomTexts: roomTexts,
+    decisionRoom: decRoom,
+  );
+
+  /// Room names of the student's confirmed entries that are not one of the 26.
+  List<String> get roomTexts => const [];
+
+  /// An accepted model reply as a card: its text, plus the app's own facts,
+  /// tool chips and buttons.
+  Answer _shown(String q, LlmReply r, GuardResult g) {
+    final lang = r.lang;
+    if (g.kind != 'campus') {
+      return Answer(
+        key: g.kind,
+        dj: r.text.trim(),
+        ai: true,
+        general: g.kind == 'general',
+        suggest: r.suggest,
+        lang: lang,
+      );
+    }
+    final ctx = askContext;
+    final l = lang.startsWith('en') ? Lang.en : Lang.dj;
+    final tools = <String>{
+      for (final f in g.cited) ?ai.answer(f.tool, ctx, lang: l).tool,
+    };
+    final act = g.goRoom != null
+        ? (l == Lang.en ? En.jyVais : S.jyVaisCaps, 'go:${g.goRoom}')
+        : switch (g.openScreen) {
+            'cours' => (l == Lang.en ? En.voirCours : S.voirCours, 'go4'),
+            'salles' => (l == Lang.en ? En.voirSalles : S.voirSalles, 'go5'),
+            'annonces' => (l == Lang.en ? En.voirInfos : S.voirInfos, 'go6'),
+            _ => null,
+          };
+    return Answer(
+      key: toolOf(g.cited)!,
+      dj: r.text.trim(),
+      facts: [for (final f in g.cited) f.text], // the app's own text
+      tools: tools.toList(),
+      act: act,
+      ai: true,
+      suggest: r.suggest,
+      lang: lang,
+    );
   }
 
   /// Every subject name the app knows (the guard rejects an unknown one).
@@ -938,8 +1001,8 @@ class AppState extends ChangeNotifier {
       s.replaceAll(RegExp(r'⟦[^⟧]*⟧'), '[À CONFIRMER]');
 
   /// What Campy IA may cite: the same engines the screens use. Only campus
-  /// data and the student's timetable / exams — never the name, photos,
-  /// notes or history. At most 40 facts.
+  /// data and the student's confirmed courses / exams ("moi:") — never the
+  /// name, photos, notes, profile fields or history. At most [maxFacts].
   List<Fact> get factPack {
     final t = now, d = decision, out = <Fact>[];
     out.add(
@@ -967,17 +1030,25 @@ class AppState extends ChangeNotifier {
       for (var wd = 1; wd <= 6; wd++)
         ...sday.classes(today.add((wd - today.weekday) % 7)),
     ];
+    final mine = merged.own.toSet();
     for (final e in week) {
+      final own = mine.contains(e);
       out.add(
         Fact(
-          'cours:wd${e.weekday}s${e.slot}',
+          '${own ? 'moi:' : ''}cours:wd${e.weekday}s${e.slot}',
           'cours',
           '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${F.slot(campus.slots[e.slot])} · ${e.room ?? '[À CONFIRMER]'}',
         ),
       );
     }
     for (final e in upcomingExams) {
-      out.add(Fact('ex:${e.id}', 'examens', _nul(examFact(e, today))));
+      out.add(
+        Fact(
+          '${e.fromStudent ? 'moi:' : ''}ex:${e.id}',
+          'examens',
+          _nul(examFact(e, today)),
+        ),
+      );
     }
     for (final a in annsSorted) {
       out.add(
@@ -994,7 +1065,7 @@ class AppState extends ChangeNotifier {
       (s.status(r, t) == RoomStatus.nv ? unknown : known).add(r);
     }
     for (final r in [...known, ...unknown]) {
-      if (out.length >= 40) break;
+      if (out.length >= maxFacts) break;
       out.add(
         Fact(
           'salle:$r',
@@ -1004,7 +1075,7 @@ class AppState extends ChangeNotifier {
         ),
       );
     }
-    return out;
+    return out.length > maxFacts ? out.sublist(0, maxFacts) : out;
   }
 
   /// À CONFIRMER markers as the text the student saw.
@@ -1025,16 +1096,20 @@ class AppState extends ChangeNotifier {
     Answer a, {
     required bool llm,
     bool accepted = false,
+    String? kind,
+    String? lang,
     List<String> factIds = const [],
   }) {
     if (!outbox.enabled) return;
     final meta = {
       'llm': llm,
       'accepted': accepted,
+      'kind': ?kind,
+      'lang': ?lang,
       'fact_ids': factIds,
       'intent': a.key,
     };
-    // campy_messages.tool only takes the tool names: greet/general → none
+    // campy_messages.tool only takes the tool names: anything else → none
     final tool =
         const {
           'examens', 'cours', 'salles', 'annonces', //
@@ -1045,6 +1120,7 @@ class AppState extends ChangeNotifier {
     _logMsg(tool, 'campy', _plain(a.dj), {
       ...meta,
       'tool': ?a.tool,
+      if (a.tools.isNotEmpty) 'tools': a.tools,
       'facts': [for (final f in a.facts) _plain(f)],
     });
   }
