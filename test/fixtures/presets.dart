@@ -2,7 +2,6 @@
 import 'package:mon_campus/ai/ai_client.dart';
 import 'package:mon_campus/ai/grading.dart';
 import 'package:mon_campus/ai/ocr_matcher.dart';
-import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/logic/chat_engine.dart';
 import 'package:mon_campus/logic/slots.dart';
 import 'package:mon_campus/logic/status.dart';
@@ -160,7 +159,13 @@ void preset(AppState app, String v) {
   if (v == 'rep') reportSeven(app);
   const asks = {'aex': 0, 'aco': 1, 'asa': 2};
   if (asks.containsKey(v) || v == 'afb') {
-    final text = v == 'afb' ? 'Chkoun rbe7 el match ?' : S.chips[asks[v]!];
+    final text = v == 'afb'
+        ? 'Chkoun rbe7 el match ?'
+        : const [
+            'Wa9tech el devoir ?',
+            'Chnowa 3andi lyoum ?',
+            'Fama salle fergha taw ?',
+          ][asks[v]!];
     c.thread.addAll([Msg('user', text: text), Msg('ans', text: text)]);
   }
   if (const {

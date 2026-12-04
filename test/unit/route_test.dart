@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/ai/route.dart';
-import 'package:mon_campus/l10n/strings_fr.dart';
 
 void main() {
   const table = {
@@ -28,7 +27,14 @@ void main() {
     test('"${e.key}" → ${e.value}', () => expect(route(e.key), e.value));
   }
   test('the 3 tool chips still route the same way', () {
-    expect(S.chips.map(route), ['examens', 'cours', 'salles']);
+    expect(
+      [
+        'Wa9tech el devoir ?',
+        'Chnowa 3andi lyoum ?',
+        'Fama salle fergha taw ?',
+      ].map(route),
+      ['examens', 'cours', 'salles'],
+    );
   });
   test('ties break examens > salles > cours > annonces', () {
     expect(route('examen salle'), 'examens');

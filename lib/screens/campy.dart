@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
     show TextField, InputDecoration, InputBorder, Material, MaterialType;
 
 import '../ai/ai_client.dart';
+import '../ai/lang.dart' show langOf;
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
 import '../logic/chat_engine.dart';
@@ -139,11 +140,19 @@ class _CampyScreenState extends State<CampyScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
+          spacing: 12,
           children: [
-            const H1(S.campy),
-            Text(S.campySub, style: T.sub()),
+            const CampyAvatar(size: 44),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const H1(S.campy),
+                  Text(S.campySub, style: T.sub()),
+                ],
+              ),
+            ),
           ],
         ),
         if (chat.strip != 'none')
@@ -216,16 +225,6 @@ class _CampyScreenState extends State<CampyScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      for (final q in S.chips)
-        Press(
-          onTap: () => app.ask(q),
-          shadow: 0,
-          minHeight: 56,
-          align: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(q, style: T.body(16, w: FontWeight.w600)),
-        ),
-      const SizedBox(height: 8),
       Semantics(
         container: true,
         label: L.revision,
@@ -261,16 +260,6 @@ class _CampyScreenState extends State<CampyScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        for (final q in S.chips)
-          Press(
-            onTap: () => app.ask(q),
-            shadow: 0,
-            minHeight: 56,
-            align: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(q, style: T.body(16, w: FontWeight.w600)),
-          ),
-        const SizedBox(height: 8),
         Semantics(
           container: true,
           label: L.revision,
@@ -416,14 +405,18 @@ class _CampyScreenState extends State<CampyScreen> {
       final Answer a =
           frozen ??
           (key != null
-              ? app.ai.answer(key, app.askContext)
+              ? app.ai.answer(key, app.askContext, lang: langOf(q ?? ''))
               : app.ai.route(q!, app.askContext));
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
           Tx(a.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
-          if (a.ai) Text(S.campyIa, style: T.label(c: K.muted)),
+          if (a.ai)
+            Text(
+              a.general ? S.campyIaGeneral : S.campyIa,
+              style: T.label(c: K.muted),
+            ),
           if (a.facts.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +425,7 @@ class _CampyScreenState extends State<CampyScreen> {
                 for (final f in a.facts) Tx(f, style: T.mono(14, h: 1.5)),
               ],
             ),
-          if (a.tool != null)
+          if (a.tool != null && !a.general)
             Enter(
               always: fresh,
               delay: const Duration(milliseconds: 260),
@@ -463,15 +456,6 @@ class _CampyScreenState extends State<CampyScreen> {
               kind: BtnKind.sec,
               onTap: () => app.runAct(a.act!.$2),
             ),
-          if (a.chips)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in S.chips)
-                  ChipBtn(text: c, onTap: () => app.ask(c)),
-              ],
-            ),
         ],
       );
     }
@@ -485,9 +469,17 @@ class _CampyScreenState extends State<CampyScreen> {
       ),
       child: body,
     );
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        const CampyAvatar(),
+        Expanded(child: card),
+      ],
+    );
     return fresh
-        ? Enter(always: true, curve: Curves.easeOut, fx: Kf.noteIn, child: card)
-        : card;
+        ? Enter(always: true, curve: Curves.easeOut, fx: Kf.noteIn, child: row)
+        : row;
   }
 
   Widget _qCard(int r, int k) {
@@ -651,8 +643,6 @@ class _CampyScreenState extends State<CampyScreen> {
               text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
               onTap: chat.paused ? app.kammel : app.raja3ni,
             ),
-            for (final q in S.chips)
-              ChipBtn(text: q, fontSize: 12, onTap: () => app.ask(q)),
           ];
     return Semantics(
       container: true,

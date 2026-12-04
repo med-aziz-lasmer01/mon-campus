@@ -1,10 +1,12 @@
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import '../data/models.dart';
+import '../l10n/strings_en.dart';
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
 import 'ai_client.dart';
 import 'grading.dart';
+import 'lang.dart';
 import 'ocr_matcher.dart';
 import 'route.dart' as r;
 
@@ -40,15 +42,23 @@ class LocalAiClient implements AiClient {
   final OcrFn _ocr;
 
   @override
-  Answer route(String text, AskContext c) => answer(r.route(text), c);
+  Answer route(String text, AskContext c) {
+    final key = r.route(text);
+    if (key == 'none') {
+      final hi = greeting(text);
+      if (hi != null) return Answer(key: 'greet', dj: hi);
+    }
+    return answer(key, c, lang: langOf(text));
+  }
 
   @override
-  Answer answer(String key, AskContext c) {
+  Answer answer(String key, AskContext c, {Lang lang = Lang.dj}) {
+    final en = lang == Lang.en;
     switch (key) {
       case 'examens':
         final n = c.exams.length;
         final dj = n > 0 && c.nearest?.djName != null
-            ? Tpl.examens(n, c.nearest!.djName!)
+            ? (en ? En.examens : Tpl.examens)(n, c.nearest!.djName!)
             : AC('phrase examens');
         return Answer(
           key: key,
@@ -58,7 +68,7 @@ class LocalAiClient implements AiClient {
             for (final e in c.exams)
               examFact(e, c.today, salleWord: e != c.nearest),
           ],
-          act: (S.voirCours, 'go4'),
+          act: (en ? En.voirCours : S.voirCours, 'go4'),
         );
       case 'cours':
         final last = c.classesToday.isEmpty ? null : c.classesToday.last;
@@ -99,7 +109,7 @@ class LocalAiClient implements AiClient {
         return Answer(
           key: key,
           dj: done
-              ? Tpl.cours(F.hm(c.slots[last.slot].end))
+              ? (en ? En.cours : Tpl.cours)(F.hm(c.slots[last.slot].end))
               : AC('phrase cours'),
           tool: c.edtTool,
           facts: facts,
@@ -108,9 +118,9 @@ class LocalAiClient implements AiClient {
         final room = c.room;
         final String dj;
         if (room != null && c.roomEod && c.reported == null) {
-          dj = Tpl.salles(room);
+          dj = (en ? En.salles : Tpl.salles)(room);
         } else if (room != null && c.roomEod && c.reported != null) {
-          dj = Tpl.sallesPlanB(c.reported!, room);
+          dj = (en ? En.sallesPlanB : Tpl.sallesPlanB)(c.reported!, room);
         } else {
           dj = AC(
             c.reported != null ? 'phrase salles · Plan B' : 'phrase salles',
@@ -128,19 +138,23 @@ class LocalAiClient implements AiClient {
             if (c.avoided != null)
               'Évitée : ${c.avoided!.room} · réservée à ${F.hm(c.avoided!.at)}',
           ],
-          act: room == null ? null : (S.jyVaisCaps, 'go:$room'),
+          act: room == null
+              ? null
+              : (en ? En.jyVais : S.jyVaisCaps, 'go:$room'),
         );
       case 'annonces':
         return Answer(
           key: key,
           dj: c.latestUnread != null
-              ? Tpl.annonces(c.annCount, c.latestUnread!)
-              : Tpl.annoncesSansNouvelle(c.annCount),
+              ? (en ? En.annonces : Tpl.annonces)(c.annCount, c.latestUnread!)
+              : (en ? En.annoncesSansNouvelle : Tpl.annoncesSansNouvelle)(
+                  c.annCount,
+                ),
           tool: S.toolAnnonces,
-          act: (S.voirInfos, 'go6'),
+          act: (en ? En.voirInfos : S.voirInfos, 'go6'),
         );
       default:
-        return const Answer(key: 'none', dj: S.fallback, chips: true);
+        return const Answer(key: 'none', dj: S.fallback);
     }
   }
 

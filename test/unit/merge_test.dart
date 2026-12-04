@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/ai/ai_client.dart';
 import 'package:mon_campus/ai/local_ai_client.dart';
 import 'package:mon_campus/data/models/profile.dart';
-import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/l10n/templates.dart';
 import 'package:mon_campus/logic/data_merge.dart';
 import 'package:mon_campus/logic/status.dart';
@@ -56,20 +55,29 @@ void main() {
       app.exams.firstWhere((e) => e.id == 'archi').date!.diff(app.today),
       14,
     );
-    expect(ask(app, S.chips[0]).dj, 'Andek 3 devoirs. Lo9rab : Algo II.');
     expect(
-      ask(app, S.chips[1]).dj,
+      ask(app, 'Wa9tech el devoir ?').dj,
+      'Andek 3 devoirs. Lo9rab : Algo II.',
+    );
+    expect(
+      ask(app, 'Chnowa 3andi lyoum ?').dj,
       'Lyoum kmelt. Ba3d 11:40 ma 3andekch cours.',
     );
-    expect(ask(app, S.chips[1]).tool, Tpl.toolTonEdt);
-    expect(ask(app, S.chips[2]).dj, 'Ey ! Salle 7 fergha lin lekher nhar.');
+    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.toolTonEdt);
+    expect(
+      ask(app, 'Fama salle fergha taw ?').dj,
+      'Ey ! Salle 7 fergha lin lekher nhar.',
+    );
     expect(app.revPage, isNotNull);
     expect(app.quizItems.length, 3);
 
     reportSeven(app);
     expect(app.decRoom, 'Salle 8');
     expect([app.counts.libres, app.counts.occ], [13, 12]);
-    expect(ask(app, S.chips[2]).dj, AC('phrase salles · Plan B'));
+    expect(
+      ask(app, 'Fama salle fergha taw ?').dj,
+      AC('phrase salles · Plan B'),
+    );
     app.dispose();
   });
 
@@ -83,7 +91,7 @@ void main() {
     final archi = app.exams.firstWhere((e) => e.id == 'archi');
     expect(archi.room, 'Salle B');
     expect(archi.userFields, {'room'});
-    final a = ask(app, S.chips[0]);
+    final a = ask(app, 'Wa9tech el devoir ?');
     expect(a.tool, Tpl.toolMixte);
     final f = a.facts.firstWhere((x) => x.startsWith('Architecture'));
     expect(
@@ -92,7 +100,7 @@ void main() {
     );
     expect(f.contains('⟦'), isFalse);
     // the verified timetable is still the one used ("Plus tard")
-    expect(ask(app, S.chips[1]).tool, Tpl.edtGroupe('SI2-Gr1'));
+    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.edtGroupe('SI2-Gr1'));
     expect(app.draftMergedOf.filled, 1);
     app.dispose();
   });
@@ -125,7 +133,7 @@ void main() {
     expect(app.pagesOf('Services des réseaux'), 0);
     expect(app.capturedPages, 0);
     expect(app.merged.edtSource, EdtSource.none);
-    expect(ask(app, S.chips[1]).dj, AC('phrase cours'));
+    expect(ask(app, 'Chnowa 3andi lyoum ?').dj, AC('phrase cours'));
     app.abda();
     expect(app.screen, 8, reason: 'Abda opens Capture instead of a quiz');
     app.dispose();
@@ -170,7 +178,7 @@ void main() {
       expect(app.st.okSource('Salle 5', app.now), isNull);
       // the student's own Wednesday: freeFrom = end of the class in progress
       expect(F.hm(app.decision!.freeFrom.min), '11:40');
-      expect(ask(app, S.chips[1]).tool, Tpl.toolTonEdt);
+      expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.toolTonEdt);
       app.dispose();
     },
   );

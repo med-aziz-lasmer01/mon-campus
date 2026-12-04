@@ -281,3 +281,40 @@ class _Scrib extends CustomPainter {
   @override
   bool shouldRepaint(_Scrib o) => o.v != v;
 }
+
+/// Campy's avatar: the app icon (green square, "MC"), Field Notebook style
+/// (2 px ink border, 10 px radius). A custom logo asset, when one is added
+/// to the app, goes in [logoAsset] and replaces the MC square.
+class CampyAvatar extends StatelessWidget {
+  const CampyAvatar({super.key, this.size = 32});
+  final double size;
+
+  /// e.g. 'assets/brand/campy.png' once the team adds a Campy logo.
+  static const String? logoAsset = null;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: K.green,
+        border: Border.all(color: K.ink, width: 2),
+        borderRadius: BorderRadius.circular(K.r10),
+      ),
+      child: logoAsset != null
+          ? Image.asset(logoAsset!, fit: BoxFit.cover)
+          : FittedBox(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Text(
+                  'MC',
+                  style: T.title(size * .42, c: K.stampWhite, h: 1),
+                ),
+              ),
+            ),
+    ),
+  );
+}

@@ -78,7 +78,7 @@ void main() {
 
   test('a valid reply citing salle:Salle 7 is shown with the label', () async {
     final (app, llm) = await appWith(
-      (_) => rep('salles', 'Emchi l Salle 7, fergha tout le mercredi.', [
+      (_) => rep('campus', 'Emchi l Salle 7, fergha tout le mercredi.', [
         'salle:Salle 7',
       ]),
     );
@@ -100,7 +100,7 @@ void main() {
   for (final bad in ['Emchi l Salle 9, fergha.', 'Salle 7 fergha lin 14:00.']) {
     test('"$bad" not in the facts → rejected → deterministic', () async {
       final (app, _) = await appWith(
-        (_) => rep('salles', bad, ['salle:Salle 7']),
+        (_) => rep('campus', bad, ['salle:Salle 7']),
       );
       app.ask(offTopic);
       await idle();
@@ -117,11 +117,12 @@ void main() {
 
   test('unknown fact_id → rejected', () async {
     final (app, _) = await appWith(
-      (_) => rep('salles', 'Salle 7 fergha.', ['salle:Salle 99']),
+      (_) => rep('campus', 'Salle 7 fergha.', ['salle:Salle 99']),
     );
     app.ask(offTopic);
     await idle();
-    expect([lastAns(app).answer, lastAns(app).key], [null, 'salles']);
+    // no valid fact → no tool → Ma na3rafch
+    expect([lastAns(app).answer, lastAns(app).key], [null, null]);
     app.dispose();
   });
 
@@ -147,7 +148,7 @@ void main() {
 
   test('offline → the LLM is not called', () async {
     final (app, llm) = await appWith(
-      (_) => rep('salles', 'Salle 7.', ['salle:Salle 7']),
+      (_) => rep('campus', 'Salle 7.', ['salle:Salle 7']),
       active: false,
     );
     app.ask(offTopic);
@@ -158,7 +159,7 @@ void main() {
 
   test('QUIZ mode → the LLM is never called', () async {
     final (app, llm) = await appWith(
-      (_) => rep('salles', 'Salle 7.', ['salle:Salle 7']),
+      (_) => rep('campus', 'Salle 7.', ['salle:Salle 7']),
     );
     app.raja3ni();
     app.submit(offTopic);
@@ -199,28 +200,28 @@ void main() {
     const pack = [Fact('ann:n', 'annonces', '2 annonces · Hackathon 5-6 déc.')];
     expect(
       guardReply(
-        rep('annonces', 'Andek 2 annonces, 3andek hackathon.', ['ann:n']),
+        rep('campus', 'Andek 2 annonces, 3andek hackathon.', ['ann:n']),
         pack,
       ).accepted,
       isTrue,
     );
     expect(
       guardReply(
-        rep('annonces', 'Andek 3 annonces.', ['ann:n']),
+        rep('campus', 'Andek 3 annonces.', ['ann:n']),
         pack,
       ).accepted,
       isFalse,
     );
     expect(
       guardReply(
-        rep('annonces', 'Examen Algorithmes II.', ['ann:n']),
+        rep('campus', 'Examen Algorithmes II.', ['ann:n']),
         pack,
         subjects: const ['Algorithmes II'],
       ).accepted,
       isFalse,
     );
     expect(
-      guardReply(rep('annonces', 'x' * 281, ['ann:n']), pack).accepted,
+      guardReply(rep('campus', 'x' * 281, ['ann:n']), pack).accepted,
       isFalse,
     );
     expect(guardReply(rep('meteo', 'x', ['ann:n']), pack).intent, 'none');
@@ -231,7 +232,7 @@ void main() {
     setUp(() async => (app, _) = await appWith((_) => rep('none', '', [])));
     tearDown(() => app.dispose());
     GuardResult g(String dj, List<String> ids) => guardReply(
-      rep('salles', dj, ids),
+      rep('campus', dj, ids),
       app.factPack,
       rooms: app.campus.roomIds,
       decisionRoom: app.decRoom,
@@ -276,7 +277,7 @@ void main() {
   test('each turn → campy_messages with {llm, accepted, fact_ids}', () async {
     final cloud = FakeCloud()..up = true;
     final (app, _) = await appWith(
-      (_) => rep('salles', 'Salle 7 fergha.', ['salle:Salle 7']),
+      (_) => rep('campus', 'Salle 7 fergha.', ['salle:Salle 7']),
       cloud: cloud,
     );
     app.ask(offTopic);

@@ -73,7 +73,10 @@ Future<AppState> runInscription(
   // 3 · Campy · "Chnowa 3andi lyoum ?" → the imported Wednesday courses
   await t.tap(inNav(S.navCampy));
   await settleUi(t);
-  await tapText(t, S.chips[1]);
+  // no suggestion chips: the student types the question
+  await t.enterText(find.byType(TextField), 'Chnowa 3andi lyoum ?');
+  await t.pump();
+  await t.tap(find.bySemanticsLabel(S.envoyer).last);
   await settleUi(t, 1500);
   expect(find.text(Tpl.outil(Tpl.toolTonEdt)), findsOneWidget);
   expect(

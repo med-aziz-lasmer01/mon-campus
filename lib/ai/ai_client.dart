@@ -1,7 +1,10 @@
 import '../data/models.dart';
 import '../logic/status.dart';
 import 'grading.dart';
+import 'lang.dart';
 import 'ocr_matcher.dart';
+
+export 'lang.dart' show Lang;
 
 /// Campy's answer to an ASK message. `dj` and `facts` may contain AC() markers.
 class Answer {
@@ -11,8 +14,8 @@ class Answer {
     this.tool,
     this.facts = const [],
     this.act,
-    this.chips = false,
     this.ai = false,
+    this.general = false,
   });
   final String key;
   final String dj;
@@ -21,10 +24,13 @@ class Answer {
 
   /// (button label, action) — action is 'go4', 'go6' or 'go:{room}'.
   final (String, String)? act;
-  final bool chips;
 
   /// Campy IA: the sentence came from the model and passed the guard.
   final bool ai;
+
+  /// A general (non-campus) model reply: labelled "Campy IA" only, never
+  /// "vérifié sur les données", no tool chip.
+  final bool general;
 }
 
 /// Everything Campy may cite, computed by the app from Clock + data.
@@ -91,8 +97,9 @@ abstract class AiClient {
   /// §6.4 — keyword router + sentence templates, each under its condition.
   Answer route(String text, AskContext ctx);
 
-  /// The deterministic answer of a tool key (examens, cours, salles, …).
-  Answer answer(String key, AskContext ctx);
+  /// The deterministic answer of a tool key (examens, cours, salles, …),
+  /// worded in [lang] (English variants; Derja/French otherwise).
+  Answer answer(String key, AskContext ctx, {Lang lang = Lang.dj});
 
   /// On-device OCR of a photographed page, matched to the stored page.
   Future<PageReading> readPage(String imagePath, NotePage? expected);

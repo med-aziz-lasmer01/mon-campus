@@ -3,7 +3,22 @@
 import 'grading.dart';
 import 'llm_client.dart';
 
-const llmIntents = ['examens', 'cours', 'salles', 'annonces', 'none'];
+/// campus: answered from the facts (cited). general: greeting, advice,
+/// culture — may cite nothing, but must not name an uncited fact.
+const llmIntents = ['campus', 'general', 'none'];
+
+/// The tool of a campus reply: the most cited tool (ties: first cited).
+String? toolOf(List<Fact> cited) {
+  final n = <String, int>{};
+  for (final f in cited) {
+    n[f.tool] = (n[f.tool] ?? 0) + 1;
+  }
+  String? best;
+  for (final f in cited) {
+    if (best == null || n[f.tool]! > n[best]!) best = f.tool;
+  }
+  return best;
+}
 
 class GuardResult {
   const GuardResult(this.accepted, this.intent, this.cited, this.reason);
@@ -11,7 +26,7 @@ class GuardResult {
   /// The sentence may be shown.
   final bool accepted;
 
-  /// A valid tool intent ('none' when the model has none or failed).
+  /// campus | general | none ('none' when the model has none or failed).
   final String intent;
   final List<Fact> cited;
   final String reason;
@@ -84,7 +99,8 @@ GuardResult guardReply(
   final byId = {for (final f in pack) f.id: f};
   final dj = r.dj.trim();
   if (dj.isEmpty || dj.length > 280) return no(r.intent, 'longueur');
-  if (r.factIds.isEmpty || !r.factIds.every(byId.containsKey)) {
+  if ((r.factIds.isEmpty && r.intent == 'campus') ||
+      !r.factIds.every(byId.containsKey)) {
     return no(r.intent, 'fact_id');
   }
   final cited = [for (final id in r.factIds) byId[id]!];
@@ -104,7 +120,7 @@ GuardResult guardReply(
   final negated = _negations.any((w) => djw0.contains(' $w '));
   for (final id in named.ids) {
     if (!low.contains(id.toLowerCase())) return no(r.intent, 'salle');
-    if (r.intent != 'salles' || id == decisionRoom) continue;
+    if (r.intent != 'campus' || id == decisionRoom) continue;
     Fact? f;
     for (final c in cited) {
       if (c.id == 'salle:$id') f = c;

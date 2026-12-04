@@ -13,11 +13,7 @@ void main() {
     await t.pump();
     await settle(t);
     expect(find.byType(CourseCard), findsNWidgets(4));
-    for (final m in [
-      'Ingénierie des bases de données',
-      'Anglais 3',
-      'JEE',
-    ]) {
+    for (final m in ['Ingénierie des bases de données', 'Anglais 3', 'JEE']) {
       expect(find.text(m), findsWidgets, reason: m);
     }
     for (final r in ['Info 6', 'Info 2', 'Salle 1', 'Amphi']) {
@@ -41,7 +37,10 @@ void main() {
   testWidgets('Monday 08:40: a split slot names both rooms, never one', (
     t,
   ) async {
-    final app = await pumpApp(t, clock: FixedClock(DateTime(2026, 12, 7, 8, 40)));
+    final app = await pumpApp(
+      t,
+      clock: FixedClock(DateTime(2026, 12, 7, 8, 40)),
+    );
     final k = app.sday.classes(app.today);
     expect(
       [for (final e in k) '${e.slot} ${e.type} ${e.mat} ${e.room}'],

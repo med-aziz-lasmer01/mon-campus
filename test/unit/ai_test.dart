@@ -6,7 +6,6 @@ import 'package:mon_campus/ai/grading.dart';
 import 'package:mon_campus/ai/ocr_matcher.dart';
 import 'package:mon_campus/ai/route.dart';
 import 'package:mon_campus/data/models.dart';
-import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/l10n/templates.dart';
 
 final student = StudentData.fromJson(
@@ -19,9 +18,9 @@ final page = student.page('reseaux-ch1-p19');
 void main() {
   group('route()', () {
     test('the 3 chips', () {
-      expect(route(S.chips[0]), 'examens');
-      expect(route(S.chips[1]), 'cours');
-      expect(route(S.chips[2]), 'salles');
+      expect(route('Wa9tech el devoir ?'), 'examens');
+      expect(route('Chnowa 3andi lyoum ?'), 'cours');
+      expect(route('Fama salle fergha taw ?'), 'salles');
     });
     test('free text and fallback', () {
       expect(route('wa9tech examen algo'), 'examens');

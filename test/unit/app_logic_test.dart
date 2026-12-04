@@ -18,9 +18,18 @@ void main() {
   tearDown(() => app.dispose());
 
   test('Campy says exactly (reference moment)', () {
-    expect(dj(app, S.chips[0]), 'Andek 3 devoirs. Lo9rab : Algo II.');
-    expect(dj(app, S.chips[1]), 'Lyoum kmelt. Ba3d 11:40 ma 3andekch cours.');
-    expect(dj(app, S.chips[2]), 'Ey ! Salle 7 fergha lin lekher nhar.');
+    expect(
+      dj(app, 'Wa9tech el devoir ?'),
+      'Andek 3 devoirs. Lo9rab : Algo II.',
+    );
+    expect(
+      dj(app, 'Chnowa 3andi lyoum ?'),
+      'Lyoum kmelt. Ba3d 11:40 ma 3andekch cours.',
+    );
+    expect(
+      dj(app, 'Fama salle fergha taw ?'),
+      'Ey ! Salle 7 fergha lin lekher nhar.',
+    );
     expect(
       dj(app, 'fama annonce ?'),
       '2 annonces. Jdida : Inscription session S1 ouverte.',
@@ -33,20 +42,26 @@ void main() {
     () {
       reportSeven(app);
       expect(app.decRoom, 'Salle 8');
-      expect(dj(app, S.chips[2]), AC('phrase salles · Plan B'));
+      expect(dj(app, 'Fama salle fergha taw ?'), AC('phrase salles · Plan B'));
       expect([app.counts.libres, app.counts.occ], [13, 12]);
     },
   );
 
   test('tool chips and facts are computed', () {
-    final a = (app.ai as LocalAiClient).route(S.chips[2], app.askContext);
+    final a = (app.ai as LocalAiClient).route(
+      'Fama salle fergha taw ?',
+      app.askContext,
+    );
     expect(a.tool, 'relevé des salles · 11:30');
     expect(a.facts, [
       'Salle 7 · libre tout le mercredi · vérifiée sur place 11:30',
       '14 libres · 11 occupées · 1 non vérifiée',
       'Évitée : Salle 4 · réservée à 11:50',
     ]);
-    final c = (app.ai as LocalAiClient).route(S.chips[1], app.askContext);
+    final c = (app.ai as LocalAiClient).route(
+      'Chnowa 3andi lyoum ?',
+      app.askContext,
+    );
     expect(c.tool, 'emploi du temps SI2-Gr1');
     expect(c.facts.last, 'Demain · JEU. 08:30 · TP JEE · Labo Telecom2');
   });
@@ -79,8 +94,8 @@ void main() {
     app = await makeApp(clock: FixedClock(DateTime(2026, 12, 6, 10, 0)));
     expect(app.decRoom, isNull);
     expect(app.sday.nextClass(app.now), isNull);
-    expect(dj(app, S.chips[1]), AC('phrase cours'));
-    expect(dj(app, S.chips[2]), AC('phrase salles'));
+    expect(dj(app, 'Chnowa 3andi lyoum ?'), AC('phrase cours'));
+    expect(dj(app, 'Fama salle fergha taw ?'), AC('phrase salles'));
     expect(app.counts.nv, 26);
   });
 

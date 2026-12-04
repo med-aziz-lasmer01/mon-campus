@@ -10,6 +10,7 @@ import '../ai/ai_client.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
+import '../ai/lang.dart';
 import '../ai/route.dart' as router;
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
@@ -851,10 +852,11 @@ class AppState extends ChangeNotifier {
     _answerAsk(q);
   }
 
-  /// Router first; the model only when the router returns 'none' and it is
+  /// Router first; a bare greeting gets a deterministic reply in its
+  /// language; the model only when the router returns 'none' and it is
   /// reachable; every model reply is checked by the guard.
   Future<void> _answerAsk(String q) async {
-    if (router.route(q) != 'none' || !llm.active) {
+    if (router.route(q) != 'none' || greeting(q) != null || !llm.active) {
       Timer(Duration(milliseconds: _rm ? 0 : 900), () {
         chat.askEnd(q);
         _render();
@@ -876,12 +878,25 @@ class AppState extends ChangeNotifier {
       rooms: campus.roomIds,
       decisionRoom: decRoom,
     );
-    final ctx = askContext;
+    final ctx = askContext, lang = langOf(q);
+    final byId = {for (final f in pack) f.id: f};
+    final tool = g.intent == 'campus'
+        ? toolOf([for (final id in reply.factIds) ?byId[id]])
+        : null;
     final Answer shown;
-    if (g.accepted) {
-      final det = ai.answer(g.intent, ctx);
+    if (g.accepted && g.intent == 'general') {
       shown = Answer(
-        key: g.intent,
+        key: 'general',
+        dj: reply.dj.trim(),
+        facts: [for (final f in g.cited) f.text],
+        ai: true,
+        general: true,
+      );
+      chat.askEnd(q, answer: shown);
+    } else if (g.accepted && tool != null) {
+      final det = ai.answer(tool, ctx, lang: lang);
+      shown = Answer(
+        key: tool,
         dj: reply.dj.trim(),
         tool: det.tool,
         facts: [for (final f in g.cited) f.text], // the app's own text
@@ -889,9 +904,10 @@ class AppState extends ChangeNotifier {
         ai: true,
       );
       chat.askEnd(q, answer: shown);
-    } else if (g.intent != 'none') {
-      shown = ai.answer(g.intent, ctx);
-      chat.askEnd(q, key: g.intent);
+    } else if (tool != null) {
+      // a campus reply the guard refused: the tool's deterministic answer
+      shown = ai.answer(tool, ctx, lang: lang);
+      chat.askEnd(q, key: tool);
     } else {
       shown = ai.route(q, ctx);
       chat.askEnd(q);
@@ -1001,9 +1017,21 @@ class AppState extends ChangeNotifier {
     List<String> factIds = const [],
   }) {
     if (!outbox.enabled) return;
-    final meta = {'llm': llm, 'accepted': accepted, 'fact_ids': factIds};
-    _logMsg(a.key, 'student', q, meta);
-    _logMsg(a.key, 'campy', _plain(a.dj), {
+    final meta = {
+      'llm': llm,
+      'accepted': accepted,
+      'fact_ids': factIds,
+      'intent': a.key,
+    };
+    // campy_messages.tool only takes the tool names: greet/general → none
+    final tool =
+        const {
+          'examens', 'cours', 'salles', 'annonces', //
+        }.contains(a.key)
+        ? a.key
+        : 'none';
+    _logMsg(tool, 'student', q, meta);
+    _logMsg(tool, 'campy', _plain(a.dj), {
       ...meta,
       'tool': ?a.tool,
       'facts': [for (final f in a.facts) _plain(f)],

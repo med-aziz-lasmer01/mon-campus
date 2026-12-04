@@ -152,23 +152,40 @@ void main() {
     expect(campus.timetablesComplete.values.every((v) => !v), isTrue);
     String row(TimetableEntry e) =>
         '${e.weekday}${e.slot} ${e.type} ${e.mat} · ${e.room}';
-    expect([for (final e in g) if (e.weekday == 5) row(e)], [
-      '50 TP Ingénierie des bases de données · Info 6',
-      '51 TP Ingénierie des bases de données · Info 2',
-      '53 TD Anglais 3 · Salle 1',
-      '55 Cr JEE · Amphi',
-    ]);
-    expect([for (final e in g) if (e.weekday == 6) row(e)], [
-      '60 Cr Graphe et optimisat · Amphi',
-      '61 Cr Proba et statistique · Amphi',
-      '62 Cr Services des réseaux · Amphi',
-    ]);
-    expect([for (final e in g) if (e.weekday == 4 && e.slot == 1) row(e)], [
-      '41 TP Services des réseaux · Info 3',
-      '41 TP JEE · Info 4',
-    ]);
-    expect(g.every((e) => e.room != null && campus.roomIds.contains(e.room)),
-        isTrue);
+    expect(
+      [
+        for (final e in g)
+          if (e.weekday == 5) row(e),
+      ],
+      [
+        '50 TP Ingénierie des bases de données · Info 6',
+        '51 TP Ingénierie des bases de données · Info 2',
+        '53 TD Anglais 3 · Salle 1',
+        '55 Cr JEE · Amphi',
+      ],
+    );
+    expect(
+      [
+        for (final e in g)
+          if (e.weekday == 6) row(e),
+      ],
+      [
+        '60 Cr Graphe et optimisat · Amphi',
+        '61 Cr Proba et statistique · Amphi',
+        '62 Cr Services des réseaux · Amphi',
+      ],
+    );
+    expect(
+      [
+        for (final e in g)
+          if (e.weekday == 4 && e.slot == 1) row(e),
+      ],
+      ['41 TP Services des réseaux · Info 3', '41 TP JEE · Info 4'],
+    );
+    expect(
+      g.every((e) => e.room != null && campus.roomIds.contains(e.room)),
+      isTrue,
+    );
   });
 
   test('locked reference data (never edited)', () {

@@ -4,11 +4,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const TOOLS = ["examens", "cours", "salles", "annonces"] as const;
-const INTENTS = [...TOOLS, "none"];
+// campus: answered from the facts (cited); general: greeting, culture,
+// advice, motivation (free, short, never an uncited fact); none: unknown.
+const INTENTS = ["campus", "general", "none"];
 const QUOTA_PER_DAY = 40;
 
 const SYSTEM =
-  "Tu es Campy, assistant du campus FST Sidi Bouzid. Réponds en Derja tunisienne écrite en lettres latines, 1 à 2 phrases. Utilise UNIQUEMENT les faits fournis; cite leurs id dans fact_ids. N'invente jamais une salle, une heure, une date, un nombre ou un nom. Si la question ne concerne pas les faits fournis ou ne peut pas être répondue avec eux, renvoie intent=none et dj vide.";
+  "Tu es Campy, assistant de campus amical. Réponds dans LA MÊME LANGUE que le message de l'utilisateur : anglais → anglais, français → français, derja (arabe tunisien en lettres latines) → derja. 1-2 phrases. Si la question concerne le campus (emploi, examens, salles, annonces), réponds UNIQUEMENT à partir des faits fournis et cite leurs ids. Sinon (salutation, culture générale, conseil, motivation), réponds librement et brièvement, mais n'invente JAMAIS une salle, une heure, une date, un nombre ou un nom de matière. Si tu ne sais pas, dis-le. " +
+  "Format : intent = campus (réponse tirée des faits, fact_ids non vide), general (réponse libre, fact_ids peut être vide) ou none (tu ne sais pas : dj vide).";
 
 const NONE = { intent: "none", dj: "", fact_ids: [] as string[] };
 
@@ -93,7 +96,7 @@ Deno.serve(async (req) => {
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0.3,
             responseMimeType: "application/json",
             responseSchema: {
               type: "OBJECT",

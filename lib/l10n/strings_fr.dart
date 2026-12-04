@@ -78,11 +78,6 @@ abstract final class S {
   // Campy
   static const campy = 'Campy';
   static const campySub = 'tes notes + les données du campus';
-  static const chips = [
-    'Wa9tech el devoir ?',
-    'Chnowa 3andi lyoum ?',
-    'Fama salle fergha taw ?',
-  ];
   static const rivezli = 'Rivezli';
   static const wa9f = 'Wa9f';
   static const askPlaceholder = 'Es2el Campy…';
@@ -110,6 +105,7 @@ abstract final class S {
   static const hedhiSo2la = 'Hedhi so2la ? Wa9f el quiz bech nja3wbek.';
   static const barkFetet = '2 min fetet.';
   static const campyIa = 'Campy IA · vérifié sur les données';
+  static const campyIaGeneral = 'Campy IA';
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';
   static const raccourcis = 'Raccourcis';
