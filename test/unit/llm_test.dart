@@ -35,7 +35,7 @@ LlmReply rep(String intent, String dj, List<String> ids) =>
 Future<void> idle() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 /// A question the router does not recognise.
-const offTopic = 'fin najem nekhdem taw ?';
+const offTopic = 'fin najem nekhdem ?';
 
 Future<(AppState, FakeLlm)> appWith(
   FutureOr<LlmReply> Function(String) r, {

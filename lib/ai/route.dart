@@ -1,49 +1,68 @@
 import 'grading.dart';
 
 /// Keyword routes (normalised, no accents). A keyword of ≥ 4 chars also
-/// matches as a prefix of a token. Order = tie-break priority.
-const routes = <(String, List<String>)>[
+/// matches as a prefix of a token. Strong keywords count 2 points, the
+/// others (and context words) 1. Order = tie-break priority.
+const routes = <(String, {List<String> strong, List<String> weak})>[
   (
     'examens',
-    [
-      'devoir', 'examen', 'exam', 'ds', 'wa9tech', 'imti7an', 'emti7an', //
-      'controle', 'partiel', 'rattrapage',
+    strong: [
+      'examen', 'exam', 'ds', 'imti7an', 'emti7an', 'controle', 'partiel', //
+      'rattrapage', 'devoir', 'wa9tech',
     ],
+    weak: [],
   ),
   (
     'salles',
-    [
-      'salle', 'salles', 'fergha', 'far8a', 'libre', 'libres', 'vide', //
-      'dispo', 'disponible', 'reviser', 'nrevisi', 'nrajja3', 'win', 'wyn',
-      'wein', 'wen', 'n3adi', 'nqra', 'naqra', 'blasa', 'blassa', 'amphi',
-      'labo',
+    strong: ['salle', 'fergha', 'libre', 'n3adi', 'nqra', 'nrevisi', 'blasa'],
+    weak: [
+      'salles', 'far8a', 'libres', 'vide', 'dispo', 'disponible', 'reviser', //
+      'nrajja3', 'wein', 'wen', 'naqra', 'blassa', 'amphi', 'labo',
+      // context
+      'win', 'wyn', 'taw',
     ],
   ),
   (
     'cours',
-    [
-      'lyoum', 'cours', 'emploi', 'aujourd', 'ghodwa', '3andi', 'seance', //
-      'planning', 'jadwel', 'prochain',
+    strong: [],
+    weak: [
+      'cours', 'emploi', 'aujourd', 'seance', 'planning', 'jadwel', //
+      'prochain',
+      // context
+      '3andi', 'lyoum', 'ghodwa',
     ],
   ),
   (
     'annonces',
-    ['annonce', 'annonces', 'jdid', 'jdida', 'info', 'infos', 'nouveaute'],
+    strong: ['annonce', 'jdid', 'jdida'],
+    weak: [
+      'annonces', 'infos', 'nouveaute', //
+      // context
+      'info',
+    ],
   ),
 ];
 
 bool _hit(String t, String k) => t == k || (k.length >= 4 && t.startsWith(k));
 
-/// Scored matching: the route whose keywords hit the most tokens wins; ties
-/// break in [routes] order (examens > salles > cours > annonces); 0 → 'none'.
+/// Weighted scoring: each token scores 2 for a strong keyword of the route,
+/// else 1 for any other keyword of it. The highest total wins; ties break in
+/// [routes] order (examens > salles > cours > annonces); 0 → 'none'.
 String route(String q) {
   final toks = norm(q)
       .split(RegExp(r'[^a-z0-9]+'))
       .where((t) => t.isNotEmpty)
       .toList();
   var best = 'none', score = 0;
-  for (final (key, kws) in routes) {
-    final n = toks.where((t) => kws.any((k) => _hit(t, k))).length;
+  for (final (key, :strong, :weak) in routes) {
+    var n = 0;
+    for (final t in toks) {
+      if (strong.any((k) => _hit(t, k))) {
+        n += 2;
+      } else if (weak.any((k) => _hit(t, k))) {
+        n += 1;
+      }
+    }
     if (n > score) {
       best = key;
       score = n;

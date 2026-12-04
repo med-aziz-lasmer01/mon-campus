@@ -15,6 +15,14 @@ void main() {
     'emploi du temps': 'cours',
     'fama annonce jdida': 'annonces',
     'bonjour': 'none',
+    // weighted intents
+    '3andi examen ghodwa?': 'examens',
+    'wa9tech imti7an archi': 'examens',
+    'win nqra lyoum': 'salles',
+    'fama info jdida?': 'annonces',
+    'info 3 fergha?': 'salles',
+    // not recognised → Campy IA
+    'chkoun ynajem y3awenni fil revision?': 'none',
   };
   for (final e in table.entries) {
     test('"${e.key}" → ${e.value}', () => expect(route(e.key), e.value));
@@ -25,6 +33,6 @@ void main() {
   test('ties break examens > salles > cours > annonces', () {
     expect(route('examen salle'), 'examens');
     expect(route('salle cours'), 'salles');
-    expect(route('cours annonce'), 'cours');
+    expect(route('cours info'), 'cours');
   });
 }
