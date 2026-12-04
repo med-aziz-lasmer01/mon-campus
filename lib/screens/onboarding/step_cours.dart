@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_fr.dart';
 import '../../l10n/templates.dart';
+import '../../logic/profile_validator.dart';
 import '../../state/app_state.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
@@ -10,6 +11,38 @@ import '../../widgets/chrome.dart';
 import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/slot_row.dart';
+
+/// The rows of one official slot: its course(s), else the empty row. A
+/// real-hour course sits in the slot it overlaps most, with its hours.
+List<Widget> _rows(AppState app, int day, int i, bool editing) {
+  final slots = app.campus.slots;
+  final here = [
+    for (final e in app.entriesOf(day))
+      if (slotOf(e, slots) == i) e,
+  ];
+  if (here.isEmpty) {
+    return [SlotRow(slot: F.slot(slots[i]), onTap: () => app.obCourse(day, i))];
+  }
+  return [
+    for (final e in here)
+      SlotRow(
+        slot: e.slot != null
+            ? F.slot(slots[i])
+            : [e.start!, ?e.end].join('–'),
+        type: e.type,
+        mat: e.mat,
+        room: e.room ??
+            (e.roomText != null
+                ? '${e.roomText} · ${S.salleDeTonEmploi}'
+                : null),
+        imported: e.source == 'imported',
+        note: e.source == 'document'
+            ? (editing ? S.importeDocument : S.luDocument)
+            : null,
+        onTap: () => app.obCourse(day, i, e),
+      ),
+  ];
+}
 
 /// Step 2 · Cours (optional): the student's timetable, day × official slot.
 List<Widget> stepCours(AppState app) {
@@ -34,21 +67,7 @@ List<Widget> stepCours(AppState app) {
           ],
         ),
       ),
-    DocImportBar(app, 'timetable'),
-    if (o.pending.isNotEmpty) ...[
-      const Label(S.aVerifier),
-      for (final d in o.pending)
-        DashLine(
-          Tpl.docPending(
-            S.jours[d.weekday - 1],
-            d.mat,
-            d.slot == null ? null : F.slot(slots[d.slot!]),
-            d.type,
-            d.flags.contains('conflit'),
-          ),
-          onTap: () => app.obPending(d),
-        ),
-    ],
+    DocImportBar(app),
     const Label(S.saisirMain),
     Seg(
       items: S.jours,
@@ -57,20 +76,7 @@ List<Widget> stepCours(AppState app) {
       onTap: (i) => app.obDay(i + 1),
     ),
     for (var i = 0; i < slots.length && i < 6; i++)
-      () {
-        final e = app.entryAt(o.day, i);
-        return SlotRow(
-          slot: F.slot(slots[i]),
-          type: e?.type,
-          mat: e?.mat,
-          room: e?.room,
-          imported: e?.source == 'imported',
-          note: e?.source == 'document'
-              ? (o.editing ? S.importeDocument : S.luDocument)
-              : null,
-          onTap: () => app.obCourse(o.day, i),
-        );
-      }(),
+      ..._rows(app, o.day, i, o.editing),
   ];
 }
 

@@ -1,35 +1,68 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// A document picked by the student: local path, extension, mime.
 typedef PickedDoc = ({String path, String ext, String mime});
 
-/// Where the document comes from: the photo library (gallery) only — a
-/// photo or a screenshot of the timetable / exam list. Swappable in tests.
+/// At most this many files per import.
+const maxDocs = 4;
+
+/// Where the documents come from: files (photos or PDF) or the camera.
+/// Swappable in tests.
 abstract class DocSource {
-  Future<PickedDoc?> pick();
+  Future<List<PickedDoc>> pickFiles();
+  Future<PickedDoc?> camera();
+}
+
+PickedDoc docOf(String path) {
+  var ext = path.split('.').last.toLowerCase();
+  if (ext == 'jpeg') ext = 'jpg';
+  if (!const ['jpg', 'png', 'webp', 'pdf'].contains(ext)) ext = 'jpg';
+  return (
+    path: path,
+    ext: ext,
+    mime: switch (ext) {
+      'pdf' => 'application/pdf',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    },
+  );
 }
 
 class DeviceDocSource implements DocSource {
   final _images = ImagePicker();
 
-  static String _mime(String ext) => switch (ext) {
-    'png' => 'image/png',
-    'webp' => 'image/webp',
-    _ => 'image/jpeg',
-  };
+  @override
+  Future<List<PickedDoc>> pickFiles() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+    );
+    final out = <PickedDoc>[];
+    for (final f in files) {
+      var path = f.path;
+      if (path == null) {
+        // not on the local disk (cloud provider): copy it first
+        final dir = await getTemporaryDirectory();
+        path = '${dir.path}/import-${out.length}-${f.name}';
+        await File(path).writeAsBytes(await f.readAsBytes());
+      }
+      out.add(docOf(path));
+    }
+    return out;
+  }
 
   @override
-  Future<PickedDoc?> pick() async {
+  Future<PickedDoc?> camera() async {
     final x = await _images.pickImage(
-      source: ImageSource.gallery,
+      source: ImageSource.camera,
       imageQuality: 90,
       maxWidth: 2400,
     );
-    final path = x?.path;
-    if (path == null) return null;
-    var ext = path.split('.').last.toLowerCase();
-    if (ext == 'jpeg') ext = 'jpg';
-    if (!const ['jpg', 'png', 'webp'].contains(ext)) ext = 'jpg';
-    return (path: path, ext: ext, mime: _mime(ext));
+    return x == null ? null : docOf(x.path);
   }
 }

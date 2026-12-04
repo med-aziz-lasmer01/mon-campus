@@ -59,16 +59,35 @@ class Merged {
   final int filled;
 }
 
-TimetableEntry entryOf(ProfileEntry e, String groupe) => TimetableEntry(
+TimetableEntry entryOf(
+  ProfileEntry e,
+  String groupe,
+  List<Slot> slots, [
+  int? slot,
+]) => TimetableEntry(
   group: groupe,
   weekday: e.weekday,
-  slot: e.slot,
+  slot: slot ?? slotOf(e, slots),
   type: e.type,
   mat: e.mat,
   court: e.court,
   room: e.room,
+  roomText: e.roomText,
+  start: hmOrNull(e.start),
+  end: hmOrNull(e.end),
   source: e.source,
 );
+
+/// The official slots a course occupies (a real-hour course: every slot it
+/// overlaps).
+List<int> occupiedSlots(TimetableEntry e, List<Slot> slots) => e.start == null
+    ? [e.slot]
+    : [
+        for (var i = 0; i < slots.length; i++)
+          if (e.startMin(slots) < slots[i].end &&
+              e.endMin(slots) > slots[i].start)
+            i,
+      ];
 
 /// Verified timetable entries of [groupe], as importable profile entries.
 /// A slot split between sub-groups: same subject → imported without a room
@@ -103,7 +122,7 @@ Merged merge(CampusData c, StudentProfile? p) {
   final List<TimetableEntry> own;
   final EdtSource src;
   if (p.timetable.isNotEmpty) {
-    own = [for (final e in p.timetable) entryOf(e, g)];
+    own = [for (final e in p.timetable) entryOf(e, g, c.slots)];
     src = EdtSource.profile;
   } else {
     // nothing entered (skipped or not): the verified entries of the group
@@ -113,9 +132,12 @@ Merged merge(CampusData c, StudentProfile? p) {
     ];
     src = own.isEmpty ? EdtSource.none : EdtSource.verified;
   }
+  // only the 26 rooms: a roomText never counts
   final userOcc = [
     for (final e in p.timetable)
-      if (e.room != null) entryOf(e, g),
+      if (e.room != null)
+        for (final s in occupiedSlots(entryOf(e, g, c.slots), c.slots))
+          entryOf(e, g, c.slots, s),
   ];
 
   // ------------------------------------------------------------ exams
@@ -129,6 +151,7 @@ Merged merge(CampusData c, StudentProfile? p) {
         if (e.fills == x.id) e,
     ];
     var date = x.date, time = x.time, room = x.room;
+    String? roomText;
     final user = <String>{};
     for (final f in fills) {
       final fd = f.date == null ? null : Day.parse(f.date!);
@@ -151,12 +174,14 @@ Merged merge(CampusData c, StudentProfile? p) {
           conflicts.add(Conflict(x.mat, S.heure, F.hm(ft), F.hm(x.time!)));
         }
       }
-      if (f.room != null) {
+      final fr = f.room ?? f.roomText;
+      if (fr != null) {
         if (x.room == null) {
           room = f.room;
+          roomText = f.roomText;
           user.add('room');
-        } else if (x.room != f.room) {
-          conflicts.add(Conflict(x.mat, S.salle, f.room!, x.room!));
+        } else if (x.room != fr) {
+          conflicts.add(Conflict(x.mat, S.salle, fr, x.room!));
         }
       }
     }
@@ -172,6 +197,7 @@ Merged merge(CampusData c, StudentProfile? p) {
               date: date,
               time: time,
               room: room,
+              roomText: roomText,
               tombe: x.tombe,
               captureRef: x.captureRef,
               groups: x.groups,
@@ -189,10 +215,11 @@ Merged merge(CampusData c, StudentProfile? p) {
         date: e.date == null ? null : Day.parse(e.date!),
         time: e.time == null ? null : parseHm(e.time!),
         room: e.room,
+        roomText: e.roomText,
         userFields: {
           if (e.date != null) 'date',
           if (e.time != null) 'time',
-          if (e.room != null) 'room',
+          if (e.room != null || e.roomText != null) 'room',
         },
         source: 'user',
       ),

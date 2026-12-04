@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   /// Reads a timetable / exam list in the student's document (server-side).
   final DocExtractor docs;
   final DocSource? docSource;
-  Duration docTimeout = const Duration(seconds: 40);
+  Duration docTimeout = const Duration(seconds: 45);
 
   /// Campy IA (server-side model) for typed questions. NoLlm = router only.
   final LlmClient llm;
@@ -949,7 +949,10 @@ class AppState extends ChangeNotifier {
   );
 
   /// Room names of the student's confirmed entries that are not one of the 26.
-  List<String> get roomTexts => const [];
+  List<String> get roomTexts => {
+    for (final e in merged.own) ?e.roomText,
+    for (final e in exams) ?e.roomText,
+  }.toList();
 
   /// An accepted model reply as a card: its text, plus the app's own facts,
   /// tool chips and buttons.
@@ -1035,9 +1038,9 @@ class AppState extends ChangeNotifier {
       final own = mine.contains(e);
       out.add(
         Fact(
-          '${own ? 'moi:' : ''}cours:wd${e.weekday}s${e.slot}',
+          '${own ? 'moi:' : ''}cours:wd${e.weekday}s${e.slot}${e.start == null ? '' : 'h${e.start}'}',
           'cours',
-          '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${F.slot(campus.slots[e.slot])} · ${e.room ?? '[À CONFIRMER]'}',
+          '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${Tpl.when(e, campus.slots)} · ${e.where ?? '[À CONFIRMER]'}',
         ),
       );
     }

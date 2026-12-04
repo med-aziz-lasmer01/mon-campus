@@ -130,17 +130,39 @@ class TimetableEntry {
     required this.court,
     required this.room,
     this.source = 'verified',
+    this.roomText,
+    this.start,
+    this.end,
   });
   final String group;
+
+  /// [slot]: the official slot, or the column a real-hour course overlaps most.
   final int weekday, slot;
   final String type, mat;
   final String? court, room;
 
-  /// 'verified' (campus.json), 'user' (typed by the student) or 'imported'.
+  /// 'verified' (campus.json), 'user' (typed by the student), 'imported' or
+  /// 'document'.
   final String source;
+
+  /// A room name of the student's own timetable that is not one of the 26.
+  /// It never appears in Salles and is never recommended.
+  final String? roomText;
+
+  /// Real hours (minutes) when the course does not follow the official slot.
+  final int? start, end;
 
   /// Day-line label: the abbreviation, else the subject (ellipsized by the UI).
   String get label => court ?? mat;
+
+  /// The room as shown: one of the 26, else the student's own room name.
+  String? get where => room ?? roomText;
+
+  int startMin(List<Slot> s) => start ?? s[slot].start;
+
+  /// A real-hour course without an end is counted as one slot long.
+  int endMin(List<Slot> s) =>
+      end ?? (start == null ? s[slot].end : start! + s[slot].end - s[slot].start);
 }
 
 class Survey {
@@ -170,9 +192,14 @@ class Exam {
     this.groups,
     this.userFields = const {},
     this.source = 'verified',
+    this.roomText,
   });
   final String id, mat;
   final String? court, djName, room, tombe, captureRef;
+
+  /// A room of the student's document that is not one of the 26.
+  final String? roomText;
+  String? get where => room ?? roomText;
   final Day? date;
   final int? time; // minutes
 

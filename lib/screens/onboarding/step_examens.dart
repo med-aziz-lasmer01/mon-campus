@@ -9,7 +9,6 @@ import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/chrome.dart';
-import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 
 const _fields = [('date', S.fDate), ('time', S.fHeure), ('room', S.fSalle)];
@@ -17,13 +16,13 @@ const _fields = [('date', S.fDate), ('time', S.fHeure), ('room', S.fSalle)];
 String? _campusValue(Exam e, String f) => switch (f) {
   'date' => e.date == null ? null : F.dayCaps(e.date!),
   'time' => e.time == null ? null : F.hm(e.time!),
-  _ => e.room,
+  _ => e.where,
 };
 
 String? _fillValue(ProfileExam? p, String f) => switch (f) {
   'date' => p?.date == null ? null : F.dayCaps(Day.parse(p!.date!)),
   'time' => p?.time,
-  _ => p?.room,
+  _ => p?.room ?? p?.roomText,
 };
 
 /// Step 3 · Examens (optional): complete the null fields of the group's
@@ -31,7 +30,7 @@ String? _fillValue(ProfileExam? p, String f) => switch (f) {
 List<Widget> stepExamens(AppState app) {
   final todo = [
     for (final e in app.groupExams)
-      if (e.date == null || e.time == null || e.room == null) e,
+      if (e.date == null || e.time == null || e.where == null) e,
   ];
   final own = [
     for (final e in app.draft.exams)
@@ -40,7 +39,6 @@ List<Widget> stepExamens(AppState app) {
   final m = T.mono(12, w: FontWeight.w600, c: K.muted, h: 1.4);
   return [
     const H1(S.examsTitre),
-    DocImportBar(app, 'exams'),
     if (todo.isNotEmpty) ...[
       Label(S.aCompleter),
       for (final e in todo)
@@ -108,7 +106,7 @@ List<Widget> stepExamens(AppState app) {
                 [
                   e.date == null ? AC(S.fDate) : F.dayCaps(Day.parse(e.date!)),
                   V(e.time, S.fHeure),
-                  V(e.room, S.fSalle),
+                  V(e.room ?? e.roomText, S.fSalle),
                 ].join(' · '),
                 style: T.mono(12, w: FontWeight.w600, h: 1.4),
               ),

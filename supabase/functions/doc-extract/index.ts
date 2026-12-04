@@ -66,6 +66,33 @@ const SCHEMAS = {
   },
 } as const;
 
+// kind 'auto': one file may be the week or the exam calendar
+const AUTO = {
+  type: "OBJECT",
+  properties: {
+    doc_type: { type: "STRING", enum: ["timetable", "exams", "other"] },
+    group_detected: { type: "STRING", nullable: true },
+    unreadable: { type: "BOOLEAN" },
+    entries: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          weekday: { type: "INTEGER" },
+          start: { type: "STRING", nullable: true },
+          end: { type: "STRING", nullable: true },
+          matiere: { type: "STRING", nullable: true },
+          type: { type: "STRING", enum: ["Cr", "TD", "TP"], nullable: true },
+          salle: { type: "STRING", nullable: true },
+        },
+        required: ["weekday", "start", "end", "matiere", "type", "salle"],
+      },
+    },
+    exams: SCHEMAS.exams.properties.exams,
+  },
+  required: ["doc_type", "group_detected", "unreadable", "entries", "exams"],
+} as const;
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("method", 405);
 
@@ -91,7 +118,7 @@ Deno.serve(async (req) => {
   };
   if (
     typeof path !== "string" || !path.startsWith(`${user.id}/`) || path.includes("..") ||
-    (kind !== "timetable" && kind !== "exams") ||
+    (kind !== "auto" && kind !== "timetable" && kind !== "exams") ||
     typeof group !== "string" || !GROUPS.includes(group) ||
     !Array.isArray(rooms) || rooms.length !== 26 || !rooms.every((r) => typeof r === "string") ||
     !Array.isArray(slots) || slots.length !== 6 ||
@@ -100,7 +127,9 @@ Deno.serve(async (req) => {
     return fail("input", 400);
   }
 
-  // rate limit: 10 timetable + exams reads per owner over 24 h
+  // rate limit: 10 document reads per owner over 24 h ('auto' counts as a
+  // timetable read: ai_calls.kind keeps its three values)
+  const callKind = kind === "exams" ? "exams" : "timetable";
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count, error: countError } = await supabase
     .from("ai_calls")
@@ -118,17 +147,25 @@ Deno.serve(async (req) => {
   const mime = blob.type || (path.endsWith(".pdf") ? "application/pdf" : "");
   if (!MIMES.includes(mime)) return fail("mime");
 
-  const { error: insertError } = await supabase.from("ai_calls").insert({ owner: user.id, kind });
+  const { error: insertError } = await supabase.from("ai_calls").insert({ owner: user.id, kind: callKind });
   if (insertError) return fail("llm");
 
   const key = Deno.env.get("GEMINI_API_KEY");
   const model = Deno.env.get("GEMINI_MODEL");
   if (!key || !model) return fail("llm");
-  const instruction =
+  const base =
     `Lis UNIQUEMENT ce qui est écrit dans le document, pour le groupe ${group}. ` +
     `Si un champ est illisible ou absent, mets null. Ne devine jamais. ` +
     `Les salles possibles sont: ${(rooms as string[]).join(", ")}. ` +
     `Les créneaux sont: ${(slots as string[][]).map((s) => s.join("–")).join(", ")}.`;
+  const instruction = kind !== "auto" ? base : `${base} ` +
+    `Détermine si le document est un emploi du temps ou un calendrier d'examens, et le groupe s'il est écrit. ` +
+    `Lis uniquement le groupe ${group}. ` +
+    `Recopie le nom de la salle exactement comme il est écrit, même s'il n'est pas dans la liste. ` +
+    `Recopie l'heure de début et de fin exactement (format HH:MM). ` +
+    `Si un champ est illisible : null. Ne devine jamais. ` +
+    `weekday : 1 = lundi … 6 = samedi. Date au format YYYY-MM-DD. ` +
+    `Si le document n'est ni l'un ni l'autre : doc_type = other, entries et exams vides.`;
   try {
     const data64 = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
     const res = await fetch(
@@ -145,7 +182,9 @@ Deno.serve(async (req) => {
           generationConfig: {
             temperature: 0,
             responseMimeType: "application/json",
-            responseSchema: SCHEMAS[kind],
+            responseSchema: kind === "auto"
+              ? AUTO
+              : SCHEMAS[kind as "timetable" | "exams"],
           },
         }),
       },

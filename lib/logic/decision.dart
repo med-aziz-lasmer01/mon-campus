@@ -24,16 +24,17 @@ class StudentDay {
 
   List<Slot> get slots => campus.slots;
 
-  /// One entry per slot. A slot split between sub-groups (two rooms, or two
+  /// One entry per time. A slot split between sub-groups (two rooms, or two
   /// subjects) is shown as one entry naming both ("Info 3 / Info 4"): the
   /// app does not know the student's sub-group, so it never picks one.
   List<TimetableEntry> classes(Day d) {
-    final bySlot = <int, List<TimetableEntry>>{};
+    final byTime = <(int, int), List<TimetableEntry>>{};
     for (final e in own.where((e) => e.weekday == d.weekday)) {
-      (bySlot[e.slot] ??= []).add(e);
+      (byTime[(e.startMin(slots), e.endMin(slots))] ??= []).add(e);
     }
-    final out = [for (final es in bySlot.values) mergeSlot(es)];
-    return out..sort((a, b) => a.slot.compareTo(b.slot));
+    final out = [for (final es in byTime.values) mergeSlot(es)];
+    return out
+      ..sort((a, b) => a.startMin(slots).compareTo(b.startMin(slots)));
   }
 
   /// The student's schedule for [d] is known to be complete.
@@ -54,7 +55,7 @@ class StudentDay {
   /// Class in progress at [t] (now inside its slot), if any.
   TimetableEntry? inProgress(Wall t) {
     for (final e in classes(t.day)) {
-      if (inSlot(slots, e.slot, t.min)) return e;
+      if (t.min >= e.startMin(slots) && t.min <= e.endMin(slots)) return e;
     }
     return null;
   }
@@ -62,7 +63,7 @@ class StudentDay {
   /// Later classes today; null when unknown (incomplete and none known).
   ({List<TimetableEntry> later, bool known}) laterToday(Wall t) {
     final later = classes(t.day)
-        .where((e) => slots[e.slot].start > t.min)
+        .where((e) => e.startMin(slots) > t.min)
         .toList();
     return (later: later, known: later.isNotEmpty || complete(t.day));
   }
@@ -92,7 +93,8 @@ class StudentDay {
     for (var i = 1; i <= 7; i++) {
       final d = t.day.add(i);
       final c = classes(d);
-      if (c.isNotEmpty && (c.first.slot == 0 || complete(d))) {
+      if (c.isNotEmpty &&
+          (c.first.startMin(slots) <= slots.first.start || complete(d))) {
         return (day: d, e: c.first);
       }
       if (c.isNotEmpty || !complete(d)) return null;
@@ -104,8 +106,10 @@ class StudentDay {
 /// Entries of the same slot as one: distinct values joined with " / ".
 TimetableEntry mergeSlot(List<TimetableEntry> es) {
   if (es.length == 1) return es.first;
-  String join(Iterable<String> xs) => xs.toSet().join(' / ');
+  String join(Iterable<String> xs) =>
+      xs.where((x) => x.isNotEmpty).toSet().join(' / ');
   final rooms = [for (final e in es) ?e.room];
+  final names = [for (final e in es) ?e.where];
   return TimetableEntry(
     group: es.first.group,
     weekday: es.first.weekday,
@@ -114,6 +118,11 @@ TimetableEntry mergeSlot(List<TimetableEntry> es) {
     mat: join(es.map((e) => e.mat)),
     court: join(es.map((e) => e.label)),
     room: rooms.length == es.length ? join(rooms) : null,
+    roomText: rooms.length != es.length && names.length == es.length
+        ? join(names)
+        : null,
+    start: es.first.start,
+    end: es.first.end,
     source: es.first.source,
   );
 }
@@ -151,7 +160,7 @@ class DecisionEngine {
 
   Wall freeFrom(Wall now) {
     final e = day.inProgress(now);
-    return e == null ? now : Wall(now.day, campus.slots[e.slot].end);
+    return e == null ? now : Wall(now.day, e.endMin(campus.slots));
   }
 
   /// §6.3. Null when outside the teaching day (no decision at all).

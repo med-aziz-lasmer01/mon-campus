@@ -19,7 +19,7 @@ abstract class DocExtractor {
   /// ({unreadable: true, error} on any failure).
   Future<Map<String, dynamic>> extract(
     PickedDoc doc, {
-    required String kind, // 'timetable' | 'exams'
+    required String kind, // 'auto' | 'timetable' | 'exams'
     required String group,
     required List<String> rooms,
     required List<List<String>> slots,

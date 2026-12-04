@@ -58,32 +58,41 @@ void obEntry(AppState app, String v) {
     app.obCourse(3, 0);
     return out();
   }
-  if (v.startsWith('cours-doc') ||
-      v == 'doc-sheet' ||
-      v == 'cours-pending-sheet') {
-    d.timetable.add(
-      const ProfileEntry(
-        weekday: 3,
-        slot: 3,
-        type: 'TD',
-        mat: 'Algorithmes II',
-        source: 'document',
-      ),
-    );
-    app.ob!.pending
-      ..add(
+  if (v == 'doc-sheet') {
+    app.ob!.docMsg = S.docQuota;
+    app.ob!.docSheet = true;
+    return out();
+  }
+  if (v == 'cours-doc' || v == 'cours-pending-sheet') {
+    // the review grid of an imported week
+    app.ob!.review = DocReview(
+      [
         DocEntry(
-          weekday: 3,
-          slot: null,
+          weekday: 1,
+          start: 510,
+          end: 600,
+          mat: 'Algorithmes II',
+          type: 'Cr',
+          room: 'Salle 1',
+        ),
+        DocEntry(
+          weekday: 1,
+          start: 540,
+          end: 630,
           mat: 'Anglais',
           type: 'TD',
-          flags: {'creneau'},
+          roomText: 'B12',
+          flags: {'horaire', 'conflit'},
         ),
-      )
-      ..add(DocEntry(weekday: 5, slot: 2, mat: 'Archi', flags: {'conflit'}));
-    app.ob!.docMsg = S.docQuota;
-    if (v == 'doc-sheet') app.ob!.docKind = 'timetable';
-    if (v == 'cours-pending-sheet') app.obPending(app.ob!.pending.first);
+        DocEntry(weekday: 3, start: 710, end: 800, mat: 'Archi'),
+        DocEntry(weekday: 5, mat: 'JEE', type: 'TP', flags: {'creneau'}),
+      ],
+      const [DocExam(mat: 'Anglais', date: '2026-12-21', time: '09:00')],
+    );
+    if (v == 'cours-pending-sheet') {
+      final e = app.ob!.review!.entries[1];
+      app.obReviewEdit(1, 0, e);
+    }
     return out();
   }
   d.step = 3;

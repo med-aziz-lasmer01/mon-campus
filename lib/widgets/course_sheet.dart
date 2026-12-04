@@ -58,8 +58,17 @@ class CourseSheet extends StatelessWidget {
             TextBtn(S.annuler, onTap: app.obCloseSheet),
           ],
         ),
-        if (c.doc != null) ...[
+        if (app.ob!.review != null) ...[
           Text(S.luDocument, style: T.mono(12, w: FontWeight.w600)),
+          if (c.doc != null && c.doc!.start != null && !c.slotPicked)
+            if (c.doc!.slotIn(app.campus.slots) == null)
+              Text(
+                [
+                  F.hm(c.doc!.start!),
+                  if (c.doc!.end != null) F.hm(c.doc!.end!),
+                ].join('–'),
+                style: T.mono(14, w: FontWeight.w600),
+              ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
@@ -141,6 +150,11 @@ class CourseSheet extends StatelessWidget {
           spacing: 8,
           children: [
             const FieldLabel(S.salle),
+            if (c.roomText != null)
+              Text(
+                '${c.roomText} · ${S.salleDeTonEmploi}',
+                style: T.mono(14, w: FontWeight.w600),
+              ),
             RoomPicker(
               groups: app.campus.roomGroups,
               selected: c.room,

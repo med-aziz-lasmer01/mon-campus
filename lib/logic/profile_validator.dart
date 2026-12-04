@@ -18,6 +18,43 @@ final _hhmm = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$');
 
 const types = ['Cr', 'TD', 'TP'];
 
+final _roomText = RegExp(r'^[\p{L}\p{M}\p{N} .\-]{1,30}$', unicode: true);
+
+/// Courses of the student's timetable start and end within these hours.
+const dayStart = 7 * 60, dayEnd = 20 * 60;
+
+/// "HH:MM" → minutes, or null.
+int? hmOrNull(String? v) {
+  final m = v == null ? null : _hhmm.firstMatch(v);
+  return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+}
+
+/// The official column of real hours: the slot they overlap most, else the
+/// nearest one.
+int columnOf(int start, int? end, List<Slot> slots) {
+  final to = end ?? start + 90;
+  var best = 0, score = -100000;
+  for (var i = 0; i < slots.length && i < 6; i++) {
+    // overlap in minutes; negative = distance
+    final o =
+        (to < slots[i].end ? to : slots[i].end) -
+        (start > slots[i].start ? start : slots[i].start);
+    if (o > score) {
+      best = i;
+      score = o;
+    }
+  }
+  return best;
+}
+
+/// The column of a profile entry (its slot, else from its real hours).
+int slotOf(ProfileEntry e, List<Slot> slots) =>
+    e.slot ?? columnOf(hmOrNull(e.start) ?? 0, hmOrNull(e.end), slots);
+
+/// Start of a profile entry in minutes.
+int startOf(ProfileEntry e, List<Slot> slots) =>
+    hmOrNull(e.start) ?? slots[e.slot ?? 0].start;
+
 /// Last date an exam can be entered for.
 const examMaxDate = Day(2027, 7, 31);
 const examMinTime = 7 * 60, examMaxTime = 19 * 60;
@@ -52,29 +89,59 @@ abstract final class PV {
       ? null
       : _text(v, 12, S.errCourtLong, S.errCourtLong);
 
+  /// Another room name written in the student's document.
+  static String? roomText(String? r) =>
+      r == null || (r.trim() == r && _roomText.hasMatch(r)) ? null : S.errSalle;
+
   /// One of the 26 verified rooms, or null ("Je ne sais pas").
   static String? room(String? r, CampusData c) =>
       r == null || c.roomIds.contains(r) ? null : S.errSalle;
 
   static String? entry(ProfileEntry e, CampusData c) {
     if (!formDays.contains(e.weekday)) return S.errJour;
-    if (e.slot < 0 || e.slot >= c.slots.length || e.slot > 5) {
-      return S.errCreneau;
+    final slot = e.slot;
+    if (slot != null) {
+      if (slot < 0 || slot >= c.slots.length || slot > 5) return S.errCreneau;
+      if (e.start != null || e.end != null) return S.errCreneau;
+    } else {
+      final s = hmOrNull(e.start), end = hmOrNull(e.end);
+      if (s == null || s < dayStart || s > dayEnd) return S.errCreneau;
+      if (e.end != null && (end == null || end <= s || end > dayEnd)) {
+        return S.errCreneau;
+      }
     }
-    if (!types.contains(e.type)) return S.errType;
+    // '' = the type was not written in the student's document
+    if (!types.contains(e.type) && !(e.type == '' && e.source == 'document')) {
+      return S.errType;
+    }
     if (!const ['user', 'imported', 'document'].contains(e.source)) {
       return S.errSource;
     }
-    return mat(e.mat) ?? court(e.court) ?? room(e.room, c);
+    if (e.room != null && e.roomText != null) return S.errSalle;
+    return mat(e.mat) ??
+        court(e.court) ??
+        room(e.room, c) ??
+        roomText(e.roomText);
   }
 
-  /// Per-entry reason (null = valid). A second entry on the same
-  /// (weekday, slot) is rejected.
+  /// Two courses at the same start of a day are kept only when both were read
+  /// in the student's document (their week really holds both).
+  static bool clashes(ProfileEntry a, ProfileEntry b, CampusData c) =>
+      a.weekday == b.weekday &&
+      startOf(a, c.slots) == startOf(b, c.slots) &&
+      (a == b || a.source != 'document' || b.source != 'document');
+
+  /// Per-entry reason (null = valid).
   static List<String?> timetable(List<ProfileEntry> es, CampusData c) {
-    final seen = <(int, int)>{};
+    final seen = <ProfileEntry>[];
     return [
       for (final e in es)
-        entry(e, c) ?? (seen.add((e.weekday, e.slot)) ? null : S.errDoublon),
+        entry(e, c) ??
+            () {
+              if (seen.any((x) => clashes(x, e, c))) return S.errDoublon;
+              seen.add(e);
+              return null;
+            }(),
     ];
   }
 
@@ -118,10 +185,12 @@ abstract final class PV {
       return S.errExamen;
     }
     if (e.id.trim().isEmpty) return S.errExamen;
+    if (e.room != null && e.roomText != null) return S.errSalle;
     return mat(e.mat) ??
         date(e.date, today: today) ??
         time(e.time) ??
-        room(e.room, c);
+        room(e.room, c) ??
+        roomText(e.roomText);
   }
 
   /// profile.json → a valid profile + the reasons of every dropped entry.
@@ -140,7 +209,6 @@ abstract final class PV {
     }
     final dropped = <String>[];
     final tt = <ProfileEntry>[];
-    final seen = <(int, int)>{};
     for (final x in j['timetable'] as List? ?? const []) {
       ProfileEntry e;
       try {
@@ -151,12 +219,11 @@ abstract final class PV {
       }
       final why =
           entry(e, c) ??
-          (seen.contains((e.weekday, e.slot)) ? S.errDoublon : null);
+          (tt.any((x) => clashes(x, e, c)) ? S.errDoublon : null);
       if (why != null) {
         dropped.add(why);
         continue;
       }
-      seen.add((e.weekday, e.slot));
       tt.add(e.copyWith(mat: e.mat.trim(), court: () => _blank(e.court)));
     }
     final exams = <ProfileExam>[];
@@ -178,7 +245,8 @@ abstract final class PV {
     final now = DateTime.now().toIso8601String();
     return (
       profile: StudentProfile(
-        version: j['version'] as int? ?? 1,
+        // migration: older files only lack the new optional keys
+        version: profileVersion,
         createdAt: j['createdAt'] as String? ?? now,
         updatedAt: j['updatedAt'] as String? ?? now,
         prenom: prenom.trim(),

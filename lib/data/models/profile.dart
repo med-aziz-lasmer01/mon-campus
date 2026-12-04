@@ -1,22 +1,36 @@
 // The student's own registration (profile.json). Entered by the student:
 // never "vérifiée", never a default. `null` = "Je ne sais pas" → À CONFIRMER.
 
-/// One course of the student's timetable: an official slot of one weekday.
+/// Version of profile.json. 2: roomText and real hours (version 1 files load
+/// unchanged).
+const profileVersion = 2;
+
+/// One course of the student's timetable: an official slot of one weekday, or
+/// real hours ([start] "HH:MM", [slot] null).
 class ProfileEntry {
   const ProfileEntry({
     required this.weekday,
-    required this.slot,
+    this.slot,
     required this.type,
     required this.mat,
     this.court,
     this.room,
+    this.roomText,
+    this.start,
+    this.end,
     this.source = 'user',
   });
   final int weekday; // 1 = LUN … 6 = SAM
-  final int slot; // 0–5, campus.json slots
-  final String type; // Cr | TD | TP
+  final int? slot; // 0–5, campus.json slots
+  final String type; // Cr | TD | TP, '' = not written in the document
   final String mat;
-  final String? court, room;
+  final String? court;
+
+  /// One of the 26 rooms, or [roomText] (any other name) — never both.
+  final String? room, roomText;
+
+  /// Set only when [slot] is null.
+  final String? start, end;
 
   /// 'user' (typed by the student), 'imported' (copied from verified data
   /// by an explicit tap on "Importer") or 'document' (read in the student's
@@ -28,14 +42,18 @@ class ProfileEntry {
     String? mat,
     String? Function()? court,
     String? Function()? room,
+    String? Function()? roomText,
     String? source,
   }) => ProfileEntry(
     weekday: weekday,
     slot: slot,
+    start: start,
+    end: end,
     type: type ?? this.type,
     mat: mat ?? this.mat,
     court: court == null ? this.court : court(),
     room: room == null ? this.room : room(),
+    roomText: roomText == null ? this.roomText : roomText(),
     source: source ?? this.source,
   );
 
@@ -46,16 +64,22 @@ class ProfileEntry {
     'mat': mat,
     'court': court,
     'room': room,
+    'roomText': ?roomText,
+    'start': ?start,
+    'end': ?end,
     'source': source,
   };
 
   static ProfileEntry fromJson(Map<String, dynamic> j) => ProfileEntry(
     weekday: j['weekday'] as int,
-    slot: j['slot'] as int,
+    slot: j['slot'] as int?,
     type: j['type'] as String,
     mat: j['mat'] as String,
     court: j['court'] as String?,
     room: j['room'] as String?,
+    roomText: j['roomText'] as String?,
+    start: j['start'] as String?,
+    end: j['end'] as String?,
     source: j['source'] as String? ?? 'user',
   );
 
@@ -68,10 +92,23 @@ class ProfileEntry {
       other.mat == mat &&
       other.court == court &&
       other.room == room &&
+      other.roomText == roomText &&
+      other.start == start &&
+      other.end == end &&
       other.source == source;
   @override
-  int get hashCode =>
-      Object.hash(weekday, slot, type, mat, court, room, source);
+  int get hashCode => Object.hash(
+    weekday,
+    slot,
+    type,
+    mat,
+    court,
+    room,
+    roomText,
+    start,
+    end,
+    source,
+  );
 }
 
 /// An exam entered by the student, or the student's answer for the null
@@ -84,6 +121,7 @@ class ProfileExam {
     this.date,
     this.time,
     this.room,
+    this.roomText,
     this.source = 'user',
   });
   final String id;
@@ -91,7 +129,7 @@ class ProfileExam {
   final String mat;
   final String? date; // YYYY-MM-DD
   final String? time; // HH:MM
-  final String? room;
+  final String? room, roomText;
 
   /// 'user' or 'document' (read in the student's document, confirmed).
   final String source;
@@ -101,6 +139,7 @@ class ProfileExam {
     String? Function()? date,
     String? Function()? time,
     String? Function()? room,
+    String? Function()? roomText,
   }) => ProfileExam(
     id: id,
     fills: fills,
@@ -108,6 +147,7 @@ class ProfileExam {
     date: date == null ? this.date : date(),
     time: time == null ? this.time : time(),
     room: room == null ? this.room : room(),
+    roomText: roomText == null ? this.roomText : roomText(),
     source: source,
   );
 
@@ -118,6 +158,7 @@ class ProfileExam {
     'date': date,
     'time': time,
     'room': room,
+    'roomText': ?roomText,
     'source': source,
   };
 
@@ -128,6 +169,7 @@ class ProfileExam {
     date: j['date'] as String?,
     time: j['time'] as String?,
     room: j['room'] as String?,
+    roomText: j['roomText'] as String?,
     source: j['source'] == 'document' ? 'document' : 'user',
   );
 
@@ -140,9 +182,10 @@ class ProfileExam {
       other.mat == mat &&
       other.date == date &&
       other.time == time &&
-      other.room == room;
+      other.room == room &&
+      other.roomText == roomText;
   @override
-  int get hashCode => Object.hash(id, fills, mat, date, time, room);
+  int get hashCode => Object.hash(id, fills, mat, date, time, room, roomText);
 }
 
 class Skipped {
@@ -162,7 +205,7 @@ class Skipped {
 
 class StudentProfile {
   const StudentProfile({
-    this.version = 1,
+    this.version = profileVersion,
     required this.createdAt,
     required this.updatedAt,
     required this.prenom,

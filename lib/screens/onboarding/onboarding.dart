@@ -10,6 +10,7 @@ import '../../widgets/exam_sheet.dart';
 import 'step_cours.dart';
 import 'step_examens.dart';
 import 'step_note.dart';
+import 'step_review.dart';
 import 'step_toi.dart';
 
 /// Screen 10 · Inscription (steps 1–4) and "Mes données" (review step).
@@ -21,7 +22,9 @@ class OnboardingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final o = app.ob!;
     final step = o.step;
-    final (List<Widget> body, Widget footer) = switch (step) {
+    final (List<Widget> body, Widget footer) = o.review != null
+        ? (stepReview(app), footerReview(app))
+        : switch (step) {
       1 => (stepToi(app), footerToi(app)),
       2 => (stepCours(app), footerCours(app)),
       3 => (stepExamens(app), footerExamens(app)),
@@ -35,8 +38,10 @@ class OnboardingScreen extends StatelessWidget {
         ? EraseSheet(app)
         : o.eraseCloud
         ? EraseSheet(app, cloud: true)
-        : o.docKind != null
+        : o.docSheet
         ? DocSheet(app)
+        : o.mismatch != null
+        ? MismatchSheet(app)
         : null;
     return Scr(
       top: [

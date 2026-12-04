@@ -5,6 +5,7 @@ import '../../l10n/templates.dart';
 import '../../state/app_state.dart';
 import '../../theme/text.dart';
 import '../../widgets/basics.dart';
+import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/stamp.dart';
 
@@ -46,6 +47,7 @@ List<Widget> stepNote(AppState app) {
     for (final r in dropped.entries) DashLine(Tpl.ignorees(r.value, r.key)),
     if (o.editing) ...[
       Label(S.mesDonnees),
+      DocImportBar(app),
       if (app.linkLine != null)
         Text(app.linkLine!, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
       Text(app.cloudLine, style: T.mono(14, w: FontWeight.w600, h: 1.4)),

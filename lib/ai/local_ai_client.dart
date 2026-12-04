@@ -30,8 +30,8 @@ Future<List<String>> mlkitOcr(String imagePath) async {
 String examFact(Exam e, Day today, {bool salleWord = false}) {
   final tag = e.fromStudent ? ' · ${S.saisiParToi}' : '';
   if (e.date == null) return '${e.mat} · ${Tpl.dateAC}$tag';
-  final room = e.room ?? (salleWord ? 'salle ${AC('salle')}' : AC('salle'));
-  final roomTxt = e.room != null && salleWord ? e.room! : room;
+  final roomTxt =
+      e.where ?? (salleWord ? 'salle ${AC('salle')}' : AC('salle'));
   return '${e.mat} · ${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · $roomTxt · J-${e.date!.diff(today)}$tag';
 }
 
@@ -75,14 +75,14 @@ class LocalAiClient implements AiClient {
         final done =
             c.todayComplete &&
             last != null &&
-            c.nowMin >= c.slots[last.slot].start;
+            c.nowMin >= last.startMin(c.slots);
         final facts = <String>[
           for (final k in c.classesToday)
             Tpl.coursFact(
               k.type,
               k.mat,
-              F.slot(c.slots[k.slot]),
-              V(k.room, L.acSalle),
+              Tpl.when(k, c.slots),
+              V(k.where, L.acSalle),
             ),
         ];
         if (c.classesToday.isEmpty && !c.todayComplete) {
@@ -97,10 +97,10 @@ class LocalAiClient implements AiClient {
             Tpl.nextFact(
               lead,
               F.jour(nx.day),
-              F.hm(c.slots[nx.e.slot].start),
+              F.hm(nx.e.startMin(c.slots)),
               nx.e.type,
               nx.e.mat,
-              V(nx.e.room, L.acSalle),
+              V(nx.e.where, L.acSalle),
             ),
           );
         } else {
@@ -109,7 +109,7 @@ class LocalAiClient implements AiClient {
         return Answer(
           key: key,
           dj: done
-              ? (en ? En.cours : Tpl.cours)(F.hm(c.slots[last.slot].end))
+              ? (en ? En.cours : Tpl.cours)(F.hm(last.endMin(c.slots)))
               : AC('phrase cours'),
           tool: c.edtTool,
           facts: facts,

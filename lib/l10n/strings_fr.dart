@@ -162,13 +162,19 @@ abstract final class S {
   static const restaure = 'Restauré depuis le cloud';
   static const cloudInjoignable = "Cloud injoignable — rien n'a changé";
   static const cloudEfface = 'Copie du cloud effacée';
-  static const galerie = 'GALERIE';
-  static const importerDoc = 'Importer mon document';
+  static const fichiers = 'FICHIERS (PHOTOS OU PDF)';
+  static const appareilPhoto = 'APPAREIL PHOTO';
+  static const importerDoc = 'Importer (photos ou PDF)';
+  static const salleDeTonEmploi = 'salle de ton emploi';
+  static const maSemaine = 'Ta semaine';
+  static const examensLus = 'Examens lus';
+  static const oui = 'Oui';
+  static const non = 'Non';
+  static const quatreMax = '4 fichiers au maximum';
   static const saisirMain = 'Saisir à la main';
   static const docReseau = 'Il faut du réseau pour lire un document';
   static const docQuota = "Limite atteinte pour aujourd'hui — saisis à la main";
-  static const docIllisible =
-      "Je n'ai pas pu lire ton document — saisis-le à la main";
+  static const docIllisible = "Je n'ai pas pu lire ce document";
   static const luDocument = 'lu dans ton document · à vérifier';
   static const importeDocument = 'importé de ton document';
   static const aVerifier = 'À vérifier';

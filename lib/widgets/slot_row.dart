@@ -42,7 +42,11 @@ class CourseCard extends StatelessWidget {
             border: Border.all(color: K.ink, width: 2),
             borderRadius: BorderRadius.circular(K.r6),
           ),
-          child: Text(type, style: T.mono(14, w: FontWeight.w700)),
+          // '' = the type was not written in the student's document
+          child: Text(
+            type.isEmpty ? '—' : type,
+            style: T.mono(14, w: FontWeight.w700),
+          ),
         ),
         Expanded(
           child: Column(

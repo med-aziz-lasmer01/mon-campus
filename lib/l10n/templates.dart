@@ -1,6 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 // Computed copy. Every count, room, date and time arrives as a parameter.
 import '../data/models.dart';
+import 'strings_fr.dart';
 
 /// À CONFIRMER placeholder marker, rendered by `Tx` as "[À CONFIRMER · label]".
 String AC([String? label]) => '⟦${label ?? ''}⟧';
@@ -79,6 +80,31 @@ abstract final class F {
 }
 
 abstract final class Tpl {
+  /// A course's hours: its official slot, or its real hours.
+  static String when(TimetableEntry e, List<Slot> slots) => e.start == null
+      ? F.slot(slots[e.slot])
+      : e.end == null
+      ? F.hm(e.start!)
+      : '${F.hm(e.start!)}–${F.hm(e.end!)}';
+
+  /// A course's room on its card: one of the 26, the student's own room
+  /// name (said so), or À CONFIRMER.
+  static String courseRoom(TimetableEntry e) =>
+      e.room ??
+      (e.roomText != null
+          ? '${e.roomText} · ${S.salleDeTonEmploi}'
+          : AC(L.acSalle));
+
+  static String autreGroupe(String doc, String mine) =>
+      'Had el document mta3 $doc, mouch $mine. Nkammel ?';
+
+  static String nonEnregistres(int n) => n == 1
+      ? '1 ligne sans heure ou matière : non enregistrée'
+      : '$n lignes sans heure ou matière : non enregistrées';
+
+  static String docEnEchec(int n) =>
+      n == 1 ? '1 fichier non lu' : '$n fichiers non lus';
+
   // Accueil
   static String des(String t) => 'Dès $t';
   // Maintenant

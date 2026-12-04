@@ -232,7 +232,7 @@ class LocalReminders implements Reminders {
           title: Tpl.rappelTitre(e.mat),
           body: Tpl.rappelCorps(
             tag,
-            '${F.dayCaps(e.date!)} · ${F.hm(e.time!)} · ${e.room ?? acText('salle')}',
+            '${F.dayCaps(e.date!)} · ${F.hm(e.time!)} · ${e.where ?? acText('salle')}',
           ),
         );
       }

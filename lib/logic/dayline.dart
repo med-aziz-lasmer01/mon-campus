@@ -46,17 +46,19 @@ class DayLineModel {
 DayLineModel dayline(StudentDay day, Wall now, String? room) {
   final slots = day.slots;
   final cur = day.inProgress(now);
-  final a0 = cur == null ? now.min : slots[cur.slot].start;
-  final a1 = cur == null ? now.min : slots[cur.slot].end;
+  final a0 = cur == null ? now.min : cur.startMin(slots);
+  final a1 = cur == null ? now.min : cur.endMin(slots);
   final later = day
       .classes(now.day)
-      .where((e) => slots[e.slot].start > a1)
+      .where((e) => e.startMin(slots) > a1)
       .toList();
   final next = later.isEmpty ? null : later.first;
   final complete = day.complete(now.day);
   final free = next == null && complete;
   final unknown = next == null && !complete;
-  final b0 = next != null ? slots[next.slot].start : slots.last.end;
+  final b0 = next != null
+      ? next.startMin(slots)
+      : math.max(slots.last.end, a1);
   final segs = <DlSeg>[];
   final span = <int>[];
   if (cur != null) {
@@ -67,7 +69,7 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
   span.add(math.max(1, b0 - a1));
   if (next != null) {
     segs.add(DlSeg(label: next.label, w: 0));
-    span.add(slots[next.slot].end - b0);
+    span.add(next.endMin(slots) - b0);
   }
   final tot = span.fold<int>(0, (x, y) => x + y);
   var w = span.map((x) => math.max(30.0, x / tot * 100)).toList();
@@ -113,7 +115,7 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
   final aria = StringBuffer();
   if (cur != null) {
     aria.write(
-      "en cours ${cur.type} ${cur.mat} en ${cur.room ?? acText(L.acSalle)} jusqu'à ${F.hm(a1)}, puis ",
+      "en cours ${cur.type} ${cur.mat} en ${cur.where ?? acText(L.acSalle)} jusqu'à ${F.hm(a1)}, puis ",
     );
   }
   aria.write('libre en $r');

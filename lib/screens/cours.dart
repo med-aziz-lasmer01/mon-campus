@@ -52,7 +52,7 @@ class CoursScreen extends StatelessWidget {
     final m = T.mono(12, w: FontWeight.w600, h: 1.4);
 
     Widget card(Exam e) {
-      final full = e.date != null && e.time != null && e.room != null;
+      final full = e.date != null && e.time != null && e.where != null;
       return Semantics(
         container: true,
         child: NoteCard(
@@ -79,8 +79,8 @@ class CoursScreen extends StatelessWidget {
                                 '${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · J-${e.date!.diff(today)}${_tag(e, const {'date', 'time'})}',
                                 style: m,
                               ),
-                        if (e.room != null)
-                          Text('${e.room}${_tag(e, const {'room'})}', style: m),
+                        if (e.where != null)
+                          Text('${e.where}${_tag(e, const {'room'})}', style: m),
                       ],
                     ),
                   ),
@@ -155,7 +155,7 @@ class CoursScreen extends StatelessWidget {
                                   children: [
                                     Text(first.mat, style: T.title(16, h: 1.2)),
                                     Tx(
-                                      '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.room, 'salle')}${_tag(first, const {'date', 'time', 'room'})}',
+                                      '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.where, 'salle')}${_tag(first, const {'date', 'time', 'room'})}',
                                       style: m,
                                     ),
                                   ],
@@ -279,8 +279,8 @@ class CoursScreen extends StatelessWidget {
                 type: k.type,
                 mat: k.mat,
                 slot:
-                    '${F.slot(slots[k.slot])}${cur == k ? ' · ${S.maintenant}' : ''}',
-                room: V(k.room, L.acSalle),
+                    '${Tpl.when(k, slots)}${cur == k ? ' · ${S.maintenant}' : ''}',
+                room: Tpl.courseRoom(k),
                 tag: k.source == 'document' ? S.importeDocument : null,
               ),
             ),
@@ -295,14 +295,14 @@ class CoursScreen extends StatelessWidget {
           if (later.later.isEmpty && complete)
             Tx(
               Tpl.plusDeCours(
-                '**${F.hm(cur != null ? slots[cur.slot].end : now.min)}**',
+                '**${F.hm(cur != null ? cur.endMin(slots) : now.min)}**',
               ),
               style: T.mono(14),
               bold: T.mono(14, c: K.green),
             )
           else if (later.later.isNotEmpty)
             Text(
-              Tpl.prochainCreneau(F.slot(slots[later.later.first.slot])),
+              Tpl.prochainCreneau(Tpl.when(later.later.first, slots)),
               style: T.mono(14),
             ),
           next == null
@@ -310,10 +310,10 @@ class CoursScreen extends StatelessWidget {
               : Tx(
                   Tpl.prochainCours(
                     '**${F.jour(next.day)}',
-                    '${F.hm(slots[next.e.slot].start)}**',
+                    '${F.hm(next.e.startMin(slots))}**',
                     next.e.type,
                     next.e.mat,
-                    V(next.e.room, L.acSalle),
+                    V(next.e.where, L.acSalle),
                   ),
                   style: T.mono(14, c: K.muted),
                   bold: T.mono(14, w: FontWeight.w600),
