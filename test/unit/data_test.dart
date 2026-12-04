@@ -144,6 +144,44 @@ void main() {
     ]);
   });
 
+  test('locked reference data (never edited)', () {
+    expect(campus.rooms.length, 26);
+    final sv = campus.surveys.single;
+    expect([sv.at.day.iso, sv.at.min], ['2026-12-02', 11 * 60 + 30]);
+    expect([sv.occupied.length, sv.free.length], [11, 14]);
+    expect(sv.unverified, ['Salle 5']);
+    expect(sv.freeUntil, {'Salle 7': 18 * 60 + 20});
+    final trap = campus.timetable.singleWhere((e) => e.group == 'SI1-Gr5');
+    expect(
+      [trap.weekday, trap.slot, trap.type, trap.mat, trap.room],
+      [3, 2, 'TD', 'Analyse 1', 'Salle 4'],
+    );
+    String? hm(int? m) => m == null
+        ? null
+        : '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    expect(
+      [
+        for (final e in campus.exams) [e.id, e.date?.iso, hm(e.time), e.room],
+      ],
+      [
+        ['algo', '2026-12-08', '08:30', 'AMPHI'],
+        ['archi', '2026-12-16', '10:00', null],
+        ['reseaux', null, null, null],
+      ],
+    );
+    expect(campus.announcements.length, 2);
+    expect(campus.announcements.every((a) => a.body == null), isTrue);
+    final st = StudentData.fromJson(
+      jsonDecode(read('assets/data/student.json')) as Map<String, dynamic>,
+    );
+    final p19 = st.page('reseaux-ch1-p19');
+    expect(p19.lignes.map((l) => l.n), [6, 7, 8]);
+    expect(p19.lignes.every((l) => (l.txt ?? '').isNotEmpty), isTrue);
+    for (final f in ['assets/data/campus.json', 'assets/data/student.json']) {
+      expect(read(f).contains('15/12'), isFalse, reason: f);
+    }
+  });
+
   test('only the locked palette appears in lib/', () {
     const allowed = {
       'F4EFE6',
