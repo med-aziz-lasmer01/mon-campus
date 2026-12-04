@@ -44,7 +44,7 @@ class ExamSheet extends StatelessWidget {
                 onTap: app.obExamSave,
               ),
             ),
-            if (x.orig != null && x.fills == null)
+            if (x.orig != null)
               TextBtn(S.supprimer, onTap: app.obExamDelete),
           ],
         ),
@@ -109,8 +109,8 @@ class ExamSheet extends StatelessWidget {
               Row(
                 children: [
                   const Expanded(child: FieldLabel(S.sheetHeure)),
-                  Tx(
-                    V(x.time == null ? null : F.hm(x.time!), S.fHeure),
+                  Text(
+                    x.time == null ? '—' : F.hm(x.time!),
                     style: T.mono(14, w: FontWeight.w700),
                   ),
                 ],
@@ -151,13 +151,24 @@ class ExamSheet extends StatelessWidget {
 /// Flutter's date picker in the Field Notebook look, limited to
 /// today → 31 July 2027. Nothing is selected until the student picks.
 Future<void> pickExamDate(BuildContext context, AppState app) async {
-  final t = app.today, x = app.ob!.exam!;
+  final x = app.ob!.exam!;
+  final d = await notebookDate(context, app.today, x.date);
+  if (d != null && app.ob?.exam == x) app.obExamDate(d);
+}
+
+/// The notebook date picker; the ISO date picked, or null.
+Future<String?> notebookDate(
+  BuildContext context,
+  Day t,
+  String? current,
+) async {
   final first = DateTime(t.y, t.m, t.d);
   final last = DateTime(examMaxDate.y, examMaxDate.m, examMaxDate.d);
   DateTime? init;
-  if (x.date != null) {
-    final d = Day.parse(x.date!);
+  if (current != null) {
+    final d = Day.parse(current);
     init = DateTime(d.y, d.m, d.d);
+    if (init.isBefore(first)) init = null;
   }
   final d = await showDatePicker(
     context: context,
@@ -173,9 +184,7 @@ Future<void> pickExamDate(BuildContext context, AppState app) async {
     builder: (ctx, child) =>
         Theme(data: notebookPickerTheme(Theme.of(ctx)), child: child!),
   );
-  if (d != null && app.ob?.exam == x) {
-    app.obExamDate(Day(d.year, d.month, d.day).iso);
-  }
+  return d == null ? null : Day(d.year, d.month, d.day).iso;
 }
 
 ThemeData notebookPickerTheme(ThemeData base) {
@@ -245,8 +254,8 @@ ThemeData notebookPickerTheme(ThemeData base) {
   );
 }
 
-/// Hour (07–19) and minute (5-minute steps) wheels. The value stays
-/// "À CONFIRMER" until the student turns or taps a wheel.
+/// Hour (07–19) and minute (5-minute steps) wheels. The value stays empty
+/// ("—") until the student turns or taps a wheel.
 class TimeWheels extends StatefulWidget {
   const TimeWheels({super.key, required this.value, required this.onChanged});
   final int? value;

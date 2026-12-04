@@ -5,6 +5,7 @@ import 'screens/accueil.dart';
 import 'screens/campy.dart';
 import 'screens/capture.dart';
 import 'screens/cours.dart';
+import 'screens/guide.dart';
 import 'screens/home.dart';
 import 'screens/infos.dart';
 import 'screens/onboarding/onboarding.dart';
@@ -29,6 +30,7 @@ class ScreenRouter extends StatelessWidget {
     7 => CampyScreen(app),
     8 => CaptureScreen(app),
     10 => OnboardingScreen(app),
+    11 => GuideScreen(app),
     _ => HomeScreen(app, HomeVariant.horsLigne),
   };
 
@@ -61,6 +63,8 @@ class ScreenRouter extends StatelessWidget {
             app.back();
           case 10:
             app.obBack();
+          case 11:
+            app.finishGuide();
           case 7 when app.campySheet != null:
             app.closeCampySheet();
           default:

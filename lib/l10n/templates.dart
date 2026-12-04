@@ -109,7 +109,26 @@ abstract final class Tpl {
   static String des(String t) => 'Dès $t';
   // Maintenant
   static String bonjour(String p) => p.isEmpty ? 'Bonjour.' : 'Bonjour, $p.';
-  static String taDecisionDes(String t) => 'Ta décision · dès $t';
+  static String taDecisionDes(String t) => 'Ta prochaine décision · dès $t';
+  static const taDecisionTitre = 'Ta prochaine décision';
+
+  /// The decision of another day: "demain dès 10:00", "lun. 7 déc dès 08:30".
+  static String taDecisionJour(Day day, Day today, String t) =>
+      '$taDecisionTitre · ${day.diff(today) == 0
+          ? 'dès'
+          : day.diff(today) == 1
+          ? 'demain dès'
+          : '${F.dayAbbr(day)} dès'} $t';
+  static const aucuneSalle = 'Aucune salle libre connue pour ce créneau';
+  static const importePourSavoir = 'Importe ton emploi pour savoir où aller';
+  static String photographie(int min) =>
+      '$min min · Photographie une page pour réviser';
+  static const suiteInconnue = 'La suite n’est pas dans ton emploi';
+  static String fichiers(int n, int pdf) {
+    final photos = n - pdf;
+    return '📎 ${[if (photos > 0) '$photos photo${photos > 1 ? 's' : ''}', if (pdf > 0) '$pdf PDF'].join(' · ')}';
+  }
+
   static String revientLe(Day d) => 'Revient le ${F.dayCaps(d)} (J+2)';
   static String revisionPageTitre(String mat) => 'Révision · $mat';
   static String revisionPageCorps(String question) =>
@@ -208,6 +227,7 @@ abstract final class Tpl {
   static final String dateAC = 'date ${AC('date')}';
   static String prochainCreneau(String s) => 'Prochain créneau · $s';
   static String prochainJour(String j) => 'Prochain jour avec cours : $j';
+  static String rappelsListe(List<String> t) => 'Rappels : ${t.join(' · ')}';
 
   static final String prochainAC = 'Prochain cours · ${AC('emploi du temps')}';
   static const prochainLead = 'Prochain cours';
@@ -303,11 +323,16 @@ abstract final class Tpl {
   static String ignorees(int n, String why) =>
       '$n entrée${n > 1 ? 's' : ''} ignorée${n > 1 ? 's' : ''} : $why';
 
-  /// "Architecture des systèmes · salle ⟦⟧" (bare À CONFIRMER).
-  static String aCompleter(String mat, String field) => '$mat · $field ${AC()}';
+  /// "Architecture des systèmes · salle : — · Ajouter la salle"
+  static String aCompleter(String mat, String field) =>
+      '$mat · $field : — · ${ajouterChamp(field)}';
+  static String ajouterChamp(String field) => switch (field) {
+    S.fDate => S.ajouterDate,
+    S.fHeure => S.ajouterHeure,
+    _ => S.ajouterSalle,
+  };
   static String complete(String mat, String field, String v) =>
       '$mat · $field $v · saisi par toi';
-  static String heroSansPage(int min) => '`$min min` · ${AC('page à réviser')}';
   static String sheetCours(String jour, String slot) => '$jour · $slot';
 
   // Profile-sourced labels

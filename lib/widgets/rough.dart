@@ -213,6 +213,12 @@ abstract final class Ico {
     [(12.0, 13.0, 3.5)],
   );
 
+  /// Reminders of an exam.
+  static const bell = (
+    ['M6 16V10a6 6 0 0 1 12 0v6l2 2H4z', 'M10 21h4'],
+    <(double, double, double)>[],
+  );
+
   static Widget icon(
     (List<String>, List<(double, double, double)>) i, {
     Color color = K.ink,

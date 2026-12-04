@@ -53,16 +53,12 @@ class FakeDocs implements DocExtractor {
 
 class Gallery implements DocSource {
   @override
-  Future<List<PickedDoc>> pickFiles() async => const [];
+  Future<List<PickedDoc>> pickFiles() async => [docOf('page.jpg')];
   @override
   Future<PickedDoc?> camera() async => null;
   @override
   Future<List<PickedDoc>> lost() async => lostDocs;
   List<PickedDoc> lostDocs = const [];
-  @override
-  Future<PickedDoc?> pdf() async => docOf('cours.pdf');
-  @override
-  Future<PickedDoc?> gallery() async => docOf('page.jpg');
 }
 
 Future<(AppState, FakeDocs, FakeLlm)> appWith(
@@ -80,6 +76,14 @@ List<String> said(AppState app) => [
   for (final m in app.chat.thread) m.custom?.dj ?? m.text!,
 ];
 
+/// "+", pick, then "Envoyer" with [message].
+Future<void> send(AppState app, [String message = 'quiz me']) async {
+  await app.attach();
+  await app.sendAttached(message);
+}
+
+const sent = 'quiz me\n📎 1 photo';
+
 void main() {
   test('only what the photo proves is kept', () {
     final q = readNotes(page);
@@ -93,9 +97,9 @@ void main() {
 
   test('photo → question → Juste / Pas tout à fait, no model call', () async {
     final (app, docs, llm) = await appWith(page);
-    await app.sendPhoto();
+    await send(app);
     expect(docs.kinds, ['notes']);
-    expect(said(app), [S.photoEnvoyee, 'Chnowa yesta3mel el commutateur?']);
+    expect(said(app), [sent, 'Chnowa yesta3mel el commutateur?']);
     app.submit('yesta3mel table');
     await idle();
     expect(said(app).sublist(3), [S.juste, 'Chnowa yacheminih?']);
@@ -119,8 +123,8 @@ void main() {
   test('unreadable photo → only the message', () async {
     final (app, _, _) = await appWith({'unreadable': true});
     final seed = app.user.pageCounts.toString();
-    await app.sendPhoto();
-    expect(said(app), [S.photoEnvoyee, S.imageIllisible]);
+    await send(app);
+    expect(said(app), [sent, S.imageIllisible]);
     expect(app.chat.photoQuiz, isFalse);
     expect(app.user.pageCounts.toString(), seed);
     app.dispose();
@@ -133,7 +137,7 @@ void main() {
   ]) {
     test('$error → said as it is, not "unreadable"', () async {
       final (app, _, _) = await appWith({'unreadable': true, 'error': error});
-      await app.sendPhoto();
+      await send(app);
       expect(said(app).last, message);
       app.dispose();
     });
@@ -141,7 +145,7 @@ void main() {
 
   test('"Nouvelle conversation" ends the revision', () async {
     final (app, _, _) = await appWith(page);
-    await app.sendPhoto();
+    await send(app);
     app.newConversation();
     expect([app.chat.photoQuiz, app.chat.thread], [false, isEmpty]);
     app.dispose();

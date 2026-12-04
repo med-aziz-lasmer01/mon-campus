@@ -25,12 +25,12 @@ void main() {
     return app;
   }
 
-  test('a Campy "+" pick is read after the restart', () async {
+  test('a Campy "+" pick comes back to the preview, not sent', () async {
     final docs = FakeDocs(page);
     final app = await restart({'for': 'campy', 'pdf': false}, docs);
     expect(app.screen, 7);
-    expect(docs.kinds, ['notes']);
-    expect(app.chat.photoQuiz, isTrue);
+    expect(docs.kinds, isEmpty);
+    expect(app.attached.single.path, 'recovered.jpg');
     app.dispose();
   });
 

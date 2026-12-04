@@ -8,6 +8,17 @@ import 'package:mon_campus/logic/profile_validator.dart';
 
 const stamp = '2026-12-01T10:00:00';
 
+/// The three campus exams, added to the student's own list.
+const sitting = [
+  ProfileExam(id: 'f-algo', fills: 'algo', mat: 'Algorithmes II'),
+  ProfileExam(
+    id: 'f-archi',
+    fills: 'archi',
+    mat: 'Architecture des systèmes',
+  ),
+  ProfileExam(id: 'f-reseaux', fills: 'reseaux', mat: 'Services des réseaux'),
+];
+
 /// The reference student, registered with "Plus tard" on both optional
 /// steps: the app falls back to the verified data of the group (§5.1).
 StudentProfile azizSkipped() => const StudentProfile(
@@ -15,6 +26,7 @@ StudentProfile azizSkipped() => const StudentProfile(
   updatedAt: stamp,
   prenom: 'Aziz',
   groupe: 'SI2-Gr1',
+  exams: sitting,
   skipped: Skipped(timetable: true, exams: true),
 );
 

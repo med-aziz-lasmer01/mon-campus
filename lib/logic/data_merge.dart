@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/models/profile.dart';
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
+import 'doc_import.dart' show canonGroup;
 import 'profile_validator.dart';
 
 /// A student value that disagrees with a non-null verified value. The
@@ -50,8 +51,8 @@ class Merged {
   /// The profile's courses, counted as occupied rooms at their slot.
   final List<TimetableEntry> userOcc;
 
-  /// Exams for this student: campus exams of the group (null fields filled
-  /// by the student), then the student's own exams.
+  /// Exams for this student: the campus exams they added (verified values,
+  /// null fields filled by them), then their own exams.
   final List<Exam> exams;
   final List<Conflict> conflicts;
 
@@ -116,7 +117,7 @@ List<ProfileEntry> importable(CampusData c, String groupe) {
 
 Merged merge(CampusData c, StudentProfile? p) {
   if (p == null) return Merged.empty;
-  final g = p.groupe;
+  final g = canonGroup(p.groupe, c.groups);
 
   // ------------------------------------------------------------ timetable
   final List<TimetableEntry> own;
@@ -150,6 +151,8 @@ Merged merge(CampusData c, StudentProfile? p) {
       for (final e in p.exams)
         if (e.fills == x.id) e,
     ];
+    // exams belong to the student: a campus one shows once they added it
+    if (fills.isEmpty) continue;
     var date = x.date, time = x.time, room = x.room;
     String? roomText;
     final user = <String>{};

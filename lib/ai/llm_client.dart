@@ -87,6 +87,9 @@ abstract class LlmClient {
     String now,
     List<Fact> facts, {
     bool retry = false,
+
+    /// The course page the student sent in this conversation.
+    String page = '',
   });
 }
 
@@ -104,5 +107,6 @@ class NoLlm implements LlmClient {
     String now,
     List<Fact> facts, {
     bool retry = false,
+    String page = '',
   }) async => LlmReply.fail('off');
 }

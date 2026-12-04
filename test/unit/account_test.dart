@@ -58,8 +58,8 @@ void main() {
 
     final other = await makeApp(cloud: cloud, profiles: MemProfiles());
     other.startOnboarding();
-    other.obLater();
-    other.obAccount(create: false);
+    other.obAccount(create: false); // "J'ai déjà un compte"
+
     other.obAccountMail('essai@exemple.test');
     other.obAccountPassword('mauvais-mot');
     await other.obAccountSubmit();
@@ -67,6 +67,9 @@ void main() {
     other.obAccountPassword('motdepasse');
     await other.obAccountSubmit();
     await idle();
+    // an account with data: straight to Accueil, never the guide
+    expect(other.screen, isNot(11));
+    expect(other.guideSeen, isTrue);
     expect(other.sp!.prenom, name);
     expect(other.sp!.timetable.length, courses);
     expect(other.history.all.single.lines.first.text, 'aslema');
@@ -108,8 +111,9 @@ void main() {
     app.reduceMotion = true;
     app.submit('kifeh n7fedh el cours ?');
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    expect(app.history.current!.lines.last.text, S.tesNotes);
-    expect(app.chat.composer, 'quiz');
+    // one concrete next step: no method, no refusal, nothing starts by itself
+    expect(app.history.current!.lines.last.text, S.coachAvecPage['aeb']);
+    expect(app.chat.composer, 'ask');
     app.dispose();
   });
 
@@ -118,9 +122,9 @@ void main() {
     app.startOnboarding();
     expect(app.step1Ok, isTrue);
     app.obLater();
-    app.obLater();
-    app.obLater();
-    await app.obFinish();
+    await idle();
+    expect(app.screen, 11); // the guide, then Accueil
+    app.finishGuide();
     final StudentProfile p = app.sp!;
     expect([p.prenom, p.groupe, app.screen], ['', '', 2]);
     app.dispose();

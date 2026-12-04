@@ -32,6 +32,7 @@ class SupabaseLlm implements LlmClient {
     String now,
     List<Fact> facts, {
     bool retry = false,
+    String page = '',
   }) async {
     final body = {
       'messages': [
@@ -41,6 +42,7 @@ class SupabaseLlm implements LlmClient {
       'now': now,
       'facts': [for (final f in facts) f.toJson()],
       if (retry) 'retry': true,
+      if (page.isNotEmpty) 'page': page,
     };
     Future<LlmReply> call() async {
       final res = await client.functions.invoke('campy-chat', body: body);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart'
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../ai/ai_client.dart';
 import '../ai/lang.dart' show langOf;
+import '../data/doc_source.dart';
 import '../data/models.dart' show Day;
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
@@ -15,6 +18,7 @@ import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/campy_bits.dart';
 import '../widgets/chrome.dart';
+import '../widgets/form_bits.dart' show DragDismiss;
 import '../widgets/motion.dart';
 import '../widgets/paper.dart';
 import '../widgets/rough.dart';
@@ -34,6 +38,7 @@ class CampyScreen extends StatefulWidget {
 class _CampyScreenState extends State<CampyScreen> {
   final _scroll = ScrollController();
   final _ctl = TextEditingController();
+  final _msg = TextEditingController(); // under the attached files
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   final _lastKey = GlobalKey();
   int _seenScroll = -1;
@@ -81,6 +86,7 @@ class _CampyScreenState extends State<CampyScreen> {
   void dispose() {
     _scroll.dispose();
     _ctl.dispose();
+    _msg.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -110,11 +116,15 @@ class _CampyScreenState extends State<CampyScreen> {
       nav: Nav(app, '7'),
       bottom: [
         if (app.campySheet == 'history')
-          _historySheet()
+          DragDismiss(onDismiss: app.closeCampySheet, child: _historySheet())
         else if (app.campySheet == 'attach')
-          _attachSheet()
+          DragDismiss(onDismiss: app.closeCampySheet, child: _attachSheet())
+        else if (app.attached.isNotEmpty)
+          _preview()
         else ...[
-          if (chat.composer == 'ask' &&
+          if (chat.photoQuiz || chat.chat != Chat.ask)
+            _changeSubject()
+          else if (chat.composer == 'ask' &&
               (chat.hasAsk || app.history.all.isNotEmpty))
             _newConversation(),
           if (chat.composer != 'none') _composer(),
@@ -571,11 +581,139 @@ class _CampyScreenState extends State<CampyScreen> {
       spacing: 24,
       children: [
         TextBtn(S.nouvelleConversation, onTap: app.newConversation),
-        if (app.history.all.isNotEmpty)
-          TextBtn(S.historique, onTap: app.openHistory),
+        TextBtn(S.historique, onTap: app.openHistory),
       ],
     ),
   );
+
+  /// A quiz can always be left.
+  Widget _changeSubject() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    color: K.paper,
+    alignment: Alignment.centerLeft,
+    child: TextBtn(S.changerSujet, onTap: app.stopQuiz),
+  );
+
+  void _sendFiles() {
+    final text = _msg.text;
+    _msg.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    app.sendAttached(text);
+  }
+
+  /// What "+" picked, with the message under it: nothing is sent before
+  /// "Envoyer".
+  Widget _preview() => Container(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+    decoration: const BoxDecoration(
+      color: K.paper,
+      border: Border(top: BorderSide(color: K.ink, width: 2)),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: Label(S.fichiersJoints)),
+            if (app.attached.length < maxDocs)
+              TextBtn(S.ajouterFichier, onTap: app.openAttach),
+          ],
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final (i, d) in app.attached.indexed) _thumb(i, d),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: K.ink, width: 2),
+            borderRadius: BorderRadius.circular(K.r10),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: TextField(
+              controller: _msg,
+              minLines: 1,
+              maxLines: 3,
+              maxLength: 400,
+              textInputAction: TextInputAction.done,
+              cursorColor: K.ink,
+              style: T.body(16, h: 1.4),
+              decoration: InputDecoration(
+                isDense: true,
+                counterText: '',
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
+                ),
+                hintText: S.ecrisQuestion,
+                hintStyle: T.body(16, h: 1.4, c: K.muted),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          spacing: 16,
+          children: [
+            TextBtn(
+              S.annuler,
+              onTap: () {
+                _msg.clear();
+                app.cancelAttached();
+              },
+            ),
+            Expanded(child: Btn(S.envoyer, onTap: _sendFiles)),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _thumb(int i, PickedDoc d) {
+    final name = d.ext == 'pdf' ? 'PDF ${i + 1}' : 'Photo ${i + 1}';
+    final plain = Center(
+      child: Text(name, style: T.mono(12, w: FontWeight.w700)),
+    );
+    return Press(
+      key: ValueKey('thumb-$i'),
+      onTap: () => app.detach(i),
+      label: '${S.retirer} $name',
+      excludeSemantics: true,
+      bw: 1.5,
+      radius: K.r6,
+      shadow: 0,
+      child: SizedBox(
+        width: 76,
+        height: 76,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (d.ext == 'pdf')
+              plain
+            else
+              Image.file(
+                File(d.path),
+                fit: BoxFit.cover,
+                cacheWidth: 228,
+                errorBuilder: (_, _, _) => plain,
+              ),
+            Positioned(
+              top: 0,
+              right: 4,
+              child: Text('×', style: T.title(20, h: 1)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Every saved conversation, newest first; a tap reopens it.
   Widget _historySheet() => ConstrainedBox(
@@ -598,48 +736,84 @@ class _CampyScreenState extends State<CampyScreen> {
               TextBtn(S.fermer, onTap: app.closeCampySheet),
             ],
           ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(right: 4, bottom: 4),
-              children: [
-                for (final c in app.history.all.reversed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Press(
-                      key: ValueKey(c.id),
-                      onTap: () => app.openConversation(c.id),
-                      selected: c.id == app.history.currentId,
-                      label: '${c.title}, ${_when(c.at)}',
-                      excludeSemantics: true,
-                      align: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: T.body(16, w: FontWeight.w600),
+          if (app.historyConfirm != null) ...[
+            Text(S.effacerConvQ, style: T.body(16, w: FontWeight.w600)),
+            Btn(S.oui, wide: true, onTap: app.deleteConversation),
+            Btn(
+              S.non,
+              kind: BtnKind.sec,
+              wide: true,
+              onTap: app.closeHistoryAsk,
+            ),
+          ] else if (app.historyMenu case final id?) ...[
+            Btn(
+              S.effacerConv,
+              kind: BtnKind.sec,
+              wide: true,
+              onTap: () => app.askDelete(id),
+            ),
+            Row(
+              children: [TextBtn(S.annuler, onTap: app.closeHistoryAsk)],
+            ),
+          ] else if (app.history.all.isEmpty) ...[
+            Text(S.aucuneConv, style: T.body(16, w: FontWeight.w600)),
+            Btn(
+              S.demanderCampy,
+              wide: true,
+              onTap: () {
+                app.closeCampySheet();
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _focus.requestFocus(),
+                );
+              },
+            ),
+          ] else
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(right: 4, bottom: 4),
+                children: [
+                  for (final c in app.history.all.reversed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _SwipeRow(
+                        key: ValueKey(c.id),
+                        onDelete: () => app.askDelete(c.id),
+                        onHold: () => app.askHistoryMenu(c.id),
+                        child: Press(
+                          onTap: () => app.openConversation(c.id),
+                          selected: c.id == app.history.currentId,
+                          label: '${c.title}, ${_when(c.at)}',
+                          excludeSemantics: true,
+                          align: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  c.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: T.body(16, w: FontWeight.w600),
+                                ),
+                                Text(
+                                  _when(c.at),
+                                  style: T.mono(12, c: K.muted),
+                                ),
+                              ],
                             ),
-                            Text(
-                              _when(c.at),
-                              style: T.mono(12, c: K.muted),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     ),
@@ -665,18 +839,18 @@ class _CampyScreenState extends State<CampyScreen> {
           ],
         ),
         Btn(
-          S.galerieImage,
+          S.fichiersCours,
           kind: BtnKind.sec,
           wide: true,
           minHeight: 56,
-          onTap: app.sendPhoto,
+          onTap: () => app.attach(),
         ),
         Btn(
-          S.fichierPdf,
+          S.appareilPhoto,
           kind: BtnKind.sec,
           wide: true,
           minHeight: 56,
-          onTap: app.sendPdf,
+          onTap: () => app.attach(camera: true),
         ),
       ],
     ),
@@ -1117,4 +1291,54 @@ class _VerdictCardState extends State<_VerdictCard> {
       ),
     );
   }
+}
+
+/// A history row: swipe left to uncover "Effacer", or hold it down.
+class _SwipeRow extends StatefulWidget {
+  const _SwipeRow({
+    super.key,
+    required this.child,
+    required this.onDelete,
+    required this.onHold,
+  });
+  final Widget child;
+  final VoidCallback onDelete, onHold;
+  @override
+  State<_SwipeRow> createState() => _SwipeRowState();
+}
+
+class _SwipeRowState extends State<_SwipeRow> {
+  static const _w = 104.0;
+  double _dx = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPress: widget.onHold,
+    onHorizontalDragUpdate: (d) =>
+        setState(() => _dx = (_dx + d.delta.dx).clamp(-_w, 0)),
+    onHorizontalDragEnd: (d) => setState(
+      () => _dx = _dx < -_w / 2 || (d.primaryVelocity ?? 0) < -400 ? -_w : 0,
+    ),
+    child: Stack(
+      children: [
+        if (_dx < 0)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: _w - 8,
+            child: Press(
+              onTap: widget.onDelete,
+              color: K.red,
+              shadow: 0,
+              child: Text(
+                S.effacer,
+                style: T.body(14, w: FontWeight.w700, c: K.white),
+              ),
+            ),
+          ),
+        Transform.translate(offset: Offset(_dx, 0), child: widget.child),
+      ],
+    ),
+  );
 }

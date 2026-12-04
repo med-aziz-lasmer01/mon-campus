@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/data/models/profile.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
-import 'package:mon_campus/l10n/templates.dart';
 import 'package:mon_campus/theme/tokens.dart';
 
 import '../fixed_clock.dart';
@@ -163,7 +162,7 @@ void main() {
         }
         if (n == 2) {
           expect(
-            find.textContaining(acText(L.acPageRevision), findRichText: true),
+            find.textContaining('Photographie une page pour réviser'),
             findsOneWidget,
           );
         }

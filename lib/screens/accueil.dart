@@ -16,7 +16,7 @@ class AccueilScreen extends StatelessWidget {
   final AppState app;
   @override
   Widget build(BuildContext context) {
-    final d = app.decision;
+    final d = app.sp == null ? null : app.cardDecision;
     final room = d?.room;
     return Scr(
       body: Body(
@@ -57,7 +57,7 @@ class AccueilScreen extends StatelessWidget {
             onTap: app.sp == null ? app.startOnboarding : () => app.goTo('now'),
           ),
           // The preview needs a profile: hidden until the student registers.
-          if (app.sp != null)
+          if (d != null && room != null)
             Center(
               child: Transform.rotate(
                 angle: K.paperAngle,
@@ -69,33 +69,16 @@ class AccueilScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 16,
                         children: [
-                          Label(
-                            Tpl.des(
-                              d == null
-                                  ? acText('heure')
-                                  : F.hm(d.freeFrom.min),
-                            ),
-                          ),
+                          Label(Tpl.des(F.hm(d.freeFrom.min))),
                           Stamp(
                             fontSize: 28,
-                            child: room == null
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 8,
-                                    children: [
-                                      Text(S.vaEn.toUpperCase()),
-                                      const TbcBox(L.acSalle),
-                                    ],
-                                  )
-                                : FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${S.vaEn} $room'.toUpperCase(),
-                                      maxLines: 1,
-                                    ),
-                                  ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${S.vaEn} $room'.toUpperCase(),
+                                maxLines: 1,
+                              ),
+                            ),
                           ),
                         ],
                       ),

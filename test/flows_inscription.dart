@@ -38,10 +38,19 @@ Future<AppState> runInscription(
   expect(find.text(S.cestParti.toUpperCase()), findsOneWidget);
   await tapText(t, S.cestParti.toUpperCase());
   await settleUi(t);
-  await t.enterText(find.byType(TextField), 'Aziz');
+  // TOI: two typed fields, no group grid
+  await t.enterText(find.byType(TextField).first, 'Aziz');
+  await t.enterText(find.byType(TextField).last, 'SI2-Gr1');
   await t.pump();
-  await tapText(t, 'SI2-Gr1');
   await tapText(t, S.suivant.toUpperCase());
+  await settleUi(t);
+  // the guide, then Accueil
+  expect(app.screen, 11);
+  await tapText(t, S.passer);
+  await settleUi(t, 1500);
+  expect(app.screen, 2);
+  // then the setup steps, from Accueil
+  app.setupEdt();
   await settleUi(t);
   await tapText(t, S.importer.toUpperCase());
   await settleUi(t, 300);
@@ -51,6 +60,13 @@ Future<AppState> runInscription(
   expect(find.text('Ingénierie des bases de données'), findsOneWidget);
   await tapText(t, S.suivant.toUpperCase());
   await settleUi(t);
+  // exams start empty: the campus subject added by name takes its values
+  await tapText(t, S.ajouterExamen);
+  await settleUi(t, 300);
+  await t.enterText(find.byType(TextField), 'Architecture des systèmes');
+  await t.pump();
+  await tapText(t, S.enregistrer.toUpperCase());
+  await settleUi(t, 300);
   await tapRich(t, 'Architecture des systèmes · salle');
   await settleUi(t, 300);
   await tapText(t, 'Salle B');
@@ -92,7 +108,7 @@ Future<AppState> runInscription(
   // 4 · Cours: Archi "Salle B · saisi par toi", no Archi room placeholder
   await t.tap(inNav(S.navCours));
   await settleUi(t, 1000);
-  expect(rt('Salle B · ${S.saisiParToi}'), findsOneWidget);
+  expect(find.textContaining('Salle B · ${S.saisiParToi}'), findsOneWidget);
   expect(rt(acText(L.acSalle)), findsNothing);
 
   // 5 · Restart → straight to the decision card
@@ -118,8 +134,8 @@ Future<AppState> runInscription(
   return app;
 }
 
-/// Fast path: prénom + groupe + Suivant + Plus tard + Plus tard + Voir ma
-/// décision; then a free room in ≤ 3 taps.
+/// Fast path: prénom + class + Suivant + Passer: 2 taps to Accueil; then a
+/// free room in ≤ 3 taps.
 Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
   var taps = 0;
   Future<void> tap(String s) async {
@@ -130,17 +146,15 @@ Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
 
   await tapText(t, S.cestParti.toUpperCase());
   await settleUi(t);
-  await t.enterText(find.byType(TextField), 'Aziz');
+  await t.enterText(find.byType(TextField).first, 'Aziz');
+  await t.enterText(find.byType(TextField).last, groupe);
   await t.pump();
-  await tap(groupe);
   await tap(S.suivant.toUpperCase());
-  await tap(S.plusTard);
-  await tap(S.plusTard);
-  await tap(S.voirDecision.toUpperCase());
+  await tap(S.passer);
   await settleUi(t, 1500);
-  expect(taps, 5);
+  expect(taps, 2);
   expect(app.profiles.onboarded, isTrue);
-  expect(app.sp!.skipped.timetable && app.sp!.skipped.exams, isTrue);
+  expect(app.sp!.groupe, groupe);
 
   // a free room: already on the decision card (0 taps)
   final room = app.decRoom!;

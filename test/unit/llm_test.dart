@@ -32,6 +32,7 @@ class FakeLlm implements LlmClient {
     String now,
     List<Fact> facts, {
     bool retry = false,
+    String page = '',
   }) async {
     calls++;
     retries.add(retry);
@@ -153,7 +154,7 @@ void main() {
       );
       app.ask('fasserli kifeh el commutateur yab3ath el trame');
       await idle();
-      final a = lastAns(app).answer!;
+      final a = app.chat.thread.map((m) => m.answer).nonNulls.last;
       expect([a.ai, a.general, a.tools, a.act], [true, true, isEmpty, null]);
       expect(S.campyIaGeneral, 'Campy IA · réponse générale');
       app.dispose();
@@ -248,7 +249,7 @@ void main() {
     test('QUIZ and EKTEB never call the model', () async {
       final (app, llm) = await appWith((_) => rep('general', 'x'));
       app.raja3ni();
-      app.submit(offTopic); // Derja check
+      app.submit('ma nefhemch'); // Derja check
       await idle();
       app.chat.cur!.phase = Phase.masked;
       app.chat.chat = Chat.ekteb;

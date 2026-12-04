@@ -148,8 +148,13 @@ void main() {
       throwsFormatException,
     );
     expect(
-      () => PV.load({'prenom': 'Aziz', 'groupe': 'X'}, campus),
+      () => PV.load({'prenom': 'Aziz', 'groupe': 'X' * 31}, campus),
       throwsFormatException,
+    );
+    // the class is typed freely
+    expect(
+      PV.load({'prenom': 'Aziz', 'groupe': 'X'}, campus).profile.groupe,
+      'X',
     );
   });
 }

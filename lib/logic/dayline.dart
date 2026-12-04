@@ -72,7 +72,8 @@ DayLineModel dayline(
     segs.add(DlSeg(label: cur.label, cur: true, w: 0));
     span.add(a1 - a0);
   }
-  segs.add(DlSeg(gap: !unknown, tbc: unknown, label: room, w: 0));
+  // after the last class known: nothing is claimed, nothing is a placeholder
+  segs.add(DlSeg(gap: !unknown, label: unknown ? null : room, w: 0));
   span.add(math.max(1, b0 - a1));
   if (next != null) {
     segs.add(DlSeg(label: next.label, w: 0));
@@ -113,12 +114,12 @@ DayLineModel dayline(
       ? Tpl.plusDeCours('**${F.hm(a1)}**')
       : next != null
       ? Tpl.pause('**${F.dur(b0 - a1)}**', F.hm(a1), F.hm(b0))
-      : AC('emploi du temps');
+      : Tpl.suiteInconnue;
   final past = cur == null
       ? 0.0
       : ((now.min - a0) / (a1 - a0) * 100).clamp(0, 100).toDouble();
   final nowX = cur == null ? 0.0 : past / 100 * w[0];
-  final r = room ?? acText('salle');
+  final r = room ?? 'aucune salle connue';
   final aria = StringBuffer();
   if (cur != null) {
     aria.write(

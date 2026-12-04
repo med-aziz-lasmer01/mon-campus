@@ -4,6 +4,8 @@ import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/logic/doc_import.dart';
 import 'package:mon_campus/state/app_state.dart';
 
+import 'profiles.dart';
+
 const obStates = [
   'toi',
   'toi-err',
@@ -96,6 +98,7 @@ void obEntry(AppState app, String v) {
     return out();
   }
   d.step = 3;
+  d.exams.addAll([sitting[0], sitting[2]]);
   d.exams.add(
     const ProfileExam(
       id: 'f-archi',

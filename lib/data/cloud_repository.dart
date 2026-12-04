@@ -53,6 +53,9 @@ abstract class CloudRepository {
   /// Deletes the student's rows and stored files.
   Future<void> eraseAll();
 
+  /// Deletes the Campy messages of one conversation.
+  Future<void> deleteConversation(String id);
+
   /// Every student's relevés of [day] (YYYY-MM-DD) in [slot] (shared read
   /// policy: today only).
   Future<List<Map<String, dynamic>>> relevesOf(String day, int slot);
@@ -78,6 +81,8 @@ abstract class CloudAccount {
 /// Cloud OFF (no config, and in tests): the app behaves exactly as without
 /// a backend.
 class NoCloud implements CloudRepository {
+  @override
+  Future<void> deleteConversation(String id) async {}
   const NoCloud();
   @override
   bool get enabled => false;

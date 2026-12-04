@@ -161,6 +161,11 @@ String? detectedGroup(String doc, List<String> groups) {
   return hits.length == 1 ? hits.first : null;
 }
 
+/// The campus id a typed class means (however it is spaced or cased), else
+/// the text as typed.
+String canonGroup(String typed, List<String> groups) =>
+    groups.contains(typed) ? typed : detectedGroup(typed, groups) ?? typed;
+
 /// Normalised exact match to one of the 26 rooms, else null.
 String? matchRoom(Object? s, List<String> rooms) {
   if (s is! String || s.trim().isEmpty) return null;

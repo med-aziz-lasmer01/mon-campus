@@ -88,6 +88,16 @@ class ExamDraft {
   bool shows(String f) => only == null || only == f;
 }
 
+/// A field of a read exam being typed in the review.
+class FieldDraft {
+  FieldDraft(this.index, this.field, {this.text = '', this.minutes});
+  final int index;
+  final String field; // S.fHeure | S.fSalle
+  String text;
+  int? minutes;
+  String? error;
+}
+
 /// The sheet "Créer un compte" / "Se connecter".
 class AccountDraft {
   AccountDraft(this.create);
@@ -98,8 +108,15 @@ class AccountDraft {
 }
 
 class ObState {
-  ObState(this.draft, {this.editing = false});
+  ObState(this.draft, {this.editing = false, this.setup = false});
   final ProfileDraft draft;
+
+  /// Cours → Examens → C'est noté, opened from Accueil by a student already
+  /// registered.
+  final bool setup;
+
+  /// The exam sheet was opened from Cours: closing it goes back there.
+  bool fromCours = false;
 
   /// "Mes données": the saved profile, opened on the review step.
   final bool editing;
@@ -109,6 +126,7 @@ class ObState {
   bool erase = false, eraseCloud = false;
 
   AccountDraft? account;
+  FieldDraft? field;
 
   /// Document import: the source sheet, busy, last message, the "other
   /// group" question and the review grid.
@@ -125,6 +143,7 @@ class ObState {
       eraseCloud ||
       docSheet ||
       account != null ||
+      field != null ||
       mismatch != null;
 }
 
@@ -136,16 +155,18 @@ extension Onboarding on AppState {
   /// Prénom and group are both optional; only a badly written prénom blocks.
   bool get step1Ok =>
       PV.prenomOpt(draft.prenom) == null &&
-      PV.groupeOpt(draft.groupe, campus.groups) == null;
+      PV.groupeOpt(draft.groupe) == null;
+
+  String get draftGroup => canonGroup(draft.groupe ?? '', campus.groups);
 
   /// Verified entries of the chosen group ("Importer").
   List<ProfileEntry> get importables =>
-      draft.groupe == null ? const [] : importable(campus, draft.groupe!);
+      draftGroup.isEmpty ? const [] : importable(campus, draftGroup);
 
   /// Campus exams of the chosen group.
   List<Exam> get groupExams => [
     for (final e in campus.exams)
-      if (draft.groupe != null && PV.visible(e, draft.groupe!)) e,
+      if (draftGroup.isNotEmpty && PV.visible(e, draftGroup)) e,
   ];
 
   StudentProfile get draftProfile {
@@ -154,7 +175,7 @@ extension Onboarding on AppState {
       createdAt: draft.createdAt ?? now,
       updatedAt: now,
       prenom: draft.prenom.trim(),
-      groupe: draft.groupe ?? '',
+      groupe: draft.groupe?.trim() ?? '',
       timetable: [...draft.timetable],
       exams: [...draft.exams],
       skipped: draft.skipped,
@@ -224,20 +245,92 @@ extension Onboarding on AppState {
     show(10);
   }
 
+  /// First launch: TOI, then the guide, then Accueil.
+  bool get firstRun => ob != null && !ob!.editing && !ob!.setup && sp == null;
+
   void obNext() {
     final d = draft;
-    if (d.step == 1 && !step1Ok) return;
+    if (d.step == 1 && !step1Ok) return _render();
+    if (d.step == 1 && firstRun) {
+      unawaited(_firstProfile());
+      return;
+    }
     if (d.step >= 4) return;
     d.step++;
     if (d.step == 4) Future.delayed(const Duration(milliseconds: 40), buzz);
     _obChanged(anim: true);
+    if (ob!.editing && d.step == 4) unawaited(obSave());
+  }
+
+  Future<void> _firstProfile() async {
+    final clean = PV.load(draftProfile.toJson(), campus).profile;
+    await profiles.save(clean);
+    _pushProfile(clean);
+    await profiles.clearDraft();
+    ob = null;
+    _reseed();
+    if (guideSeen) {
+      show(_homeScreen);
+    } else {
+      await _setGuide(pending: true);
+      show(11);
+    }
+    unawaited(_dataChanged());
+  }
+
+  /// Accueil · "Importer ton emploi": Cours → Examens → C'est noté.
+  void setupEdt() {
+    final p = sp;
+    if (p == null) return;
+    ob = ObState(ProfileDraft.of(p)..step = 2, setup: true);
+    final wd = today.weekday;
+    ob!.day = formDays.contains(wd) ? wd : 1;
+    show(10);
+  }
+
+  /// Cours: "Ajouter un examen" (no [e]), or the [field] of an exam.
+  void coursExam([Exam? e, String field = 'room']) {
+    if (sp == null) return;
+    mesDonnees();
+    ob!.draft.step = 3;
+    if (e == null) return _render();
+    ob!.fromCours = true;
+    e.source == 'user' ? obExam(e.id.substring(2)) : obFill(e.id, field);
+  }
+
+  /// Mes données saves as the student goes: there is no "finish" button.
+  Future<void> obSave() async {
+    if (ob == null) return;
+    final p = draftProfile;
+    if (PV.prenomOpt(p.prenom) != null || PV.groupeOpt(p.groupe) != null) {
+      return;
+    }
+    final clean = PV.load(p.toJson(), campus).profile;
+    final old = sp;
+    String bare(StudentProfile x) => jsonEncode(x.toJson()..remove('updatedAt'));
+    if (old != null && bare(old) == bare(clean)) return;
+    await profiles.save(clean);
+    _pushProfile(clean);
+    _reseed();
+    unawaited(_dataChanged());
+    _render();
+  }
+
+  void _reseed() {
+    if (ownsSeed != _chatSeed) {
+      _chatSeed = ownsSeed;
+      chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
+      _restoreChat();
+    }
+    capFor = _capSubject;
   }
 
   /// "Plus tard": the step is skipped (§5.1 fallback for the timetable).
   void obLater() {
     final d = draft;
     if (d.step == 1) {
-      d.groupe = null; // detected later from the timetable, or in Mes données
+      // detected later from the timetable, or typed in Mes données
+      if (firstRun) d.groupe = null;
     } else if (d.step == 2) {
       d.skipped = Skipped(timetable: true, exams: d.skipped.exams);
     } else if (d.step == 3) {
@@ -251,6 +344,7 @@ extension Onboarding on AppState {
   void obGoto(int step) {
     draft.step = step;
     _obChanged(anim: true);
+    if (ob!.editing && step == 4) unawaited(obSave());
   }
 
   /// Android back inside the form.
@@ -258,10 +352,17 @@ extension Onboarding on AppState {
     final o = ob!;
     if (o.sheetOpen) return obCloseSheet();
     if (o.review != null) return obReviewCancel();
+    if (o.setup && o.step == 2) {
+      ob = null;
+      return show(_homeScreen);
+    }
     if (o.editing) {
       if (o.step == 4) {
-        ob = null;
-        return show(4);
+        unawaited(obSave().then((_) {
+          ob = null;
+          show(4);
+        }));
+        return;
       }
       return obGoto(o.step == 1 ? 4 : o.step - 1);
     }
@@ -271,6 +372,10 @@ extension Onboarding on AppState {
 
   void obCloseSheet() {
     final o = ob!;
+    if (o.fromCours && o.exam != null) {
+      ob = null;
+      return show(4);
+    }
     o.course = null;
     o.exam = null;
     o.erase = false;
@@ -278,6 +383,78 @@ extension Onboarding on AppState {
     o.docSheet = false;
     o.mismatch = null;
     o.account = null;
+    o.field = null;
+    _render();
+  }
+
+  // ------------------------------------------------------------ review exams
+  DocExam _withField(DocExam x, {String? date, String? time, String? room}) {
+    final id = room == null
+        ? null
+        : campus.roomIds
+              .where((r) => r.toLowerCase() == room.toLowerCase())
+              .firstOrNull;
+    return DocExam(
+      mat: x.mat,
+      date: date ?? x.date,
+      time: time ?? x.time,
+      room: room == null ? x.room : id,
+      roomText: room == null ? x.roomText : (id == null ? room : null),
+    );
+  }
+
+  void obReviewDate(int i, String iso) {
+    final r = ob!.review!;
+    r.exams[i] = _withField(r.exams[i], date: iso);
+    _render();
+  }
+
+  void obReviewField(int i, String field) {
+    final x = ob!.review!.exams[i];
+    ob!.field = FieldDraft(
+      i,
+      field,
+      text: x.room ?? x.roomText ?? '',
+      minutes: x.time == null ? null : parseHm(x.time!),
+    );
+    _render();
+  }
+
+  void obReviewText(String v) {
+    ob!.field!
+      ..text = v
+      ..error = null;
+    _render();
+  }
+
+  void obReviewTime(int m) {
+    ob!.field!.minutes = m;
+    _render();
+  }
+
+  /// An empty answer leaves the field empty.
+  void obReviewFieldSave() {
+    final o = ob!;
+    final f = o.field!;
+    final r = o.review!;
+    if (f.field == S.fHeure) {
+      final m = f.minutes;
+      if (m != null) {
+        r.exams[f.index] = _withField(r.exams[f.index], time: F.hm(m));
+      }
+    } else {
+      final t = f.text.trim();
+      if (t.isNotEmpty) {
+        final why = PV.roomText(t);
+        if (why != null &&
+            !campus.roomIds.any((x) => x.toLowerCase() == t.toLowerCase())) {
+          f.error = why;
+          return _render();
+        }
+        r.exams[f.index] = _withField(r.exams[f.index], room: t);
+      }
+    }
+    o.field = null;
     _render();
   }
 
@@ -289,10 +466,6 @@ extension Onboarding on AppState {
 
   void obGroupe(String g) {
     final d = draft;
-    if (d.groupe != g) {
-      // completions of another group's exams no longer apply
-      d.exams.removeWhere((e) => e.fills != null);
-    }
     d.groupe = g;
     _obChanged();
   }
@@ -414,6 +587,7 @@ extension Onboarding on AppState {
     _sortDraft();
     ob!.course = null;
     _obChanged();
+    if (ob!.editing) unawaited(obSave());
   }
 
   void obCourseDelete() {
@@ -428,6 +602,7 @@ extension Onboarding on AppState {
     draft.timetable.removeWhere((x) => identical(x, c.orig));
     ob!.course = null;
     _obChanged();
+    if (ob!.editing) unawaited(obSave());
   }
 
   // ------------------------------------------------------------ document
@@ -489,7 +664,7 @@ extension Onboarding on AppState {
             .extract(
               local,
               kind: 'auto',
-              group: draft.groupe ?? '',
+              group: campus.groups.contains(draftGroup) ? draftGroup : '',
               rooms: campus.roomIds,
               slots: [
                 for (final s in campus.slots) [F.hm(s.start), F.hm(s.end)],
@@ -643,6 +818,12 @@ extension Onboarding on AppState {
       _addDocExam(x);
     }
     ob!.review = null;
+    if (ob!.editing) {
+      draft.step = 4;
+      _obChanged(anim: true);
+      await obSave();
+      return showToast(S.cestNote);
+    }
     await obFinish();
   }
 
@@ -766,11 +947,24 @@ extension Onboarding on AppState {
     final x = _ed;
     final d = draft;
     final o = x.orig;
+    // a subject of the campus calendar: its verified values apply
+    var fills = x.fills;
+    var mat = x.mat;
+    if (o == null && fills == null) {
+      final k = normW(mat);
+      for (final c in groupExams) {
+        if (fillOf(c.id) == null &&
+            [c.mat, ?c.court, ?c.djName].any((n) => normW(n) == k)) {
+          fills = c.id;
+          mat = c.mat;
+        }
+      }
+    }
     final String id;
     if (o != null) {
       id = o.id;
-    } else if (x.fills != null) {
-      id = 'f-${x.fills}';
+    } else if (fills != null) {
+      id = 'f-$fills';
     } else {
       var n = d.exams.length + 1;
       while (d.exams.any((e) => e.id == 'e$n')) {
@@ -781,8 +975,8 @@ extension Onboarding on AppState {
     final t = x.time == null ? null : F.hm(x.time!);
     var e = ProfileExam(
       id: id,
-      fills: x.fills,
-      mat: x.mat.trim(),
+      fills: fills,
+      mat: mat.trim(),
       date: x.shows('date') ? x.date : o?.date,
       time: x.shows('time') ? t : o?.time,
       room: x.shows('room') ? x.room : o?.room,
@@ -790,29 +984,43 @@ extension Onboarding on AppState {
           ? (x.room == null ? x.roomText : null)
           : o?.roomText,
     );
-    if (e.fills != null) e = e.copyWith(mat: x.mat);
-    final why = PV.exam(e, campus, d.groupe ?? '', today: today);
+    if (e.fills != null) e = e.copyWith(mat: mat);
+    final why = PV.exam(e, campus, draftGroup, today: today);
     if (why != null) {
       x.error = why;
       return _render();
     }
-    d.exams.removeWhere((y) => y.id == id);
-    if (e.fills == null ||
-        e.date != null ||
-        e.time != null ||
-        e.room != null ||
-        e.roomText != null) {
-      d.exams.add(e);
+    d.exams
+      ..removeWhere((y) => y.id == id)
+      ..add(e);
+    _examDone();
+  }
+
+  void _examDone() {
+    final o = ob!;
+    o.exam = null;
+    if (o.fromCours) {
+      unawaited(obSave().then((_) {
+        ob = null;
+        show(4);
+      }));
+      return;
     }
-    ob!.exam = null;
     _obChanged();
+    if (o.editing) unawaited(obSave());
   }
 
   void obExamDelete() {
     final o = _ed.orig;
     if (o != null) draft.exams.removeWhere((y) => y.id == o.id);
-    ob!.exam = null;
+    _examDone();
+  }
+
+  /// A campus exam the student does not sit: it leaves their list.
+  void obUnadopt(String examId) {
+    draft.exams.removeWhere((e) => e.fills == examId);
     _obChanged();
+    if (ob!.editing) unawaited(obSave());
   }
 
   // ------------------------------------------------------------ step 4
@@ -820,8 +1028,7 @@ extension Onboarding on AppState {
   /// reschedules the reminders and opens the decision card.
   Future<void> obFinish() async {
     final p = draftProfile;
-    if (PV.prenomOpt(p.prenom) != null ||
-        PV.groupeOpt(p.groupe, campus.groups) != null) {
+    if (PV.prenomOpt(p.prenom) != null || PV.groupeOpt(p.groupe) != null) {
       return obGoto(1);
     }
     final clean = PV.load(p.toJson(), campus).profile;
@@ -834,12 +1041,7 @@ extension Onboarding on AppState {
     });
     await profiles.clearDraft();
     ob = null;
-    if (ownsSeed != _chatSeed) {
-      _chatSeed = ownsSeed;
-      chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
-      _restoreChat();
-    }
-    capFor = _capSubject;
+    _reseed();
     show(_homeScreen);
     unawaited(_dataChanged());
   }
@@ -999,6 +1201,7 @@ extension Onboarding on AppState {
 
   /// After "Se connecter": the account's data takes the phone's place.
   Future<void> _recoverAccount() async {
+    final first = firstRun;
     try {
       await outbox.reset();
       for (final row in await cloud.rows(CloudTables.profiles)) {
@@ -1048,7 +1251,15 @@ extension Onboarding on AppState {
       _restoreChat();
       capFor = _capSubject;
       final p = sp;
-      if (p != null) ob = ObState(ProfileDraft.of(p), editing: true);
+      if (p != null && first) {
+        // an account with data: straight to Accueil, never the guide
+        ob = null;
+        await profiles.clearDraft();
+        await _setGuide(seen: true);
+        show(_homeScreen);
+      } else if (p != null) {
+        ob = ObState(ProfileDraft.of(p), editing: true);
+      }
       await _dataChanged();
       showToast(S.compteConnecte);
     } catch (e) {

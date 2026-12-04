@@ -19,10 +19,17 @@ Future<AppState> register(
   app.startOnboarding();
   app.obPrenom(prenom);
   app.obGroupe(groupe);
-  app.obNext();
+  app.draft.step = 2; // "Importer ton emploi"
   if (import) app.obImport();
   app.draft.timetable.addAll(courses);
   skipTimetable ? app.obLater() : app.obNext();
+  // the SI2-Gr1 student adds the campus exams they sit, then their own
+  if (groupe == 'SI2-Gr1') {
+    app.draft.exams.addAll([
+      for (final s in sitting)
+        if (!exams.any((e) => e.fills == s.fills)) s,
+    ]);
+  }
   app.draft.exams.addAll(exams);
   app.obNext();
   await app.obFinish();

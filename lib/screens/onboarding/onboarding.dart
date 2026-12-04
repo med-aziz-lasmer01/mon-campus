@@ -34,6 +34,8 @@ class OnboardingScreen extends StatelessWidget {
         ? CourseSheet(app)
         : o.exam != null
         ? ExamSheet(app)
+        : o.field != null
+        ? ReviewFieldSheet(app)
         : o.erase
         ? EraseSheet(app)
         : o.eraseCloud
@@ -45,9 +47,14 @@ class OnboardingScreen extends StatelessWidget {
         : o.account != null
         ? AccountSheet(app)
         : null;
+    // "Mes données" itself: the app's bottom nav instead of a footer
+    final hub = o.editing && o.review == null && step == 4;
     return Scr(
+      nav: hub ? Nav(app, '4') : null,
       top: [
-        Padding(
+        // first launch: TOI then the guide, no four-step trail
+        if (!hub && !app.firstRun)
+          Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Trail(
             labels: S.obTrail,
@@ -62,8 +69,10 @@ class OnboardingScreen extends StatelessWidget {
         children: body,
       ),
       bottom: [
-        sheet ??
-            Container(
+        if (sheet != null)
+          sheet
+        else if (!hub)
+          Container(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: footer,
             ),

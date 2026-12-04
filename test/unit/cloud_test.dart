@@ -12,6 +12,10 @@ import '../helpers.dart';
 
 /// In-memory backend: rows keyed like the server's conflict keys.
 class FakeCloud implements CloudRepository {
+  final deletedConversations = <String>[];
+  @override
+  Future<void> deleteConversation(String id) async =>
+      deletedConversations.add(id);
   bool up = false;
 
   /// The server refuses anonymous sign-in (e.g. provider disabled).

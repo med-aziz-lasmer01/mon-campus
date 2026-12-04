@@ -6,9 +6,8 @@ import '../../state/app_state.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/chrome.dart';
 import '../../widgets/form_bits.dart';
-import '../../widgets/group_grid.dart';
 
-/// Step 1 · Toi (optional): prénom + groupe.
+/// Step 1 · Toi (optional): prénom + class, both typed.
 List<Widget> stepToi(AppState app) => [
   const H1(S.toiTitre),
   NoteField(
@@ -20,17 +19,13 @@ List<Widget> stepToi(AppState app) => [
     capitalization: TextCapitalization.words,
     action: TextInputAction.next,
   ),
-  Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      const FieldLabel(S.groupe),
-      GroupGrid(
-        groups: app.campus.groups,
-        selected: app.draft.groupe,
-        onPick: app.obGroupe,
-      ),
-    ],
+  NoteField(
+    label: S.classe,
+    // an example class taken from the campus data
+    hint: app.campus.timetable.firstOrNull?.group ?? '',
+    value: app.draft.groupe ?? '',
+    onChanged: app.obGroupe,
+    capitalization: TextCapitalization.none,
   ),
 ];
 
@@ -38,14 +33,21 @@ Widget footerToi(AppState app) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
   mainAxisSize: MainAxisSize.min,
   children: [
-    Btn(
-      S.suivant,
-      wide: true,
-      minHeight: 56,
-      fontSize: 16,
-      enabled: app.step1Ok,
-      onTap: app.obNext,
+    // never disabled: a badly written prénom says why under its field
+    Btn(S.suivant, wide: true, minHeight: 56, fontSize: 16, onTap: app.obNext),
+    Wrap(
+      spacing: 16,
+      children: [
+        TextBtn(S.plusTard, onTap: app.obLater),
+        if (app.firstRun && app.account != null) ...[
+          TextBtn(
+            S.dejaCompte,
+            onTap: () => app.obAccount(create: false),
+          ),
+          if (app.accountEmail == null)
+            TextBtn(S.creerCompte, onTap: () => app.obAccount(create: true)),
+        ],
+      ],
     ),
-    Row(children: [TextBtn(S.plusTard, onTap: app.obLater)]),
   ],
 );

@@ -11,6 +11,7 @@ import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
 import '../ai/lang.dart' show langOf;
+import '../ai/intent.dart';
 import '../ai/route.dart' show asksStudyMethod;
 import '../data/chat_history.dart';
 import '../data/campus_repository.dart';
@@ -194,8 +195,12 @@ class AppState extends ChangeNotifier {
       ? Profile(acText(S.prenom), acText(S.groupe))
       : Profile(sp!.prenom, sp!.groupe.isEmpty ? acText(S.groupe) : sp!.groupe);
 
-  /// The group as the server functions take it ("" = none yet).
-  String get groupId => sp?.groupe ?? '';
+  /// The class as the campus data names it ("" = none yet).
+  String get campusGroup => canonGroup(sp?.groupe ?? '', campus.groups);
+
+  /// The group as the server functions take it ("" = not a campus group).
+  String get groupId =>
+      campus.groups.contains(campusGroup) ? campusGroup : '';
 
   CampusData? _mergedFor;
   StudentProfile? _mergedProfile;
@@ -262,7 +267,7 @@ class AppState extends ChangeNotifier {
 
   StudentDay get sday => StudentDay(
     campus,
-    profile.group,
+    sp == null || campusGroup.isEmpty ? profile.group : campusGroup,
     own: merged.own,
     ownDays: merged.ownDays,
   );
@@ -273,7 +278,9 @@ class AppState extends ChangeNotifier {
 
   /// The seeded notes (p.19, quiz, page counts) belong to their owner: they
   /// load only for the matching profile.
-  bool get ownsSeed => sp != null && profile.matches(user.student.owner);
+  bool get ownsSeed =>
+      sp != null &&
+      Profile(sp!.prenom, campusGroup).matches(user.student.owner);
   NotePage? get revPage =>
       ownsSeed ? user.student.page(user.student.revisionPage) : null;
   List<QuizItem> get quizItems {
@@ -306,19 +313,45 @@ class AppState extends ChangeNotifier {
       campus.announcements.any((a) => !user.readIds.contains(a.id));
   DayLineModel dayLine(String? room) => dayline(sday, now, room);
 
-  /// Outside teaching hours (or on a day without a decision): the line of the
-  /// next day with courses, labelled with that day. Null when no course is
-  /// known at all.
-  DayLineModel? get nextDayLine {
+  /// The day the decision card is about when it is not today's now: outside
+  /// teaching hours, or on a day without classes and without a known free
+  /// room, the next day with courses. Null = now (or no course is known).
+  Day? get previewDay {
+    final d = decision;
+    if (d != null && (d.room != null || sday.classes(today).isNotEmpty)) {
+      return null;
+    }
     final t = now, first = campus.slots.first.start;
-    final day = t.min < first && sday.classes(t.day).isNotEmpty
+    return t.min < first && sday.classes(t.day).isNotEmpty
         ? t.day
         : sday.nextDayWithClasses(t.day);
-    if (day == null) return null;
-    final at = Wall(day, first);
-    final d = DecisionEngine(campus, sday, st).decide(at);
-    // the break after the morning class, as the line shows it
-    return dayline(sday, at, d?.room, preview: true);
+  }
+
+  /// What the decision card shows: today's decision, or the one at the start
+  /// of [previewDay] (the same engines, so it matches the line of that day).
+  Decision? get cardDecision {
+    final day = previewDay;
+    return day == null
+        ? decision
+        : DecisionEngine(
+            campus,
+            sday,
+            st,
+          ).decide(Wall(day, campus.slots.first.start));
+  }
+
+  /// The line of [previewDay] (the break after the morning class, as it will
+  /// be shown that day).
+  DayLineModel? get nextDayLine {
+    final day = previewDay;
+    return day == null
+        ? null
+        : dayline(
+            sday,
+            Wall(day, campus.slots.first.start),
+            cardDecision?.room,
+            preview: true,
+          );
   }
 
   /// Trust text of a room (Campy facts).
@@ -462,8 +495,13 @@ class AppState extends ChangeNotifier {
     await history.load();
     _restoreChat();
     capFor = _capSubject;
+    final prefs = await SharedPreferences.getInstance();
+    guideSeen = prefs.getBool(guideSeenKey) ?? false;
     if (profiles.onboarded) {
-      screen = _homeScreen;
+      // closed in the middle of the first guide: it is still due
+      screen = !guideSeen && (prefs.getBool(guidePendingKey) ?? false)
+          ? 11
+          : _homeScreen;
       unawaited(profiles.clearDraft());
     } else {
       final d = await profiles.loadDraft();
@@ -670,7 +708,44 @@ class AppState extends ChangeNotifier {
   }
 
   /// Bottom nav / data-go.
-  void goTo(String v) => show(v == 'now' ? _homeScreen : int.parse(v));
+  void goTo(String v) {
+    void go() => show(v == 'now' ? _homeScreen : int.parse(v));
+    if (screen == 10 && ob != null && ob!.editing) {
+      unawaited(obSave().then((_) {
+        ob = null;
+        go();
+      }));
+      return;
+    }
+    go();
+  }
+
+  // ----------------------------------------------------------- first guide
+  static const guideSeenKey = 'guide_seen', guidePendingKey = 'guide_pending';
+  bool guideSeen = false;
+  int guideStep = 0;
+
+  Future<void> _setGuide({bool pending = false, bool seen = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (pending) await prefs.setBool(guidePendingKey, true);
+    if (seen) {
+      guideSeen = true;
+      await prefs.setBool(guideSeenKey, true);
+      await prefs.remove(guidePendingKey);
+    }
+  }
+
+  void guidePage(int i) {
+    guideStep = i;
+    _render();
+  }
+
+  /// "Passer" or "Commencer": the guide never comes back on this phone.
+  void finishGuide() {
+    unawaited(_setGuide(seen: true));
+    guideSeen = true;
+    show(_homeScreen);
+  }
 
   void _render() {
     animate = false;
@@ -728,29 +803,85 @@ class AppState extends ChangeNotifier {
     c
       ..lines = [for (final m in msgs) _lineOf(m)]
       ..photo = chat.photo
-      ..photoAt = chat.photoAt;
+      ..photoAt = chat.photoAt
+      ..page = chat.page
+      ..pageQuiz = chat.pageQuiz
+      ..offer = chat.offer;
     unawaited(history.save());
   }
 
   void _restoreChat() {
     final c = history.current;
     if (c == null) return;
-    chat.restoreAsk([for (final l in c.lines) _msgOf(l)], c.photo, c.photoAt);
+    chat.restoreAsk(
+      [for (final l in c.lines) _msgOf(l)],
+      c.photo,
+      c.photoAt,
+      page: c.page,
+      pageQuiz: c.pageQuiz,
+      offer: c.offer,
+    );
   }
+
+  /// History: the conversation held down (menu) or about to be deleted.
+  String? historyMenu, historyConfirm;
 
   void openHistory() {
     campySheet = 'history';
+    historyMenu = historyConfirm = null;
     _render();
+  }
+
+  void askHistoryMenu(String id) {
+    historyMenu = id;
+    buzz();
+    _render();
+  }
+
+  void askDelete(String id) {
+    historyMenu = null;
+    historyConfirm = id;
+    _render();
+  }
+
+  void closeHistoryAsk() {
+    historyMenu = historyConfirm = null;
+    _render();
+  }
+
+  /// "Oui": that conversation only.
+  Future<void> deleteConversation() async {
+    final id = historyConfirm;
+    if (id == null) return;
+    historyConfirm = null;
+    if (id == history.currentId) {
+      _askEpoch++;
+      chat.clearAsk();
+    } else {
+      _saveChat();
+    }
+    await history.remove(id);
+    _render();
+    if (outbox.enabled) {
+      try {
+        await outbox.flush();
+        await cloud.deleteConversation(id);
+      } catch (e) {
+        debugPrint('conversation: $e');
+      }
+    }
   }
 
   void openAttach() {
     if (docSource == null || chat.chat != Chat.ask || chat.thinking) return;
+    if (attached.length >= maxDocs) return showToast(S.quatreMax);
     campySheet = 'attach';
     _render();
   }
 
   void closeCampySheet() {
     campySheet = null;
+    historyMenu = historyConfirm = null;
     _render();
   }
 
@@ -939,6 +1070,13 @@ class AppState extends ChangeNotifier {
     _render();
   }
 
+  /// Cours: the exam whose detail is open.
+  String? openExam;
+  void toggleExam(String id) {
+    openExam = openExam == id ? null : id;
+    _render();
+  }
+
   void tog(String examId, String tag) {
     final m = user.toggles.putIfAbsent(examId, () => Map.of(defaultToggles));
     m[tag] = !(m[tag] ?? defaultToggles[tag]!);
@@ -968,53 +1106,145 @@ class AppState extends ChangeNotifier {
   /// Bumped by "Nouvelle conversation": a reply still on its way is dropped.
   int _askEpoch = 0;
 
-  /// Campy's "+": one gallery photo or one PDF, read server-side, then
-  /// revised in the chat with deterministic grading.
-  Future<void> sendPhoto() => _sendCourse(pdf: false);
-  Future<void> sendPdf() => _sendCourse(pdf: true);
+  // ------------------------------------------------------------ attachments
+  /// Picked with "+", shown with a text field: nothing leaves before
+  /// "Envoyer".
+  List<PickedDoc> attached = [];
 
-  Future<void> _sendCourse({required bool pdf}) async {
+  /// Campy's "+": photos and PDFs (several at once), or one camera shot.
+  Future<void> attach({bool camera = false}) async {
     campySheet = null;
     final src = docSource;
     if (src == null || chat.chat != Chat.ask || chat.thinking) return;
     _render();
-    PickedDoc? doc;
-    await _pendingPick({'for': 'campy', 'pdf': pdf});
+    var picked = <PickedDoc>[];
+    await _pendingPick({'for': 'campy'});
     try {
-      doc = pdf ? await src.pdf() : await src.gallery();
+      picked = camera ? [?await src.camera()] : await src.pickFiles();
     } catch (e) {
       debugPrint('photo: $e');
     }
     await _pendingPick(null);
-    if (doc == null) return;
-    await _reviseDoc(doc);
+    _addAttached(picked);
   }
 
-  /// The photo or PDF of a course, read then revised in the chat.
-  Future<void> _reviseDoc(PickedDoc doc) async {
-    final pdf = doc.ext == 'pdf';
+  void _addAttached(List<PickedDoc> picked) {
+    if (picked.isEmpty) return;
+    final all = [...attached, ...picked];
+    attached = all.take(maxDocs).toList();
+    if (all.length > maxDocs) showToast(S.quatreMax);
+    _render();
+  }
+
+  void detach(int i) {
+    attached = [...attached]..removeAt(i);
+    _render();
+  }
+
+  void cancelAttached() {
+    attached = [];
+    _render();
+  }
+
+  /// "Envoyer": every file and the message, together.
+  Future<void> sendAttached(String message) async {
+    final docs0 = attached;
+    if (docs0.isEmpty || chat.chat != Chat.ask || chat.thinking) return;
+    attached = [];
+    final msg = message.trim();
     final epoch = _askEpoch;
-    final sent = pdf ? S.pdfEnvoye : S.photoEnvoyee;
-    // a resumed pick has already shown it
-    if (!chat.thinking) chat.askBegin(sent);
+    final shown = [
+      if (msg.isNotEmpty) msg,
+      Tpl.fichiers(docs0.length, docs0.where((d) => d.ext == 'pdf').length),
+    ].join('\n');
+    chat.offer = false;
+    chat.stopPhotoQuiz();
+    chat.askBegin(shown);
     _render();
     if (!docs.active) {
       chat.say(S.campyHorsLigne);
       return _render();
     }
-    final json = await _readNotesOf(doc);
-    if (epoch != _askEpoch) return;
-    final questions = readNotes(json);
-    if (questions.isNotEmpty) {
-      chat.revient = Tpl.revientLe(today.add(2));
-      chat.photoStart(questions);
-    } else {
-      chat.say(
-        _serviceNotice(json) ?? (pdf ? S.docCoursIllisible : S.imageIllisible),
-      );
+    final read = <Map<String, dynamic>>[];
+    for (final d in docs0) {
+      read.add(await _readNotesOf(d));
+      if (epoch != _askEpoch) return;
+    }
+    final texts = [
+      for (final j in read)
+        if (j['unreadable'] != true && j['text'] is String)
+          (j['text'] as String).trim(),
+    ].where((t) => t.isNotEmpty).toList();
+    if (texts.isEmpty) {
+      final service = read.map(_serviceNotice).nonNulls.firstOrNull;
+      final pdf = docs0.every((d) => d.ext == 'pdf');
+      chat.say(service ?? (pdf ? S.docCoursIllisible : S.imageIllisible));
+      return _render();
+    }
+    final page = texts.join('\n\n');
+    chat.page = page.length > maxPage ? page.substring(0, maxPage) : page;
+    // at most 3 questions, taken from each file in turn
+    final sets = read.map(readNotes).toList();
+    chat.pageQuiz = [
+      for (var i = 0; i < 3; i++)
+        for (final set in sets)
+          if (i < set.length) set[i],
+    ].take(3).toList();
+    _logLines([shown]);
+    if (asksQuiz(msg)) return _pageQuiz(msg);
+    if (asksStudyMethod(msg)) return _coach(msg);
+    // explain first; the quiz only if the student says yes
+    await _answerAsk(
+      msg.isEmpty ? S.expliquePage : msg,
+      explain: true,
+    );
+  }
+
+  static const maxPage = 6000;
+
+  String _in(Map<String, String> m, String q) => m[tongue(q)] ?? m['fr']!;
+
+  void _sayTo(String q, String text) {
+    chat.askEnd(q, answer: _said(text), said: text);
+    _render();
+  }
+
+  /// "T7eb nquizik 3lih ?", once, after an explanation.
+  void _offer(String q) {
+    chat.offer = true;
+    chat.say(_in(S.offreQuiz, q));
+    _render();
+  }
+
+  /// The quiz: the student asked for it or said yes. Only on their own page.
+  void _pageQuiz(String q) {
+    chat.thinking = false;
+    chat.revient = Tpl.revientLe(today.add(2));
+    if (chat.pageQuiz.isNotEmpty) {
+      chat.photoStart(chat.pageQuiz);
+      _render();
+      return;
+    }
+    if (quizItems.isNotEmpty) return _startQuiz();
+    _sayTo(q, _in(S.coachSansPage, q));
+  }
+
+  /// A method or a plan is asked: one concrete next step on their own notes.
+  void _coach(String q) {
+    final has = chat.pageQuiz.isNotEmpty || quizItems.isNotEmpty;
+    _sayTo(q, _in(has ? S.coachAvecPage : S.coachSansPage, q));
+  }
+
+  /// "Changer de sujet": the quiz stops here.
+  void stopQuiz() {
+    chat.offer = false;
+    if (chat.chat != Chat.ask) {
+      chat.wa9f();
+    } else if (chat.photoQuiz) {
+      chat.stopPhotoQuiz();
+      chat.say(S.quizArrete['aeb']!);
     }
     _render();
-    _logLines([sent, chat.askMsgs.last.custom!.dj]);
   }
 
   // ------------------------------------------------ a pick that lost the app
@@ -1066,13 +1296,11 @@ class AppState extends ChangeNotifier {
       }
       if (docs0.isEmpty) return;
       // the network state is not known yet just after a start
-      for (var i = 0; i < 20 && !docs.active; i++) {
+      for (var i = 0; !campy && i < 20 && !docs.active; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
       if (campy) {
-        chat.askBegin(docs0.first.ext == 'pdf' ? S.pdfEnvoye : S.photoEnvoyee);
-        _render();
-        await _reviseDoc(docs0.first);
+        _addAttached(docs0);
       } else {
         await obImportDocs(docs0.take(maxDocs).toList());
       }
@@ -1134,21 +1362,6 @@ class AppState extends ChangeNotifier {
   /// The subject of the page being revised in the chat.
   String _revising = '';
 
-  /// How to memorise or revise: no method, the revision of the student's own
-  /// page (the photo already sent, else the saved page, else ask for it).
-  void _reviseNotes(String q) {
-    if (chat.photo.isNotEmpty) {
-      chat.askEnd(q, answer: _said(S.tesNotes), said: S.tesNotes);
-      chat.photoStart(chat.photo);
-      return _render();
-    }
-    final seeded = quizItems.isNotEmpty;
-    final text = seeded ? S.tesNotes : S.envoieTaPage;
-    chat.askEnd(q, answer: _said(text), said: text);
-    _render();
-    if (seeded) _startQuiz();
-  }
-
   static Answer _said(String text) =>
       Answer(key: 'general', dj: text, ai: true, general: true, lang: 'fr');
 
@@ -1196,13 +1409,23 @@ class AppState extends ChangeNotifier {
 
   /// campy-chat when reachable; every reply is checked by the guard; a refused
   /// reply is asked again once, then the router.
-  Future<void> _answerAsk(String q) async {
+  Future<void> _answerAsk(String q, {bool explain = false}) async {
     final epoch = _askEpoch;
-    if (asksStudyMethod(q)) {
-      Timer(Duration(milliseconds: _rm ? 0 : 300), () {
-        if (epoch == _askEpoch) _reviseNotes(q);
-      });
-      return;
+    if (!explain) {
+      final offered = chat.offer;
+      chat.offer = false;
+      void soon(void Function() f) =>
+          Timer(Duration(milliseconds: _rm ? 0 : 300), () {
+            if (epoch == _askEpoch) f();
+          });
+      if (offered && isYes(q)) return soon(() => _pageQuiz(q));
+      if (offered && isNo(q)) {
+        return soon(() => _sayTo(q, _in(S.dacc, q)));
+      }
+      if (wantsStop(q)) return soon(() => _sayTo(q, _in(S.quizArrete, q)));
+      if (asksQuiz(q)) return soon(() => _pageQuiz(q));
+      if (asksStudyMethod(q)) return soon(() => _coach(q));
+      explain = asksExplain(q);
     }
     // a lost session is opened again, silently
     if (llm.configured && !llm.active && cloud.uid == null) {
@@ -1220,24 +1443,26 @@ class AppState extends ChangeNotifier {
     }
     final pack = factPack;
     final turns = chat.askTurns;
+    String cut(String t) =>
+        t.length > maxTurnLen ? t.substring(0, maxTurnLen) : t;
     final history = [
       for (final t in turns.skip(
         turns.length > maxTurns ? turns.length - maxTurns : 0,
       ))
-        (
-          role: t.role,
-          text: t.text.length > maxTurnLen
-              ? t.text.substring(0, maxTurnLen)
-              : t.text,
-        ),
+        (role: t.role, text: cut(t.text)),
     ];
+    // the last turn is the question itself (not the list of files sent)
+    if (history.isNotEmpty && history.last.role == 'student') {
+      history[history.length - 1] = (role: 'student', text: cut(q));
+    }
+    final page = chat.page;
     final at = '${today.iso}T${F.hm(now.min)}:00+01:00';
 
     Future<(LlmReply, GuardResult)> attempt({bool retry = false}) async {
       LlmReply reply;
       try {
         reply = await llm
-            .chat(history, groupId, at, pack, retry: retry)
+            .chat(history, groupId, at, pack, retry: retry, page: page)
             .timeout(llmTimeout);
       } catch (_) {
         reply = LlmReply.fail('timeout');
@@ -1257,7 +1482,7 @@ class AppState extends ChangeNotifier {
     }
     // the model must never hand out a memorisation method
     if (g.kind == 'general' && asksStudyMethod(reply.text)) {
-      return _reviseNotes(q);
+      return _coach(q);
     }
     final shown = _shown(q, reply, g);
     chat.askEnd(q, answer: shown, said: shown.dj);
@@ -1271,6 +1496,7 @@ class AppState extends ChangeNotifier {
       lang: reply.lang,
       factIds: reply.factIds,
     );
+    if (explain && g.kind == 'general') _offer(q);
   }
 
   GuardResult _guard(LlmReply reply, List<Fact> pack) => guardReply(

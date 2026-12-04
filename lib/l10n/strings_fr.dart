@@ -102,7 +102,6 @@ abstract final class S {
   static const fini = 'Fini';
   static const retourAccueil = "Retour à l'accueil";
   static const fermer = 'Fermer';
-  static const hedhiSo2la = 'Hedhi so2la ? Kammel el quiz, w ba3d es2elni.';
   static const barkFetet = '2 min fetet.';
   static const campyIa = 'Campy IA · données du campus';
   static const campyIaGeneral = 'Campy IA · réponse générale';
@@ -114,21 +113,62 @@ abstract final class S {
   static const docOccupe =
       'La lecture ne répond pas pour le moment — réessaie dans un instant';
   static const envoyerPhoto = 'Envoyer une photo ou un PDF';
-  static const photoEnvoyee = 'Photo envoyée';
   static const imageIllisible = "Je n'ai pas pu lire cette image";
   static const photoFini = 'Kmelna. Zid taswira wala PDF bel « + » ken t7eb.';
   static const nouvelleConversation = 'Nouvelle conversation';
   static const historique = 'Historique';
   static const conversations = 'Tes conversations';
   static const joindre = 'Joindre un cours';
-  static const galerieImage = 'Galerie (image)';
-  static const fichierPdf = 'Fichier (PDF)';
-  static const pdfEnvoye = 'PDF envoyé';
+  static const fichiersCours = 'Fichiers (photos ou PDF)';
   static const docCoursIllisible = "Je n'ai pas pu lire ce document";
-  static const tesNotes =
-      "Je ne donne pas de méthode : on révise sur tes notes. Voici une question sur ta page.";
-  static const envoieTaPage =
-      'Je ne donne pas de méthode : on révise sur ton cours. Envoie ta page avec « + », je te pose des questions dessus.';
+  // Campy revises the student's own page: it explains, then asks once.
+  static const offreQuiz = {
+    'aeb': 'T7eb nquizik 3lih ?',
+    'fr': 'Veux-tu que je te quizze dessus ?',
+    'en': 'Do you want me to quiz you on it?',
+    'ar': 'تحب نعمل لك quiz عليه ؟',
+  };
+  static const coachSansPage = {
+    'aeb':
+        'Behi, n3awnek! Sobli el cours mta3ek (photo ou PDF) b el bouton +, w nwalliw nraji3ou bchwaya bchwaya — na3tik des questions w tjeweb.',
+    'fr':
+        "D'accord, je t'aide ! Envoie ton cours (photo ou PDF) avec le bouton +, et on révise petit à petit : je te pose des questions et tu réponds.",
+    'en':
+        'Sure, let me help! Upload your course page (photo or PDF) with the + button, and we revise step by step: I ask, you answer.',
+    'ar':
+        'باهي، نعاونك! ابعث الدرس متاعك (صورة أو PDF) بزر + و نراجعو شوية بشوية: أنا نسأل و إنت تجاوب.',
+  };
+  static const coachAvecPage = {
+    'aeb':
+        'Behi, n3awnek! 3andi el page mta3ek : ekteb « raja3ni » w jaweb 3al as2la, wa7da wa7da.',
+    'fr':
+        "D'accord, je t'aide ! J'ai ta page : écris « quiz » et réponds aux questions, une par une.",
+    'en':
+        'Sure, let me help! I have your page: type "quiz" and answer the questions, one by one.',
+    'ar': 'باهي، نعاونك! عندي الصفحة متاعك: اكتب « quiz » و جاوب على الأسئلة.',
+  };
+  static const dacc = {
+    'aeb': 'Behi. Es2elni ken t7eb 7aja okhra.',
+    'fr': "D'accord. Pose-moi une autre question quand tu veux.",
+    'en': 'Okay. Ask me anything else when you like.',
+    'ar': 'باهي. اسألني على حاجة أخرى وقت تحب.',
+  };
+  static const quizArrete = {
+    'aeb': 'Wa9afna el quiz. Es2el 3la 7aja okhra.',
+    'fr': "Quiz arrêté. Pose ta question.",
+    'en': 'Quiz stopped. Ask your question.',
+    'ar': 'وقفنا الـ quiz. اسأل سؤالك.',
+  };
+  static const expliquePage = 'Fassarli el page hedhi.';
+  static const changerSujet = 'Changer de sujet';
+  static const ecrisQuestion = 'Écris ta question…';
+  static const fichiersJoints = 'Fichiers à envoyer';
+  static const ajouterFichier = '+ Ajouter';
+  static const retirer = 'Retirer';
+  static const effacerConv = 'Effacer cette conversation';
+  static const effacerConvQ = 'Effacer cette conversation ?';
+  static const aucuneConv = 'Aucune conversation pour le moment';
+  static const demanderCampy = 'Demander à Campy';
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';
   static const raccourcis = 'Raccourcis';
@@ -230,6 +270,8 @@ abstract final class S {
   static const prenom = 'Prénom';
   static const prenomHint = 'Ton prénom';
   static const groupe = 'Groupe';
+  static const classe = 'Ta classe / ton groupe';
+  static const dejaCompte = 'J’ai déjà un compte';
   static const suivant = 'Suivant →';
   static const plusTard = 'Plus tard';
   static const edtTitre = 'Ton emploi du temps';
@@ -284,11 +326,51 @@ abstract final class S {
   static const heures = 'Heures';
   static const minutes = 'Minutes';
 
+  // Mes données
+  static const tonProfil = 'Ton profil';
+  static const danger = 'Danger';
+
+  // Examens
+  static const aucunExamen = 'Aucun examen pour le moment';
+  static const ajouterUnExamen = 'Ajouter un examen';
+  static const examensAVenir = 'Examens à venir';
+  static const confirmerSalle = 'Confirmer la salle';
+  static const ajouterDate = 'Ajouter la date';
+  static const ajouterHeure = 'Ajouter l’heure';
+  static const ajouterSalle = 'Ajouter la salle';
+  static const ajouter = 'Ajouter';
+  static const rappelsOff = 'Rappels désactivés';
+  static const rappelsHeure = 'Rappels dès que l’heure est ajoutée';
+  static const importerEdt = 'Importer ton emploi';
+  static const aucunEdt = 'Pas encore d’emploi du temps';
+
+  // Guide (first launch only)
+  static const guide = [
+    (
+      'accueil',
+      'Où aller ?',
+      'Mon Campus te dit où aller, maintenant. Salle libre, cours, examen — une décision, pas un tableau de bord.',
+    ),
+    (
+      'cours',
+      'Ton emploi, tes examens',
+      'Importe ton emploi du temps (photo) et tes examens. Rappels J-1, H-2.',
+    ),
+    (
+      'campy',
+      'Campy, ton coach révision',
+      'Photographie une page de cours, Campy te quizze. Juste / Pas tout à fait.',
+    ),
+  ];
+  static const passer = 'Passer';
+  static const suivantGuide = 'Suivant';
+  static const commencerGuide = 'Commencer';
+
   // Validation (inline errors, ink text)
   static const errPrenomVide = 'Prénom : obligatoire';
   static const errPrenomLong = 'Prénom : 30 caractères au plus';
   static const errPrenomLettres = 'Prénom : lettres uniquement';
-  static const errGroupe = 'Groupe : choisis ton groupe';
+  static const errGroupe = 'Classe : 30 caractères au plus';
   static const errMatVide = 'Matière : obligatoire';
   static const errMatLong = 'Matière : 60 caractères au plus';
   static const errCourtLong = 'Abréviation : 12 caractères au plus';

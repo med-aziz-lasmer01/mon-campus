@@ -5,16 +5,36 @@ import '../../l10n/strings_fr.dart';
 import '../../l10n/templates.dart';
 import '../../state/app_state.dart';
 import '../../theme/text.dart';
+import '../../theme/tokens.dart';
 import '../../widgets/basics.dart';
+import '../../widgets/chrome.dart';
 import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/stamp.dart';
 
-/// Step 4 · C'est noté (and the review step of "Mes données").
-List<Widget> stepNote(AppState app) {
+/// Step 4 · C'est noté (first setup), or the "Mes données" screen.
+List<Widget> stepNote(AppState app) => app.ob!.editing
+    ? _mesDonnees(app)
+    : [
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Stamp(
+              text: S.cestNote,
+              fontSize: 54,
+              hit: true,
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+              semantics: S.cestNote,
+            ),
+          ),
+        ),
+        ..._summary(app),
+      ];
+
+/// Who, how much, and what could not be kept.
+List<Widget> _summary(AppState app) {
   final o = app.ob!, d = app.draft;
   final mg = app.draftMerged;
-  final own = d.exams.where((e) => e.fills == null).length;
   final line = T.mono(14, w: FontWeight.w600, h: 1.4);
   final dropped = <String, int>{};
   if (o.editing) {
@@ -22,64 +42,56 @@ List<Widget> stepNote(AppState app) {
       dropped[r] = (dropped[r] ?? 0) + 1;
     }
   }
+  final id = Tpl.resumeId(d.prenom.trim(), d.groupe?.trim() ?? '');
   return [
-    Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Stamp(
-          text: S.cestNote,
-          fontSize: 54,
-          hit: true,
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-          semantics: S.cestNote,
-        ),
-      ),
-    ),
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Text(Tpl.resumeId(d.prenom.trim(), d.groupe ?? ''), style: line),
-        Text(Tpl.resumeN(d.timetable.length, own), style: line),
+        if (id.isNotEmpty) Text(id, style: line),
+        Text(Tpl.resumeN(d.timetable.length, mg.exams.length), style: line),
         Text(Tpl.champs(mg.filled), style: line),
       ],
     ),
     for (final c in mg.conflicts) DashLine(c.line),
     for (final r in dropped.entries) DashLine(Tpl.ignorees(r.value, r.key)),
-    if (o.editing) ...[
-      Label(S.mesDonnees),
-      DocImportBar(app),
-      if (app.linkLine != null)
-        Text(app.linkLine!, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
-      Text(app.cloudLine, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
-      if (app.outbox.enabled)
-        Wrap(
-          spacing: 16,
+  ];
+}
+
+/// One section: its header, then its content, in its own card.
+Widget _section(String title, List<Widget> children, {bool danger = false}) =>
+    Semantics(
+      container: true,
+      child: NoteCard(
+        shadow: false,
+        border: danger ? K.red : K.ink,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
           children: [
-            TextBtn(S.restaurer, onTap: app.cloudRestore),
-            TextBtn(S.effacerCloud, onTap: app.obEraseCloud),
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: T.title(20, h: 1.2, c: danger ? K.red : K.ink),
+              ),
+            ),
+            Container(height: 1.5, color: danger ? K.red : K.ink),
+            ...children,
           ],
         ),
-      if (app.account != null) ...[
-        const Label(S.compte),
-        if (app.accountEmail == null) ...[
-          Text(S.compteAide, style: T.body(14, h: 1.4)),
-          Wrap(
-            spacing: 16,
-            children: [
-              TextBtn(
-                S.creerCompte,
-                onTap: () => app.obAccount(create: true),
-              ),
-              TextBtn(
-                S.seConnecter,
-                onTap: () => app.obAccount(create: false),
-              ),
-            ],
-          ),
-        ] else
-          Row(children: [TextBtn(S.seDeconnecter, onTap: app.obLogOut)]),
-      ],
+      ),
+    );
+
+Widget _left(Widget w) => Align(alignment: Alignment.centerLeft, child: w);
+
+/// Profile → data → account → danger.
+List<Widget> _mesDonnees(AppState app) {
+  final mono = T.mono(14, w: FontWeight.w600, h: 1.4);
+  return [
+    const H1(S.mesDonnees),
+    _section(S.tonProfil, [
+      ..._summary(app),
       Row(
         spacing: 8,
         children: [
@@ -92,25 +104,47 @@ List<Widget> stepNote(AppState app) {
             ),
         ],
       ),
-    ],
+    ]),
+    _section(S.mesDonnees, [
+      DocImportBar(app),
+      if (app.linkLine != null) Text(app.linkLine!, style: mono),
+      Text(app.cloudLine, style: mono),
+      if (app.outbox.enabled)
+        _left(TextBtn(S.restaurer, onTap: app.cloudRestore)),
+    ]),
+    if (app.account != null)
+      _section(S.compte, [
+        if (app.accountEmail == null) ...[
+          Text(S.compteAide, style: T.body(14, h: 1.4)),
+          Wrap(
+            spacing: 16,
+            children: [
+              TextBtn(S.creerCompte, onTap: () => app.obAccount(create: true)),
+              TextBtn(S.seConnecter, onTap: () => app.obAccount(create: false)),
+            ],
+          ),
+        ] else
+          _left(TextBtn(S.seDeconnecter, onTap: app.obLogOut)),
+      ]),
+    _section(S.danger, danger: true, [
+      _left(TextBtn(S.effacerDonnees, color: K.red, onTap: app.obErase)),
+      if (app.outbox.enabled) ...[
+        Container(height: 1.5, color: K.red),
+        _left(TextBtn(S.effacerCloud, color: K.red, onTap: app.obEraseCloud)),
+      ],
+    ]),
   ];
 }
 
-Widget footerNote(AppState app) => Column(
-  crossAxisAlignment: CrossAxisAlignment.stretch,
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    Btn(
-      S.voirDecision,
-      wide: true,
-      minHeight: 56,
-      fontSize: 16,
-      onTap: app.obFinish,
-    ),
-    if (app.ob!.editing)
-      Row(children: [TextBtn(S.effacerDonnees, onTap: app.obErase)]),
-  ],
-);
+Widget footerNote(AppState app) => app.ob!.editing
+    ? const SizedBox.shrink()
+    : Btn(
+        S.voirDecision,
+        wide: true,
+        minHeight: 56,
+        fontSize: 16,
+        onTap: app.obFinish,
+      );
 
 /// "Créer un compte" / "Se connecter": e-mail and password.
 class AccountSheet extends StatelessWidget {

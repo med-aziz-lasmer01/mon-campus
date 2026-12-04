@@ -127,11 +127,13 @@ void main() {
     },
   );
 
-  test('a real question during the quiz is never auto-rerouted', () {
+  test('a new question during the quiz stops it at once', () {
     app.raja3ni();
     app.submit('Fama salle fergha taw ?');
-    expect(app.chat.cur!.phase, Phase.posted);
-    expect(app.chat.thread.last.custom!.dj, S.hedhiSo2la);
+    expect(app.chat.paused, isTrue);
+    expect(app.chat.chat, Chat.ask);
+    expect(app.chat.thread.where((m) => m.t == 'user').last.text,
+        'Fama salle fergha taw ?');
   });
 
   test('finloop: missed count of the LAST round', () {

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
+import '../logic/data_merge.dart' show EdtSource;
 import '../logic/status.dart';
 import '../state/app_state.dart';
 import '../theme/text.dart';
@@ -25,8 +26,9 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = app.decision;
-    final b = v == HomeVariant.planB;
+    final day = app.previewDay; // not null: about the next teaching day
+    final d = app.cardDecision;
+    final b = v == HomeVariant.planB && day == null;
     final room = d?.room;
     final slip = v != HomeVariant.horsLigne && app.slipVisible;
     final page = app.revPage;
@@ -34,8 +36,8 @@ class HomeScreen extends StatelessWidget {
     final svt = sv == null ? null : F.hm(sv.at.min);
     final source = room == null ? null : app.st.okSource(room, d!.freeFrom);
     final verified = source == OkSource.survey;
-    final ex = app.nearestExam;
-    final nextLine = d == null ? app.nextDayLine : null;
+    final nextLine = app.nextDayLine;
+    final noEdt = app.merged.edtSource == EdtSource.none;
     final rel =
         room == null || app.st.okSource(room, d!.freeFrom) != OkSource.releve
         ? null
@@ -66,14 +68,28 @@ class HomeScreen extends StatelessWidget {
               ),
               Expanded(
                 child: Label(
-                  Tpl.taDecisionDes(
-                    d == null ? acText('heure') : F.hm(d.freeFrom.min),
-                  ),
+                  d == null
+                      ? Tpl.taDecisionTitre
+                      : day == null
+                      ? Tpl.taDecisionDes(F.hm(d.freeFrom.min))
+                      : Tpl.taDecisionJour(
+                          day,
+                          app.today,
+                          F.hm(d.freeFrom.min),
+                        ),
                   ls: 12 * .04,
                 ),
               ),
             ],
           ),
+          if (room == null) ...[
+            Text(
+              noEdt ? Tpl.importePourSavoir : Tpl.aucuneSalle,
+              style: T.title(20, h: 1.2),
+            ),
+            if (noEdt)
+              Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
+          ] else
           Align(
             alignment: Alignment.centerLeft,
             child: Stamp(
@@ -81,7 +97,7 @@ class HomeScreen extends StatelessWidget {
               fontSize: 54,
               padding: const EdgeInsets.all(16),
               delay: Duration(milliseconds: b ? 300 : 0),
-              semantics: '${S.vaEn} ${room ?? acText('salle')}',
+              semantics: '${S.vaEn} $room',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -91,17 +107,15 @@ class HomeScreen extends StatelessWidget {
                     style: T.title(20, c: K.stampWhite, ls: 20 * .08, h: .95),
                   ),
                   const SizedBox(height: 8),
-                  room == null
-                      ? const TbcBox(L.acSalle)
-                      : FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: PenUnderline(
-                            fontSize: 54,
-                            bottom: -.14,
-                            delay: Duration(milliseconds: b ? 670 : 370),
-                            child: Text(room.toUpperCase(), maxLines: 1),
-                          ),
-                        ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: PenUnderline(
+                      fontSize: 54,
+                      bottom: -.14,
+                      delay: Duration(milliseconds: b ? 670 : 370),
+                      child: Text(room.toUpperCase(), maxLines: 1),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -116,9 +130,12 @@ class HomeScreen extends StatelessWidget {
                   style: T.body(16, w: FontWeight.w500, h: 1.4),
                 )
               else if (page == null)
-                Tx(
-                  Tpl.heroSansPage(app.revisionMinutes),
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextBtn(
+                    Tpl.photographie(app.revisionMinutes),
+                    onTap: app.cam,
+                  ),
                 )
               else ...[
                 Tx(
@@ -149,7 +166,7 @@ class HomeScreen extends StatelessWidget {
                 ),
             ],
           ),
-          if (d != null)
+          if (d != null && day == null)
             DayLine(app.dayLine(room))
           else if (nextLine != null) ...[
             Label(Tpl.ligneProchain(nextLine.preview!)),
@@ -163,7 +180,8 @@ class HomeScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextBtn(S.bark, onTap: app.bark),
-                  if (room != null)
+                  // another day's room cannot be reported now
+                  if (room != null && day == null)
                     TextBtn(S.pasLibre, onTap: b ? app.notfree2 : app.notfree),
                 ],
               ),
@@ -237,69 +255,94 @@ class HomeScreen extends StatelessWidget {
             child: TopH(left: H1(Tpl.bonjour(app.profile.name))),
           ),
           flipped,
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: ChipBtn(
-                    or: true,
-                    onTap: app.capalgo,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ex == null
-                            ? Tx(AC('examen'), style: T.body(14))
-                            : FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Tx(
-                                  Tpl.examChip(
-                                    ex.court ?? ex.mat,
-                                    ex.date!.diff(app.today),
-                                  ),
-                                  style: T.body(14, w: FontWeight.w700, h: 1.2),
-                                ),
-                              ),
-                        if (ex != null)
-                          Text(
-                            F.pages(app.pagesOf(ex.mat)),
-                            style: T.mono(12, w: FontWeight.w600, h: 1.2),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ChipBtn(
-                    text: Tpl.sallesLibres(app.counts.libres),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    onTap: () => app.show(5),
-                  ),
-                ),
-                Expanded(
-                  child: ChipBtn(
-                    text: Tpl.annoncesN(app.campus.announcements.length),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    onTap: () => app.show(6),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _Chips(app),
         ],
       ),
     );
+  }
+}
+
+/// Next exam · free rooms · announcements. A long subject never shrinks: its
+/// card takes the full width and wraps on two lines.
+class _Chips extends StatelessWidget {
+  const _Chips(this.app);
+  final AppState app;
+
+  static const _pad = EdgeInsets.symmetric(horizontal: 4, vertical: 8);
+
+  @override
+  Widget build(BuildContext context) {
+    final ex = app.nearestExam;
+    final name = ex == null ? '' : ex.court ?? ex.mat;
+    final wide = name.length > 8;
+    final j = ex == null ? '' : 'J-${ex.date!.diff(app.today)}';
+    final pages = ex == null ? '' : F.pages(app.pagesOf(ex.mat));
+    final exam = ChipBtn(
+      key: const ValueKey('exam-chip'),
+      or: true,
+      onTap: ex == null ? () => app.coursExam() : app.capalgo,
+      padding: wide
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+          : _pad,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: wide
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.center,
+        children: [
+          if (ex == null)
+            Text(
+              S.ajouterUnExamen,
+              textAlign: TextAlign.center,
+              style: T.body(14, w: FontWeight.w700, h: 1.2),
+            )
+          else ...[
+            Text(
+              wide ? name : Tpl.examChip(name, ex.date!.diff(app.today)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: wide ? TextAlign.start : TextAlign.center,
+              style: T.body(wide ? 16 : 14, w: FontWeight.w700, h: 1.25),
+            ),
+            Text(
+              wide ? '$j · $pages' : pages,
+              style: T.mono(wide ? 14 : 12, w: FontWeight.w600, h: 1.3),
+            ),
+          ],
+        ],
+      ),
+    );
+    final others = [
+      Expanded(
+        child: ChipBtn(
+          text: Tpl.sallesLibres(app.counts.libres),
+          padding: _pad,
+          onTap: () => app.show(5),
+        ),
+      ),
+      Expanded(
+        child: ChipBtn(
+          text: Tpl.annoncesN(app.campus.announcements.length),
+          padding: _pad,
+          onTap: () => app.show(6),
+        ),
+      ),
+    ];
+    Widget row(List<Widget> children) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: children,
+      ),
+    );
+    return wide
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [exam, row(others)],
+          )
+        : row([Expanded(child: exam), ...others]);
   }
 }
 

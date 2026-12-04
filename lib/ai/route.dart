@@ -126,6 +126,18 @@ bool asksStudyMethod(String q) {
     return true;
   }
   final t = norm(q);
+  // "nadhhm wa9ty el revision", "organise mon temps de révision"
+  if (RegExp(
+    r'\b(n?nadh+[ae]?m\w*|tandh?im|organis\w*)\b.{0,40}(wa9t|revis|7ifdh|7fidh|temps de|mon temps|my study)',
+  ).hasMatch(t)) {
+    return true;
+  }
+  // a revision plan or planning ("a3tini plan de revision", "study plan")
+  if (RegExp(
+    r'\b(plan|planning|programme)\b.{0,24}(revis|raja?3|nraj|7ifdh|7fidh|hifdh|study|apprend)|\b(revision|study) (plan|planning|schedule)\b|\b(mthod|methode)\b.{0,12}(mta3 )?(revision|7ifdh|7fidh)',
+  ).hasMatch(t)) {
+    return true;
+  }
   if (RegExp(
     r'pomodoro|feynman|flash ?cards?|repetition espacee|spaced repetition|par c(oe|œ)ur|rote learning',
   ).hasMatch(t)) {

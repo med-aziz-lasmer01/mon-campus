@@ -10,6 +10,17 @@ import 'cloud_repository.dart';
 /// supabase_flutter), tables with Row Level Security per student, private
 /// bucket `user-files`. URL and key come from --dart-define-from-file.
 class SupabaseCloudRepository implements CloudRepository, CloudAccount {
+  @override
+  Future<void> deleteConversation(String id) async {
+    final owner = uid;
+    if (owner == null) return;
+    await client
+        .from(CloudTables.messages)
+        .delete()
+        .eq('owner', owner)
+        .eq('meta->>conv', id);
+  }
+
   SupabaseCloudRepository(this.client);
   final SupabaseClient client;
 

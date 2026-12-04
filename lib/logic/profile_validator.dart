@@ -3,6 +3,7 @@
 import '../data/models.dart';
 import '../data/models/profile.dart';
 import '../l10n/strings_fr.dart';
+import 'doc_import.dart' show canonGroup;
 
 /// Values that the build prompt forbids anywhere in the data. They can never
 /// be stored, even typed by the student.
@@ -77,9 +78,9 @@ abstract final class PV {
   /// The prénom may be left empty.
   static String? prenomOpt(String v) => v.trim().isEmpty ? null : prenom(v);
 
-  /// The group may be chosen later ("" = none yet).
-  static String? groupeOpt(String? g, List<String> groups) =>
-      g == null || g.isEmpty ? null : groupe(g, groups);
+  /// The class is typed freely and may be left empty.
+  static String? groupeOpt(String? g) =>
+      g == null || g.trim().length <= 30 ? null : S.errGroupe;
 
   static String? _text(String? v, int max, String empty, String long) {
     final t = (v ?? '').trim();
@@ -211,7 +212,7 @@ abstract final class PV {
     if (prenom is! String || PV.prenomOpt(prenom) != null) {
       throw const FormatException('prenom');
     }
-    if (groupe is! String || PV.groupeOpt(groupe, c.groups) != null) {
+    if (groupe is! String || PV.groupeOpt(groupe) != null) {
       throw const FormatException('groupe');
     }
     final dropped = <String>[];
@@ -242,7 +243,7 @@ abstract final class PV {
         dropped.add(S.errFormat);
         continue;
       }
-      final why = exam(e, c, groupe);
+      final why = exam(e, c, canonGroup(groupe, c.groups));
       if (why != null) {
         dropped.add(why);
         continue;

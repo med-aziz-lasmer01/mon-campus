@@ -62,10 +62,6 @@ class FakeSource implements DocSource {
   @override
   Future<List<PickedDoc>> lost() async => lostDocs;
   List<PickedDoc> lostDocs = const [];
-  @override
-  Future<PickedDoc?> pdf() async => docOf('cours.pdf');
-  @override
-  Future<PickedDoc?> gallery() async => docOf('photo.jpg');
 }
 
 /// Records what is scheduled for the exams.
@@ -123,7 +119,7 @@ Future<AppState> atCours(
   app.startOnboarding();
   app.obPrenom('Aziz');
   app.obGroupe('SI2-Gr1');
-  app.obNext();
+  app.obGoto(2);
   return app;
 }
 

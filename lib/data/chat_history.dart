@@ -38,6 +38,9 @@ class Conversation {
     this.lines = const [],
     this.photo = const [],
     this.photoAt = 0,
+    this.page = '',
+    this.pageQuiz = const [],
+    this.offer = false,
   });
   final String id;
   final String at; // ISO-8601, when it began
@@ -46,6 +49,13 @@ class Conversation {
   /// A revision in progress.
   List<PhotoQuestion> photo;
   int photoAt;
+
+  /// The course page sent in this conversation: its text and its questions.
+  String page;
+  List<PhotoQuestion> pageQuiz;
+
+  /// "T7eb nquizik 3lih ?" is waiting for its answer.
+  bool offer;
 
   /// The first message of the student.
   String get title {
@@ -64,6 +74,10 @@ class Conversation {
       'photo': [for (final q in photo) q.toJson()],
       'photoAt': photoAt,
     },
+    if (page.isNotEmpty) 'page': page,
+    if (pageQuiz.isNotEmpty)
+      'pageQuiz': [for (final q in pageQuiz) q.toJson()],
+    if (offer) 'offer': true,
   };
   static Conversation fromJson(Map<String, dynamic> j) => Conversation(
     j['id'] as String,
@@ -77,6 +91,12 @@ class Conversation {
         PhotoQuestion.fromJson(q as Map<String, dynamic>),
     ],
     photoAt: j['photoAt'] as int? ?? 0,
+    page: j['page'] as String? ?? '',
+    pageQuiz: [
+      for (final q in j['pageQuiz'] as List? ?? const [])
+        PhotoQuestion.fromJson(q as Map<String, dynamic>),
+    ],
+    offer: j['offer'] as bool? ?? false,
   );
 }
 
@@ -87,6 +107,9 @@ class ChatHistory {
   /// Oldest first.
   final List<Conversation> all = [];
 
+  /// Deleted by the student: the cloud copy never brings them back.
+  final Set<String> deleted = {};
+
   /// The conversation on screen; null = a fresh one, not saved yet.
   String? currentId;
   String? _saved;
@@ -96,6 +119,7 @@ class ChatHistory {
   Future<void> load() async {
     final raw = (await SharedPreferences.getInstance()).getString(key);
     all.clear();
+    deleted.clear();
     currentId = null;
     _saved = raw;
     if (raw == null) return;
@@ -106,6 +130,9 @@ class ChatHistory {
           Conversation.fromJson(c as Map<String, dynamic>),
       ]);
       currentId = j['current'] as String?;
+      deleted.addAll([
+        for (final id in j['deleted'] as List? ?? const []) id as String,
+      ]);
     } catch (_) {
       all.clear(); // unreadable: start again
     }
@@ -117,6 +144,7 @@ class ChatHistory {
     }
     final raw = jsonEncode({
       'current': currentId,
+      if (deleted.isNotEmpty) 'deleted': deleted.toList(),
       'all': [for (final c in all) c.toJson()],
     });
     if (raw == _saved) return;
@@ -124,7 +152,16 @@ class ChatHistory {
     await (await SharedPreferences.getInstance()).setString(key, raw);
   }
 
+  /// One conversation goes; the others, and the one on screen, stay.
+  Future<void> remove(String id) async {
+    all.removeWhere((c) => c.id == id);
+    if (currentId == id) currentId = null;
+    deleted.add(id);
+    await save();
+  }
+
   Future<void> clear() async {
+    deleted.clear();
     all.clear();
     currentId = null;
     _saved = null;
@@ -141,7 +178,7 @@ class ChatHistory {
       if (id is String) found.putIfAbsent(id, () => []).add(r);
     }
     for (final e in found.entries) {
-      if (all.any((c) => c.id == e.key)) continue;
+      if (all.any((c) => c.id == e.key) || deleted.contains(e.key)) continue;
       final list = e.value
         ..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
       all.add(

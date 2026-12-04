@@ -29,9 +29,10 @@ String? _fillValue(ProfileExam? p, String f) => switch (f) {
 /// Step 3 · Examens (optional): complete the null fields of the group's
 /// verified exams, add the student's own exams.
 List<Widget> stepExamens(AppState app) {
+  // the campus exams the student added: null fields are theirs to fill
   final todo = [
     for (final e in app.groupExams)
-      if (e.date == null || e.time == null || e.where == null) e,
+      if (app.fillOf(e.id) != null) e,
   ];
   final own = [
     for (final e in app.draft.exams)
@@ -87,6 +88,10 @@ List<Widget> stepExamens(AppState app) {
                             ),
                           );
                   }(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextBtn(S.supprimer, onTap: () => app.obUnadopt(e.id)),
+              ),
             ],
           ),
         ),
@@ -104,11 +109,13 @@ List<Widget> stepExamens(AppState app) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(e.mat, style: T.title(16, h: 1.2)),
-              Tx(
+              Text(
                 [
-                  e.date == null ? AC(S.fDate) : F.dayCaps(Day.parse(e.date!)),
-                  V(e.time, S.fHeure),
-                  V(e.room ?? e.roomText, S.fSalle),
+                  e.date == null
+                      ? '${S.date} : —'
+                      : F.dayCaps(Day.parse(e.date!)),
+                  e.time ?? '${S.heure} : —',
+                  e.room ?? e.roomText ?? '${S.salle} : —',
                 ].join(' · '),
                 style: T.mono(12, w: FontWeight.w600, h: 1.4),
               ),

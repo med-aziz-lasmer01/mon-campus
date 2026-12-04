@@ -130,7 +130,8 @@ On first launch the student registers **once**: prénom + groupe, then (optional
 | `onboarded == true` | Maintenant (or Plan B / Hors ligne by the usual rules). Accueil and the form never come back. |
 | draft on disk, not registered | the form, at the step where it was left (`profile.draft.json`, saved on every change) |
 
-- **1 · Toi (required).** Prénom (letters, Arabic script, space, hyphen, apostrophe; 1–30) and one of the 12 groups (no default). « Suivant → » stays disabled until both are valid.
+- **First launch:** Toi → a 3-picture guide (shown once, to a new student only; « J’ai déjà un compte » skips it) → Accueil. Steps 2–4 open later from « Importer ton emploi ».
+- **1 · Toi (optional).** Prénom and class, both typed (« SUIVANT » is never disabled). A typed class is kept as written and matched to the campus group when possible.
 - **2 · Cours (optional).** Day tabs LUN–SAM × the 6 official slots. A tap opens the course sheet (matière, abréviation, Cr/TD/TP, the 26 rooms or « Je ne sais pas »). If `campus.json` holds verified entries for the group, an explicit **« Importer »** card copies them (tag « vérifié »; editing one makes it the student's). « Plus tard » skips the step.
 - **3 · Examens (optional).** « À compléter »: the null fields of the group's verified exams (Archi · salle, Réseaux · date / heure / salle), each one tappable; verified fields are read-only. « Tes examens »: the student's own exams (French date picker limited to today → 31 July 2027, 07:00–19:00 wheels in 5-minute steps, room grid, « Je ne sais pas » everywhere). « Plus tard » skips the step.
 - **4 · C'est noté.** Green stamp + haptic, `{prénom} · {groupe}`, `{n} cours · {m} examens`, `{k} champs complétés`, and any conflict with verified data as a dashed line.
@@ -313,6 +314,16 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - **Account (optional):** « Mes données » → « Créer un compte » / « Se connecter ». Needs Supabase « Confirm email » **off** (Dashboard → Authentication).
 - **Announcements, app closed:** a WorkManager job (about every 15 minutes, with network; Android may delay it, and a force-stopped app gets none) syncs `campus.json` and notifies ids never seen.
 
+## Final round (5 Dec 2026) — what changed
+
+- **Exams belong to the student:** a new student starts with none. A `campus.json` exam appears once they add or import that subject (verified values still win).
+- **Cours:** the next exam as one orange card, every other as a short row by date; the six slots on two rows.
+- **Exam review:** each missing field is a row to fill; no « À CONFIRMER » bracket text in the exam flow.
+- **Accueil:** the card shows the real decision, outside teaching hours that of the next teaching day; no placeholder. A long exam subject gets the full width.
+- **Mes données:** Profil → Données → Compte → Danger; changes save as you go.
+- **Campy:** explains first, then asks once « T7eb nquizik 3lih ? »; another subject or « Changer de sujet » stops a quiz; « + » shows up to 4 files with a message field before anything is sent; a conversation can be deleted (hold or swipe).
+- Guide pictures: `assets/onboarding/` holds app renders with sample data; replace them with real screenshots under the same names.
+
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
 The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". SI2-Gr1's full week is now in `campus.json`, so every course shows its room; but one group's timetable proves no room free, so **the home decision still needs a survey or a relevé for the slot you film.**
@@ -352,10 +363,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +269: All tests passed!   (4 Dec 2026, last round)
+flutter test               → +283: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
-                           → app-arm64-v8a-release.apk (33.5 MB, the one to submit)
-                             version 1.3.1+6 → versionCode 2006 (arm64)
+                           → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
+                             version 1.4.1+8 → versionCode 2008 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.

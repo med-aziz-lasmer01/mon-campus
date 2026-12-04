@@ -2,7 +2,7 @@
 // timers (Chouf 10 s, bark 120 s, thinking 900 ms) live in AppState.
 import '../ai/ai_client.dart';
 import '../ai/grading.dart' show quizOk;
-import '../ai/route.dart' as r;
+import '../ai/intent.dart' show isNewSubject;
 import '../data/models.dart';
 import '../l10n/strings_fr.dart';
 import 'photo_quiz.dart';
@@ -198,6 +198,19 @@ class ChatEngine {
   int photoAt = 0;
   bool get photoQuiz => photoAt < photo.length;
 
+  /// The course page sent in this conversation: its text and its questions.
+  String page = '';
+  List<PhotoQuestion> pageQuiz = const [];
+
+  /// "T7eb nquizik 3lih ?" is waiting for its answer.
+  bool offer = false;
+
+  /// The page revision stops where it is.
+  void stopPhotoQuiz() {
+    photo = const [];
+    photoAt = 0;
+  }
+
   /// A Campy message in plain text.
   void say(String text, {bool? ok, String? note}) {
     thinking = false;
@@ -247,11 +260,21 @@ class ChatEngine {
   Iterable<Msg> get askMsgs => thread.where(_isAsk);
 
   /// A saved conversation takes the place of the one on screen.
-  void restoreAsk(List<Msg> msgs, List<PhotoQuestion> questions, int at) {
+  void restoreAsk(
+    List<Msg> msgs,
+    List<PhotoQuestion> questions,
+    int at, {
+    String page = '',
+    List<PhotoQuestion> pageQuiz = const [],
+    bool offer = false,
+  }) {
     clearAsk();
     thread.addAll(msgs);
     photo = questions;
     photoAt = at;
+    this.page = page;
+    this.pageQuiz = pageQuiz;
+    this.offer = offer;
   }
 
   /// The ASK turns of the thread, oldest first.
@@ -267,6 +290,9 @@ class ChatEngine {
   void clearAsk() {
     photo = const [];
     photoAt = 0;
+    page = '';
+    pageQuiz = const [];
+    offer = false;
     thread.removeWhere(_isAsk);
     thinking = false;
     fresh = -1;
@@ -282,26 +308,26 @@ class ChatEngine {
     if (v.isEmpty) return null;
     final st = cur;
     if (chat == Chat.ask) {
-      // while a photo is being revised, a message is an answer (a real
-      // question, recognised and ending with "?", is still answered)
-      if (photoQuiz && !(v.endsWith('?') && r.route(v) != 'none')) {
-        return photoAnswer(v, revient: revient) ? 'photo' : 'photo:ko';
+      // while a page is being revised a message is an answer, unless it is
+      // another question or subject: the revision then stops at once
+      if (photoQuiz) {
+        if (!isNewSubject(v)) {
+          return photoAnswer(v, revient: revient) ? 'photo' : 'photo:ko';
+        }
+        stopPhotoQuiz();
       }
+      askBegin(v);
+      return 'ask';
+    }
+    // another subject during a round: the quiz pauses, Campy answers it
+    if (isNewSubject(v)) {
+      wa9f();
       askBegin(v);
       return 'ask';
     }
     final k = qk, rd = round;
     if (chat == Chat.quiz) {
       if (st == null || st.phase != Phase.posted) return null;
-      if (v.endsWith('?') && r.route(v) != 'none') {
-        // a real question, not an answer: never auto-reroute
-        thread.add(Msg('user', text: v));
-        thread.add(
-          const Msg('ans', custom: Custom(S.hedhiSo2la)),
-        );
-        fresh = thread.length - 1;
-        return null;
-      }
       thread.add(Msg('user', text: v, r: rd, q: k));
       st.derja = v;
       st.ok = ai.checkDerja(items[k - 1], v).juste;
