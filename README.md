@@ -201,6 +201,28 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
 Before the demo, on the phone: Settings › Developer options › Window/Transition/Animator scale = 1x, battery saver OFF. With animations disabled by the system, the app intentionally shows no motion.
 
+**Demo checklist**
+
+- [ ] Animations at 1x, battery saver OFF.
+- [ ] Salles → tap Salle 7 → « Libre maintenant » at the current slot: the decision card shows « Va en Salle 7 » with « relevé par toi · HH:MM ».
+- [ ] Campy: ask « wyn n3adi taw » (routes to salles).
+- [ ] Build with `--dart-define-from-file=supabase.env.json` if the cloud copy is shown; Mes données then says « Sauvegardé dans le cloud · HH:MM ».
+
+**Final round (4 Dec 2026)**
+
+- Built:
+  - a scored Campy router with Derja keywords (`test/unit/route_test.dart`);
+  - recovery of a capture lost when Android kills the app during the camera (`pendingCapture` + `retrieveLostData`, « Photo perdue — reprends la photo »);
+  - Cours falls back to the group's verified timetable when the profile has none, and shows « Prochain jour avec cours : … »;
+  - the live relevé (« Libre maintenant » / « Occupée », current slot only, verified data wins, conflicts shown as `[À CONFIRMER · relevé contredit l'emploi]`);
+  - entrance animations replay on every screen change (reduce-motion honoured);
+  - announcement notifications (none on first launch, then one per new id, badge until Infos is opened);
+  - the optional Supabase cloud copy (see Backend).
+- Cut:
+  - **PDF timetable import.** `docs/edt_SI2-Gr1.pdf` is not in the repo, so the parser could not be checked against the official layout. No package, UI or string was added.
+  - **`minSdk = 23`.** Flutter 3.50 rewrites it to 24 at build time.
+- Data: **SI2-Gr1 week NOT transcribed (official PDF missing).** `campus.json` is unchanged; a test locks the reference values.
+
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
 The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". **Today, Friday 4 December, there is no Friday timetable, so the home screen has no decision.**
@@ -241,8 +263,9 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +90: All tests passed!   (4 Dec 2026; 46 before the registration form, all still green)
-flutter build apk --release → app-release.apk (84.9 MB), signed CN=NEXORA, package tn.nexora.moncampus
+flutter test               → +128: All tests passed!   (4 Dec 2026, final round; 90 after the registration form, 46 before)
+flutter build apk --release --dart-define-from-file=supabase.env.json
+                           → app-release.apk (86.4 MB), signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
 ```
 
 - `test/unit/`: every §9 assertion, plus:
