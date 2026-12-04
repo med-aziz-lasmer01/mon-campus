@@ -1,0 +1,52 @@
+import 'dart:io';
+
+import 'package:mon_campus/ai/local_ai_client.dart';
+import 'package:mon_campus/data/file_campus_repository.dart';
+import 'package:mon_campus/data/local_user_repository.dart';
+import 'package:mon_campus/data/photo_source.dart';
+import 'package:mon_campus/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fixed_clock.dart';
+
+class FakePhotos implements PhotoSource {
+  String? next = 'test-photo.jpg';
+  @override
+  Future<String?> take() async => next;
+}
+
+/// OCR double: returns the three stored lines of p.19 (as the real photo would).
+Future<List<String>> ocrP19(String _) async =>
+    File('assets/data/student.json').existsSync()
+    ? const [
+        "La décision du commutateur est basée sur le port d'entrée et sur l'adresse de destination du message",
+        "Un commutateur LAN gère une table qu'il utilise pour déterminer l'acheminement du trafic.",
+        "Si un message entre par le port 1 du commutateur et possède l'adresse de destination EA, le commutateur transfère le trafic en sortie par le port 4",
+      ]
+    : const [];
+
+/// Builds an AppState on the real bundled data with a FixedClock.
+Future<AppState> makeApp({
+  FixedClock? clock,
+  OcrFn? ocr,
+  PhotoSource? photos,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final campus = FileCampusRepository(
+    bundled: () async => File('assets/data/campus.json').readAsString(),
+  );
+  final user = LocalUserRepository(
+    bundled: () async => File('assets/data/student.json').readAsString(),
+    docs: null,
+  );
+  final ai = LocalAiClient(() => user.student, ocr: ocr ?? ocrP19);
+  final app = AppState(
+    campusRepo: campus,
+    user: user,
+    ai: ai,
+    clock: clock ?? refClock(),
+    photos: photos ?? FakePhotos(),
+  );
+  await app.init();
+  return app;
+}

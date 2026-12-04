@@ -1,0 +1,53 @@
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+
+import 'screens/accueil.dart';
+import 'screens/campy.dart';
+import 'screens/capture.dart';
+import 'screens/cours.dart';
+import 'screens/home.dart';
+import 'screens/infos.dart';
+import 'screens/salles.dart';
+import 'state/app_state.dart';
+import 'theme/tokens.dart';
+import 'widgets/motion.dart';
+
+/// Port of show(n): one screen at a time; a render with animation re-mounts
+/// the screen (replays its entrance), a render without does not.
+class ScreenRouter extends StatelessWidget {
+  const ScreenRouter({super.key});
+
+  static Widget screenFor(AppState app) => switch (app.screen) {
+    1 => AccueilScreen(app),
+    2 => HomeScreen(app, HomeVariant.maintenant),
+    3 => HomeScreen(app, HomeVariant.planB),
+    4 => CoursScreen(app),
+    5 => SallesScreen(app),
+    6 => InfosScreen(app),
+    7 => CampyScreen(app),
+    8 => CaptureScreen(app),
+    _ => HomeScreen(app, HomeVariant.horsLigne),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    app.reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (!app.ready) return const ColoredBox(color: K.paper);
+    return PopScope(
+      canPop: app.screen == 1 || const {2, 3, 9}.contains(app.screen),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        app.screen == 8 ? app.back() : app.goTo('now');
+      },
+      child: Motion(
+        play: app.animate,
+        reduce: app.reduceMotion,
+        child: KeyedSubtree(
+          key: ValueKey('s${app.screen}-${app.renderKey}'),
+          child: screenFor(app),
+        ),
+      ),
+    );
+  }
+}

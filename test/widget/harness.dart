@@ -1,0 +1,50 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/app.dart';
+import 'package:mon_campus/state/app_state.dart';
+
+import '../fixed_clock.dart';
+import '../helpers.dart';
+
+/// Pumps the real App around a prepared AppState at [size] logical px.
+Future<AppState> pumpApp(
+  WidgetTester t, {
+  Size size = const Size(390, 844),
+  double textScale = 1,
+  FixedClock? clock,
+}) async {
+  late AppState app;
+  await t.runAsync(() async => app = await makeApp(clock: clock));
+  t.view.physicalSize = size * 3;
+  t.view.devicePixelRatio = 3;
+  t.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(() {
+    t.view.reset();
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+  await t.pumpWidget(
+    App(
+      state: app,
+      campus: app.campusRepo,
+      user: app.user,
+      ai: app.ai,
+      clock: app.clock,
+    ),
+  );
+  await t.pump();
+  return app;
+}
+
+/// Lets every running animation and timer finish.
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 8; i++) {
+    await t.pump(const Duration(milliseconds: 500));
+  }
+}
+
+Future<void> finish(WidgetTester t, AppState app) async {
+  await settle(t);
+  await t.pump(const Duration(seconds: 7));
+  app.dispose();
+  await t.pumpWidget(const SizedBox());
+}

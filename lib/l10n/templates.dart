@@ -1,0 +1,279 @@
+// ignore_for_file: non_constant_identifier_names
+// Computed copy. Every count, room, date and time arrives as a parameter.
+import '../data/models.dart';
+
+/// À CONFIRMER placeholder marker, rendered by `Tx` as "[À CONFIRMER · label]".
+String AC([String? label]) => '⟦${label ?? ''}⟧';
+
+/// V(): the value, or its placeholder when null. Never a guess, never a blank.
+String V(Object? v, String label) => v == null ? AC(label) : '$v';
+String acText(String label) =>
+    '[À CONFIRMER${label.isEmpty ? '' : ' · $label'}]';
+
+const _jAbbr = ['LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.', 'DIM.'];
+const _jFull = [
+  'lundi',
+  'mardi',
+  'mercredi',
+  'jeudi',
+  'vendredi',
+  'samedi',
+  'dimanche',
+];
+const _mAbbr = [
+  'JANV',
+  'FÉVR',
+  'MARS',
+  'AVR',
+  'MAI',
+  'JUIN',
+  'JUIL',
+  'AOÛT',
+  'SEPT',
+  'OCT',
+  'NOV',
+  'DÉC',
+];
+const _mFull = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+abstract final class F {
+  static String hm(int m) =>
+      '${(m ~/ 60).toString().padLeft(2, '0')}:${m.remainder(60).toString().padLeft(2, '0')}';
+  static String dur(int m) => m < 60
+      ? '$m min'
+      : '${m ~/ 60} h${m.remainder(60) != 0 ? ' ${m.remainder(60).toString().padLeft(2, '0')}' : ''}';
+  static String jour(Day d) => _jAbbr[d.weekday - 1]; // "MER."
+  static String jourFull(Day d) => _jFull[d.weekday - 1]; // "mercredi"
+  /// "MER. 2 DÉC"
+  static String dayCaps(Day d) => '${jour(d)} ${d.d} ${_mAbbr[d.m - 1]}';
+
+  /// "mercredi 2 décembre"
+  static String dayLong(Day d) => '${jourFull(d)} ${d.d} ${_mFull[d.m - 1]}';
+
+  /// "vendredi 4 déc"
+  static String dayShort(Day d) =>
+      '${jourFull(d)} ${d.d} ${_mAbbr[d.m - 1].toLowerCase()}';
+
+  /// "mer. 2 déc"
+  static String dayAbbr(Day d) =>
+      '${jour(d).toLowerCase()} ${d.d} ${_mAbbr[d.m - 1].toLowerCase()}';
+
+  /// "02/12"
+  static String ddmm(Day d) =>
+      '${d.d.toString().padLeft(2, '0')}/${d.m.toString().padLeft(2, '0')}';
+  static String pages(int n) => '$n page${n > 1 ? 's' : ''}';
+  static String slot(Slot s) => '${hm(s.start)}–${hm(s.end)}';
+}
+
+abstract final class Tpl {
+  // Accueil
+  static String des(String t) => 'Dès $t';
+  // Maintenant
+  static String bonjour(String p) => 'Bonjour, $p.';
+  static String taDecisionDes(String t) => 'Ta décision · dès $t';
+  static String merciSignale(String p, String room) =>
+      'Merci, $p — $room signalée.';
+  static String why(int min, String mat, String chap) =>
+      '`$min min` · $mat · $chap';
+  static String whyQuestions(int n, int? p) =>
+      '$n questions · tirées de ta page ${V(p, 'p.')}';
+  static String rate(int n, int? p) =>
+      "t'as raté $n question${n > 1 ? 's' : ''} · tirée${n > 1 ? 's' : ''} de ta page ${V(p, 'p.')}";
+  static String planBReleve(String t) => 'Plan B · libre au relevé de `$t`';
+  static const planBEdt = "Plan B · libre selon l'emploi du temps";
+  static String evitee(String room, String t) =>
+      'Évitée : **$room**, réservée à **$t**.';
+  static String sallesLibres(int n) => '$n salles libres';
+  static String annoncesN(int n) => '$n annonces';
+  static String examChip(String court, int j) => '$court · J-$j';
+  static String annule(String room) => 'Annulé · $room redevient ta salle';
+  static String verifieeTrust(String t) => 'Vérifiée sur place au relevé de $t';
+
+  // Day line
+  static String plusDeCours(String t) =>
+      "Plus de cours aujourd'hui · libre dès $t";
+  static String pause(String d, String a, String b) => 'Pause de $d · $a → $b';
+
+  // Survey chip
+  static String releve(Day d, int m) => 'RELEVÉ ${F.dayCaps(d)} · ${F.hm(m)}';
+
+  // Trust
+  static String libreTout(String jour, String t) =>
+      'libre tout le $jour · vérifiée sur place $t';
+  static String libreReleve(String t) => 'libre au relevé de $t';
+  static const libreEdt = "libre selon l'emploi du temps";
+  static String planBTrust(String t) => 'Plan B · libre au relevé de $t';
+  static String meTrust(String t) => 'vérifiée par toi · $t';
+  static const repTrust = "signalée occupée · à l'instant";
+  static String soonTrust(String t) => 'libre, réservée à $t';
+  static String occTrust(String t) => 'occupée au relevé de $t';
+  static const occEdt = "occupée selon l'emploi du temps";
+  static const nvTrust = 'non vérifiée';
+
+  // Sheet
+  static String sheetVerif(String t) => 'Vérifiée sur place · $t';
+  static const sheetEdt = "Libre selon l'emploi du temps";
+  static String sheetMe(String t) => 'Vérifiée par toi · $t';
+  static const sheetRep = "Signalée occupée · à l'instant";
+  static String sheetSoon(String t) => 'Réservée bientôt · $t';
+  static String sheetOcc(String t) => 'Occupée · relevé $t';
+  static const sheetOccEdt = "Occupée · emploi du temps";
+  static const sheetNv = 'Non vérifiée';
+  static String libreToutJour(String jour) => 'Libre tout le $jour';
+  static String libreAuReleve(String t) => 'Libre au relevé de $t';
+  static String soonBody(String t, String what) =>
+      'Libre maintenant, mais réservée à $t ($what) — évitée.';
+  static String occBody(String t) => 'Occupée au relevé de $t.';
+  static const occBodyEdt = "Occupée selon l'emploi du temps.";
+  static String voir(String room) => 'Voir $room';
+
+  // Salles
+  static String counts(int l, int o, int nv) =>
+      '$l libres · $o occupées · $nv non vérifiée';
+  static String sfoot(int k) => '$k salles relevées sur place par NEXORA';
+
+  // Toasts
+  static String direction(String room, int min) => 'Direction $room · $min min';
+  static String directionBonne(String room, String p) =>
+      'Direction $room · bonne révision, $p';
+  static String verifieeParToi(String room, String t) =>
+      '$room · Vérifiée par toi · $t';
+  static String pageAjoutee(String m, int n) =>
+      'Page ajoutée · $m · ${F.pages(n)}';
+
+  // Cours
+  static String coursSub(Day d, String g) => '${F.dayCaps(d)} · $g';
+  static String prochainCours(
+    String jour,
+    String hm,
+    String type,
+    String mat,
+    String salle,
+  ) => 'Prochain cours · $jour $hm · $type $mat · $salle';
+  static String tombe(String? v) => 'Tombe souvent : ${V(v, 'anciens DS')}';
+  static final String dateAC = 'date ${AC('date')}';
+  static String prochainCreneau(String s) => 'Prochain créneau · $s';
+
+  static final String prochainAC = 'Prochain cours · ${AC('emploi du temps')}';
+  static const prochainLead = 'Prochain cours';
+  static String coursFact(String type, String mat, String slot, String room) =>
+      '$type $mat · $slot · $room';
+  static String nextFact(
+    String lead,
+    String jour,
+    String hm,
+    String type,
+    String mat,
+    String room,
+  ) => '$lead · $jour $hm · $type $mat · $room';
+
+  // Infos
+  static String annTag(String kind, Day d, int m) =>
+      '$kind · ${F.ddmm(d)} · ${F.hm(m)}';
+
+  // Campy ASK (§6.4)
+  static String examens(int n, String djName) =>
+      'Andek $n devoirs. Lo9rab : $djName.';
+  static String cours(String hm) => 'Lyoum kmelt. Ba3d $hm ma 3andekch cours.';
+  static String salles(String room) => 'Ey ! $room fergha lin lekher nhar.';
+  static String sallesPlanB(String reported, String room) =>
+      '$reported m3abbia, ama $room fergha lin lekher nhar.';
+  static String annonces(int n, String titre) => '$n annonces. Jdida : $titre.';
+  static String annoncesSansNouvelle(int n) => '$n annonces.';
+  static String outil(String t) => 'Outil · $t';
+  static String edtGroupe(String g) => 'emploi du temps $g';
+  static String releveSalles(String t) => 'relevé des salles · $t';
+
+  // Campy quiz
+  static String revision(String mat, String chap, int? p) =>
+      'Révision · $mat · $chap · p.${V(p, 'p.')}';
+  static String nQuestions(int n) => '$n questions';
+  static String qLabel(int? p, int? n, int k) =>
+      'Tirée de ta page · p.${V(p, 'p.')} · ligne ${V(n, 'ligne')} · $k/3';
+  static String qLabelBark(int? n) =>
+      '2 min · ligne ${V(n, 'ligne')} · 1 question';
+  static String srcChip(String mat, int? p) =>
+      'Ta page · $mat · p.${V(p, 'p.')}';
+  static String srcHead(String mat, String chap, int? p) =>
+      'Ta page · $mat · $chap · p.${V(p, 'p.')}';
+  static String srcRef(Day? photo, int? n) =>
+      'photo du ${photo == null ? AC('date') : F.dayAbbr(photo)} · ligne ${V(n, 'ligne')}';
+  static String qk(int k) => 'Q$k/3';
+  static String jawb(String prog) => 'Jaweb bel Derja · $prog';
+  static String ekteb(String prog) => 'Ekteb bel français · $prog';
+  static String corrigee(String prog) => '$prog corrigée';
+  static String quizPause(String prog) => 'Quiz en pause · $prog';
+  static String rja3(String prog) => 'Rja3 lel quiz · $prog';
+  static String question(int k) => 'Question $k →';
+  static String revient(Day d, int? p) =>
+      'Revient ${F.dayShort(d)} · avec ta page ${V(p, 'p.')}';
+  static String terme(String key, String snippet) =>
+      'Terme manquant : « $key » — « $snippet »';
+  static String fold(String q, int? n, String res, bool open) =>
+      '$q · ligne ${V(n, 'ligne')} · $res ${open ? '▾' : '▸'}';
+  static const String foldPasJuste = 'Pas tout à fait · J+2';
+  static String chap(int? c) => c == null ? AC('ch.') : 'ch. $c';
+  static String page(int? p) => p == null ? AC('p.') : 'p.$p';
+
+  // Capture
+  static String capSub(String m, int n) => '$m · ${F.pages(n)}';
+  static String luRef(int n, int schemas) =>
+      'lu : $n ligne${n > 1 ? 's' : ''} · $schemas schéma${schemas > 1 ? 's' : ''} gardé${schemas > 1 ? 's' : ''} en image';
+  static String ln(int? n) => 'l.${V(n, 'ligne')}';
+
+  // Notifications
+  static String rappelTitre(String mat) => 'Examen · $mat';
+  static String rappelCorps(String tag, String when) => '$tag · $when';
+  static String revisionTitre(String mat, int? p) =>
+      'Révision J+2 · $mat · p.${V(p, 'p.')}';
+  static String revisionCorps(int k, int? n) =>
+      'Q$k · ligne ${V(n, 'ligne')} revient aujourd\'hui';
+}
+
+/// Accessibility labels and À CONFIRMER labels.
+abstract final class L {
+  static const revision = 'Révision';
+  static String question(int k) => 'Question $k sur 3';
+  static const chouf = 'Version française, 10 secondes';
+  static String derja(int k) => 'Correction Derja, question $k';
+  static String ekteb(int k, String v) => 'Correction Ekteb, question $k : $v';
+  static String source(String mat, int? p) =>
+      'Source : ta page, $mat, page ${p ?? acText('p.')}';
+  static String corrigeLigne(int k) => 'Corrige la ligne $k';
+  static const nonLue = 'non lue';
+  static const navigation = 'Navigation';
+  static String tempsRestant(int m, int s) => 'Temps restant $m min $s s';
+  static String jMoins(int j) => 'J moins $j';
+  static const tile = {
+    'ok': 'vérifiée libre',
+    'soon': 'libre, réservée bientôt',
+    'occ': 'occupée',
+    'nv': 'non vérifiée',
+    'rep': "signalée occupée à l'instant",
+    'me': 'vérifiée par toi',
+  };
+  static String countsTail(int o, int nv) =>
+      ' libres · $o occupées · $nv non vérifiée';
+  // À CONFIRMER labels
+  static const acLigneExacte = 'ligne exacte';
+  static String acLigneManuscrite(int k) => 'ligne manuscrite $k';
+  static const acTexteLu = 'texte lu';
+  static const acQuestions = 'questions';
+  static const acExamens = 'examens';
+  static const acEdt = 'emploi du temps';
+  static const acSalle = 'salle';
+  static const acDateLimite = 'date limite';
+}

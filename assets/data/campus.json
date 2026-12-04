@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "settings": {"revisionMinutes": 25, "roomRank": ["Salle 7", "Salle 8"], "tz": "Africa/Tunis"},
+  "slots": [["08:30","10:00"],["10:10","11:40"],["11:50","13:20"],["13:30","15:00"],["15:10","16:40"],["16:50","18:20"]],
+  "rooms": [
+    {"id":"Salle 1","group":"SALLES"},{"id":"Salle 2","group":"SALLES"},{"id":"Salle 3","group":"SALLES"},{"id":"Salle 4","group":"SALLES"},
+    {"id":"Salle 5","group":"SALLES"},{"id":"Salle 7","group":"SALLES"},{"id":"Salle 8","group":"SALLES"},{"id":"Salle A","group":"SALLES"},
+    {"id":"Salle B","group":"SALLES"},{"id":"Salle C","group":"SALLES"},{"id":"Salle D","group":"SALLES"},{"id":"Salle E","group":"SALLES"},
+    {"id":"Salle L1","group":"SALLES"},{"id":"Salle L2","group":"SALLES"},
+    {"id":"Info 1","group":"INFO"},{"id":"Info 2","group":"INFO"},{"id":"Info 3","group":"INFO"},{"id":"Info 4","group":"INFO"},
+    {"id":"Info 5","group":"INFO"},{"id":"Info 6","group":"INFO"},
+    {"id":"LP3","group":"LABOS"},{"id":"Labo Telecom2","group":"LABOS"},{"id":"Labo Electro","group":"LABOS"},
+    {"id":"Labo Phys 1","group":"LABOS"},{"id":"Labo Phys 2","group":"LABOS"},
+    {"id":"Amphi","group":"AMPHI"}
+  ],
+  "groups": ["SI1-Gr1","SI1-Gr2","SI1-Gr3","SI1-Gr4","SI1-Gr5","SI2-Gr1","SI3","TIC1-Gr1","TIC1-Gr2","TIC1-Grp3","TIC2-Gr1","TIC3"],
+  "timetable": [
+    {"group":"SI2-Gr1","weekday":3,"slot":0,"type":"Cr","mat":"Conception des systèmes d'information","court":"Conception","room":"Amphi"},
+    {"group":"SI2-Gr1","weekday":3,"slot":1,"type":"Cr","mat":"Ingénierie des bases de données","court":"Ing. BD","room":"Amphi"},
+    {"group":"SI2-Gr1","weekday":4,"slot":0,"type":"TP","mat":"JEE","court":"JEE","room":"Labo Telecom2"},
+    {"group":"SI1-Gr5","weekday":3,"slot":2,"type":"TD","mat":"Analyse 1","court":"Analyse 1","room":"Salle 4"}
+  ],
+  "timetablesComplete": {"1":false,"2":false,"3":false,"4":false,"5":false,"6":false},
+  "groupDaysComplete": {"SI2-Gr1":[3]},
+  "surveys": [
+    {"at":"2026-12-02T11:30:00+01:00",
+     "occupied":["Salle 1","Salle 3","Salle D","Salle L1","Salle L2","Info 1","Info 2","Info 3","Info 4","Info 6","Amphi"],
+     "free":["Salle 2","Salle 4","Salle 7","Salle 8","Salle A","Salle B","Salle C","Salle E","Info 5","LP3","Labo Telecom2","Labo Electro","Labo Phys 1","Labo Phys 2"],
+     "unverified":["Salle 5"],
+     "freeUntil":{"Salle 7":"18:20"}}
+  ],
+  "exams": [
+    {"id":"algo","mat":"Algorithmes II","court":"ALGO II","djName":"Algo II","date":"2026-12-08","time":"08:30","room":"AMPHI","tombe":null,"captureRef":null},
+    {"id":"archi","mat":"Architecture des systèmes","court":null,"djName":null,"date":"2026-12-16","time":"10:00","room":null},
+    {"id":"reseaux","mat":"Services des réseaux","court":null,"djName":null,"date":null,"time":null,"room":null}
+  ],
+  "announcements": [
+    {"id":"a1","kind":"ADMIN","at":"2026-12-02T09:15:00+01:00","title":"Inscription session S1 ouverte","deadline":null,"body":null},
+    {"id":"a2","kind":"ÉVÉNEMENT","at":"2026-12-01T14:00:00+01:00","title":"Hackathon Smart Campus — 5-6 déc.","body":null}
+  ]
+}

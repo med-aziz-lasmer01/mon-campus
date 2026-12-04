@@ -1,0 +1,72 @@
+name: mon_campus
+description: "MON CAMPUS · Abda — une décision, pas un tableau de bord. FST Sidi Bouzid · NEXORA."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  connectivity_plus: ^7.3.2
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  google_mlkit_text_recognition: ^1.0.3
+  http: ^1.6.0
+  image_picker: ^1.2.4
+  material_ui: ^1.1.0
+  path_provider: ^2.1.6
+  provider: ^6.1.5+1
+  shared_preferences: ^2.5.6
+  timezone: ^0.11.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/data/
+  fonts:
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque-ExtraBold.ttf
+          weight: 800
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: PlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexMono-Bold.ttf
+          weight: 700
+
+flutter_native_splash:
+  color: "#F4EFE6"
+  image: assets/splash/splash.png
+  branding: assets/splash/branding.png
+  android_12:
+    color: "#F4EFE6"
+    image: assets/splash/splash_a12.png
+    branding: assets/splash/branding.png
+  ios: false
+  web: false

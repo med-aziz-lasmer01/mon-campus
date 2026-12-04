@@ -1,0 +1,691 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../ai/ai_client.dart';
+import '../data/campus_repository.dart';
+import '../data/models.dart';
+import '../data/photo_source.dart';
+import '../data/sync.dart';
+import '../data/user_repository.dart';
+import '../l10n/strings_fr.dart';
+import '../l10n/templates.dart';
+import '../logic/chat_engine.dart';
+import '../logic/clock.dart';
+import '../logic/countdown.dart';
+import '../logic/dayline.dart';
+import '../logic/decision.dart';
+import '../logic/slots.dart';
+import '../logic/status.dart';
+import '../notifications/reminders.dart';
+
+class ToastMsg {
+  const ToastMsg(this.msg, [this.action]);
+  final String msg;
+  final (String, String)? action; // (label, act)
+}
+
+/// The whole app state. Every data-act of the HTML is a method with the same name.
+class AppState extends ChangeNotifier {
+  AppState({
+    required this.campusRepo,
+    required this.user,
+    required this.ai,
+    required this.clock,
+    this.reminders = const NoReminders(),
+    this.sync,
+    this.photos,
+    this.reduceMotion = false,
+  });
+
+  final CampusRepository campusRepo;
+  final UserRepository user;
+  final AiClient ai;
+  final Clock clock;
+  final Reminders reminders;
+  final CampusSync? sync;
+  final PhotoSource? photos;
+
+  /// Set by the UI from MediaQuery.disableAnimations.
+  bool reduceMotion;
+
+  late ChatEngine chat;
+  bool ready = false;
+
+  // ----------------------------------------------------------- derived data
+  CampusData get campus => campusRepo.data;
+  Wall get now => Wall.of(clock.now());
+  Day get today => now.day;
+  Profile get profile => user.profile;
+  StatusEngine get st =>
+      StatusEngine(campus, reports: user.reports, checkins: user.checkins);
+  StudentDay get sday => StudentDay(campus, profile.group);
+  Decision? get decision => DecisionEngine(campus, sday, st).decide(now);
+  bool get planB => decision?.isPlanB ?? false;
+  String? get decRoom => decision?.room;
+  Counts get counts => st.counts(now);
+  NotePage get revPage => user.student.page(user.student.revisionPage);
+  List<QuizItem> get quizItems => ai.quiz(revPage.id);
+  int get revisionMinutes => campus.settings.revisionMinutes;
+  List<String?> get lu => user.lu[revPage.id]!;
+  int get luCount => lu.where((t) => t != null && t.trim().isNotEmpty).length;
+  Survey? get survey => st.surveyFor(now);
+  List<Exam> get upcomingExams => upcoming(campus.exams, today);
+  Exam? get nearestExam => nearest(campus.exams, today);
+  int pagesOf(String m) => user.pageCounts[m] ?? 0;
+  List<Announcement> get annsSorted => [...campus.announcements]
+    ..sort(
+      (a, b) => (b.at.day.compareTo(a.at.day) != 0
+          ? b.at.day.compareTo(a.at.day)
+          : b.at.min.compareTo(a.at.min)),
+    );
+  bool get hasUnread =>
+      campus.announcements.any((a) => !user.readIds.contains(a.id));
+  DayLineModel dayLine(String? room) => dayline(sday, now, room);
+
+  /// Trust text of a room (Campy facts).
+  String trustTxt(String n) {
+    final t = now, s = st, sv = s.surveyFor(t);
+    final svt = sv == null ? '' : F.hm(sv.at.min);
+    switch (s.status(n, t)) {
+      case RoomStatus.ok:
+        if (s.okSource(n, t) == OkSource.timetable) return Tpl.libreEdt;
+        if (s.freeUntil(n, t) == campus.slots.last.end) {
+          return Tpl.libreTout(F.jourFull(t.day), svt);
+        }
+        if (planB && n == decRoom) return Tpl.planBTrust(svt);
+        return Tpl.libreReleve(svt);
+      case RoomStatus.me:
+        return Tpl.meTrust(F.hm(s.checkinFor(n, t)!.min));
+      case RoomStatus.rep:
+        return Tpl.repTrust;
+      case RoomStatus.soon:
+        return Tpl.soonTrust(
+          F.hm(campus.slots[s.bookingNext(n, t)!.slot].start),
+        );
+      case RoomStatus.occ:
+        return sv != null && sv.occupied.contains(n)
+            ? Tpl.occTrust(svt)
+            : Tpl.occEdt;
+      case RoomStatus.nv:
+        return Tpl.nvTrust;
+    }
+  }
+
+  AskContext get askContext {
+    final d = decision, t = now;
+    final room = d?.room;
+    return AskContext(
+      today: today,
+      nowMin: t.min,
+      exams: upcomingExams,
+      nearest: nearestExam,
+      group: profile.group,
+      slots: campus.slots,
+      classesToday: sday.classes(today),
+      todayComplete: sday.complete(today),
+      next: sday.nextClass(t),
+      room: room,
+      reported: d?.reportedFirst,
+      roomTrust: room == null ? '' : trustTxt(room),
+      roomEod:
+          room != null &&
+          d != null &&
+          st.freeUntil(room, d.freeFrom) == campus.slots.last.end,
+      counts: counts,
+      avoided: d?.avoided == null
+          ? null
+          : (room: d!.avoided!.room, at: d.avoided!.at),
+      surveyMin: survey?.at.min,
+      annCount: campus.announcements.length,
+      latestUnread: annsSorted
+          .where((a) => !user.readIds.contains(a.id))
+          .firstOrNull
+          ?.title,
+    );
+  }
+
+  // ----------------------------------------------------------- UI state
+  int screen = 1;
+  int backTo = 2;
+  int renderKey = 0;
+  bool animate = true;
+  bool offline = false;
+  String? _selRoom;
+  String? get selRoom => _selRoom ?? decRoom ?? campus.roomIds.first;
+  int? renderTrailHit;
+  bool slipVisible = false; // "Bouclé" slip, for this home visit only
+  Set<String> unreadAtEntry = {};
+  ToastMsg? toast;
+  int toastKey = 0;
+  bool flipOut = false, flipIn = false;
+  int scrollReq = 0;
+  int stripKey = 0;
+
+  void _consumeModeHit() {
+    if (chat.modeHit) {
+      stripKey++;
+      chat.modeHit = false;
+    }
+  }
+
+  // Capture
+  String cap = 'shoot'; // shoot | res | reading | lu
+  late String capFor;
+  PageReading? reading;
+  String? photoPath;
+  bool capBusy = false;
+  int? edit;
+
+  Timer? _choufTimer, _barkTimer, _toastTimer, _tick;
+  int _lastMin = -1;
+
+  Future<void> init() async {
+    await campusRepo.load();
+    await user.load();
+    chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
+    capFor = revPage.matiere;
+    ready = true;
+    _tick = Timer.periodic(const Duration(seconds: 15), (_) {
+      final m = now.min;
+      if (m != _lastMin) {
+        _lastMin = m;
+        notifyListeners();
+      }
+    });
+    notifyListeners();
+    unawaited(_afterLoad());
+  }
+
+  Future<void> _afterLoad() async {
+    try {
+      await reminders.init();
+      await reminders.requestPermission();
+      await _dataChanged();
+      final s = sync;
+      if (s != null && s.enabled) {
+        await s.watch((online) {
+          final was = offline;
+          offline = !online;
+          if (was != offline && const {2, 3, 9}.contains(screen)) {
+            show(_homeScreen, anim: false);
+          }
+          if (online) {
+            s.run().then((ok) {
+              if (ok) {
+                _dataChanged();
+                notifyListeners();
+              }
+            });
+          }
+          notifyListeners();
+        });
+      }
+    } catch (e) {
+      debugPrint('init: $e');
+    }
+  }
+
+  /// Reschedule reminders and announce unseen announcements.
+  Future<void> _dataChanged() async {
+    await reminders.rescheduleExams(campus.exams, user.toggles, clock.now());
+    for (final a in annsSorted.reversed) {
+      if (!user.notifiedIds.contains(a.id)) {
+        if (user.notif && !user.readIds.contains(a.id)) {
+          await reminders.announce(a);
+        }
+        user.notifiedIds.add(a.id);
+      }
+    }
+    await user.save();
+  }
+
+  @override
+  void dispose() {
+    _choufTimer?.cancel();
+    _barkTimer?.cancel();
+    _toastTimer?.cancel();
+    _tick?.cancel();
+    sync?.dispose();
+    super.dispose();
+  }
+
+  bool get _rm => reduceMotion;
+  int get _homeScreen => offline ? 9 : (planB ? 3 : 2);
+
+  void buzz() {
+    if (!_rm) HapticFeedback.lightImpact();
+  }
+
+  // ----------------------------------------------------------- router
+  /// Port of show(n, opts).
+  void show(int n, {bool anim = true, bool bottom = false}) {
+    if (n != 7 && screen == 7) {
+      final c = chat.cur;
+      if (c != null && (c.phase == Phase.chouf || c.phase == Phase.graded)) {
+        _choufTimer?.cancel();
+        c.phase = Phase.gm;
+      }
+    }
+    if (n == 2 || n == 3 || n == 9) n = _homeScreen;
+    screen = n;
+    if (n == 6) {
+      unreadAtEntry = {
+        for (final a in campus.announcements)
+          if (!user.readIds.contains(a.id)) a.id,
+      };
+      user.readIds.addAll(unreadAtEntry);
+      user.save();
+    }
+    toast = null;
+    _toastTimer?.cancel();
+    renderTrailHit = chat.trailHit;
+    chat.trailHit = null;
+    if (n == 2 || n == 3 || n == 9) {
+      slipVisible = chat.boucle && n != 9;
+      chat.boucle = false; // single slip: gone at the next visit
+    }
+    animate = anim;
+    if (anim) renderKey++;
+    if (n == 7) scrollReq++;
+    if (anim && const {1, 2, 3, 9}.contains(n)) {
+      Future.delayed(const Duration(milliseconds: 40), buzz);
+    }
+    _consumeModeHit();
+    notifyListeners();
+  }
+
+  /// Bottom nav / data-go.
+  void goTo(String v) => show(v == 'now' ? _homeScreen : int.parse(v));
+
+  void _render() {
+    animate = false;
+    if (screen == 7) scrollReq++;
+    _consumeModeHit();
+    notifyListeners();
+  }
+
+  void showToast(String msg, [(String, String)? action]) {
+    _toastTimer?.cancel();
+    toast = ToastMsg(msg, action);
+    toastKey++;
+    _toastTimer = Timer(
+      Duration(milliseconds: action != null ? 6000 : 2600),
+      () {
+        toast = null;
+        notifyListeners();
+      },
+    );
+    notifyListeners();
+  }
+
+  void runAct(String act) {
+    if (act.startsWith('here:')) return here(act.substring(5));
+    if (act.startsWith('go:')) return go(act.substring(3));
+    switch (act) {
+      case 'wa9f':
+        return wa9f();
+      case 'full':
+        return full();
+      case 'go4':
+        return show(4);
+      case 'go6':
+        return show(6);
+    }
+  }
+
+  // ----------------------------------------------------------- actions
+  Mark _mark(String room) =>
+      Mark(room, today, slotAt(campus.slots, now.min) ?? -1, now.min);
+
+  void go(String room) => showToast(Tpl.directionBonne(room, profile.name), (
+    S.jySuis,
+    'here:$room',
+  ));
+
+  void here(String room) {
+    user.checkins.add(_mark(room));
+    user.save();
+    toast = null;
+    showToast(Tpl.verifieeParToi(room, F.hm(now.min)));
+  }
+
+  void abda() {
+    final r = decRoom;
+    if (r == null) return show(5);
+    _startQuiz();
+    showToast(Tpl.direction(r, revisionMinutes), (S.jySuis, 'here:$r'));
+  }
+
+  void bark() => _startQuiz(bark: true);
+  void raja3ni() => _startQuiz();
+  void full() => _startQuiz();
+  void commencer() => _startQuiz();
+
+  void _startQuiz({bool bark = false}) {
+    _choufTimer?.cancel();
+    _barkTimer?.cancel();
+    chat.startQuiz(bark: bark);
+    show(7);
+    if (bark) _startBark();
+  }
+
+  void wa9f() {
+    chat.wa9f();
+    _render();
+  }
+
+  void kammel() {
+    chat.kammel();
+    _render();
+  }
+
+  void cam() {
+    backTo = screen;
+    cap = 'shoot';
+    capFor = revPage.matiere;
+    chat.cam();
+    user.lu[revPage.id] = [for (final l in revPage.lignes) l.txt];
+    edit = null;
+    reading = null;
+    show(8);
+  }
+
+  void capalgo() {
+    final e = nearestExam;
+    if (e == null) return;
+    backTo = screen;
+    cap = 'shoot';
+    capFor = e.mat;
+    reading = null;
+    show(8);
+  }
+
+  void notfree() {
+    final r = decRoom;
+    if (r == null) return;
+    void apply() {
+      user.reports.add(_mark(r));
+      user.save();
+    }
+
+    if (_rm) {
+      apply();
+      return show(3);
+    }
+    flipOut = true;
+    notifyListeners();
+    Timer(const Duration(milliseconds: 150), () {
+      flipOut = false;
+      apply();
+      flipIn = true;
+      show(3);
+      Timer(const Duration(milliseconds: 160), () => flipIn = false);
+    });
+  }
+
+  void undo() {
+    final rep = decision?.reportedFirst;
+    if (rep == null) return;
+    final s = slotAt(campus.slots, now.min);
+    user.reports.removeWhere(
+      (m) => m.room == rep && m.day == today && m.slot == s,
+    );
+    user.save();
+    show(2);
+    showToast(Tpl.annule(rep));
+  }
+
+  void notfree2() {
+    _selRoom = decRoom;
+    show(5, anim: false);
+    showToast(S.voiciSalles);
+  }
+
+  void pick(String room) {
+    _selRoom = room;
+    _render();
+  }
+
+  void tog(String examId, String tag) {
+    final m = user.toggles.putIfAbsent(examId, () => Map.of(defaultToggles));
+    m[tag] = !(m[tag] ?? defaultToggles[tag]!);
+    user.save();
+    reminders.rescheduleExams(campus.exams, user.toggles, clock.now());
+    notifyListeners();
+  }
+
+  bool togOn(String examId, String tag) =>
+      user.toggles[examId]?[tag] ?? defaultToggles[tag]!;
+
+  bool get notifOn => user.notif;
+  void notif() {
+    user.notif = !user.notif;
+    user.save();
+    notifyListeners();
+  }
+
+  void ask(String q) {
+    if (chat.chat == Chat.ask) _askCampy(q);
+  }
+
+  void _askCampy(String q) {
+    chat.askBegin(q);
+    _render();
+    Timer(Duration(milliseconds: _rm ? 0 : 900), () {
+      chat.askEnd(q);
+      _render();
+    });
+  }
+
+  void submit(String v) {
+    final k = chat.qk;
+    final stq = chat.cur;
+    final r = chat.submit(v);
+    switch (r) {
+      case 'ask':
+        _render();
+        Timer(Duration(milliseconds: _rm ? 0 : 900), () {
+          chat.askEnd(v.trim());
+          _render();
+        });
+        return;
+      case 'chouf':
+        _render();
+        Timer(Duration(milliseconds: _rm ? 0 : 700), () {
+          if (chat.cur == stq && stq?.phase == Phase.graded) {
+            if (screen == 7) {
+              chouf();
+            } else {
+              stq!.phase = Phase.gm;
+            }
+          }
+        });
+        return;
+      case 'verdict':
+        _render();
+        buzz();
+        final s = chat.qsOf(chat.round, k)!;
+        user.attempts.add(
+          Attempt(day: today, pageId: revPage.id, k: k, juste: s.fok!),
+        );
+        user.save();
+        if (s.fok == false) {
+          final at = clock.now().add(const Duration(hours: 48));
+          reminders.revision(
+            id: user.attempts.length,
+            at: at,
+            title: Tpl.revisionTitre(revPage.matiere, revPage.p),
+            body: Tpl.revisionCorps(k, revPage.lignes[k - 1].n),
+          );
+        }
+        return;
+      default:
+        _render();
+    }
+  }
+
+  void src(int r, int k) {
+    chat.src(r, k);
+    _render();
+  }
+
+  void srcclose() {
+    chat.srcclose();
+    _render();
+  }
+
+  void fold(int r, int k) {
+    chat.fold(r, k);
+    _render();
+  }
+
+  /// Chouf: the French version for 10 s, then "Masqué · à toi" and EKTEB.
+  void chouf() {
+    _choufTimer?.cancel();
+    final stq = chat.cur;
+    chat.startChouf();
+    _render();
+    _choufTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (screen != 7 || chat.cur != stq || stq?.phase != Phase.chouf) {
+        t.cancel();
+        return;
+      }
+      if (chat.tickChouf()) {
+        t.cancel();
+        renderTrailHit = chat.trailHit;
+        chat.trailHit = null;
+      }
+      _render();
+    });
+  }
+
+  void _startBark() {
+    _barkTimer?.cancel();
+    _barkTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!chat.bark) {
+        t.cancel();
+        return;
+      }
+      if (screen != 7 || chat.paused) return;
+      if (chat.tickBark()) t.cancel();
+      _render();
+    });
+  }
+
+  void retry() {
+    chat.retry();
+    chouf();
+  }
+
+  void qnext() {
+    chat.qnext();
+    renderTrailHit = chat.trailHit;
+    chat.trailHit = null;
+    _render();
+  }
+
+  void terminer() {
+    chat.terminer();
+    _render();
+  }
+
+  void finloop() {
+    chat.finloop();
+    show(_homeScreen);
+  }
+
+  void boucleok() {
+    chat.boucleok();
+    slipVisible = false;
+    _render();
+  }
+
+  void mallu(int k) {
+    edit = k;
+    _render();
+  }
+
+  void luok(int k, String v) {
+    v = v.trim();
+    if (v.isNotEmpty) lu[k] = v;
+    edit = null;
+    user.save();
+    _render();
+  }
+
+  void back() => show(backTo);
+
+  NotePage? get _expected => capFor == revPage.matiere ? revPage : null;
+
+  Future<void> shoot() async {
+    if (capBusy) return;
+    final p = photos;
+    if (p == null) return;
+    capBusy = true;
+    _render();
+    try {
+      final path = await p.take();
+      if (path == null) return;
+      photoPath = path;
+      if (_expected != null) {
+        try {
+          reading = await ai.readPage(path, _expected);
+        } catch (e) {
+          // OCR unavailable: the page is shown as not recognised, never guessed
+          debugPrint('ocr: $e');
+          reading = PageReading(
+            recognised: false,
+            ocrLines: const [],
+            page: _expected,
+          );
+        }
+      } else {
+        reading = null;
+      }
+      cap = 'res';
+    } catch (e) {
+      debugPrint('photo: $e');
+    } finally {
+      capBusy = false;
+      _render();
+    }
+  }
+
+  void capagain() {
+    cap = 'shoot';
+    reading = null;
+    _render();
+  }
+
+  void capok() {
+    final m = capFor;
+    user.pageCounts[m] = pagesOf(m) + 1;
+    final path = photoPath;
+    if (path != null) user.storePhoto(path, m);
+    user.save();
+    if (m == revPage.matiere) {
+      chat.setTrail('classee');
+      renderTrailHit = chat.trailHit;
+      chat.trailHit = null;
+      cap = 'reading';
+      user.lu[revPage.id] = [for (final l in revPage.lignes) l.txt];
+      edit = null;
+      _render();
+      Timer(Duration(milliseconds: _rm ? 0 : 1200), () {
+        if (screen == 8 && cap == 'reading') {
+          cap = 'lu';
+          _render();
+        }
+      });
+    } else {
+      cap = 'shoot';
+      show(backTo);
+      showToast(Tpl.pageAjoutee(m, pagesOf(m)));
+    }
+  }
+
+  /// The stored page was recognised in the photo (or no photo was read).
+  bool get pageRecognised => reading == null || reading!.recognised;
+}

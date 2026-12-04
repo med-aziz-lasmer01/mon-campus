@@ -1,0 +1,56 @@
+import '../logic/status.dart';
+import 'models.dart';
+
+class Attempt {
+  const Attempt({
+    required this.day,
+    required this.pageId,
+    required this.k,
+    required this.juste,
+  });
+  final Day day;
+  final String pageId;
+  final int k;
+  final bool juste;
+  Map<String, dynamic> toJson() => {
+    'day': day.iso,
+    'pageId': pageId,
+    'k': k,
+    'juste': juste,
+  };
+  static Attempt fromJson(Map<String, dynamic> j) => Attempt(
+    day: Day.parse(j['day'] as String),
+    pageId: j['pageId'] as String,
+    k: j['k'] as int,
+    juste: j['juste'] as bool,
+  );
+}
+
+/// The student's own data and what they did in the app.
+abstract class UserRepository {
+  Future<void> load();
+  Future<void> save();
+
+  StudentData get student;
+  Profile get profile => student.profile;
+  List<NotePage> get pages => student.pages;
+  List<QuizItem> quiz(String pageId) => student.quiz[pageId] ?? const [];
+
+  List<Mark> get reports;
+  List<Mark> get checkins;
+  List<Attempt> get attempts;
+
+  /// examId → {J-7, J-1, H-2} → on/off
+  Map<String, Map<String, bool>> get toggles;
+  bool get notif;
+  set notif(bool v);
+  Set<String> get readIds;
+  Set<String> get notifiedIds;
+  Map<String, int> get pageCounts;
+
+  /// pageId → lines as read/corrected by the student ("Mal lu ?").
+  Map<String, List<String?>> get lu;
+
+  /// Copies a captured photo into app storage.
+  Future<String?> storePhoto(String path, String matiere);
+}

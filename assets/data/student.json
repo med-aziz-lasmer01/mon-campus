@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "profile": {"name": "Aziz", "group": "SI2-Gr1"},
+  "revisionPage": "reseaux-ch1-p19",
+  "pages": [
+    {"id": "reseaux-ch1-p19", "matiere": "Services des réseaux", "chap": 1, "p": 19, "photo": "2026-12-02", "schemas": 1,
+     "lignes": [
+       {"n": 6, "txt": "La décision du commutateur est basée sur le port d'entrée et sur l'adresse de destination du message"},
+       {"n": 7, "txt": "Un commutateur LAN gère une table qu'il utilise pour déterminer l'acheminement du trafic."},
+       {"n": 8, "txt": "Si un message entre par le port 1 du commutateur et possède l'adresse de destination EA, le commutateur transfère le trafic en sortie par le port 4"}
+     ]}
+  ],
+  "quiz": {
+    "reseaux-ch1-p19": [
+      {"q": "Kifeh el commutateur ya3ref win yb3ath el trame ?",
+       "attendu": "Ychouf l'adresse de destination w l port elli jet menou, w yb3ath el trame 3al port elli yousel liha.",
+       "cles": ["port", "destination"],
+       "expl": "Behi ! Ama zid hedhi : el commutateur ystaamel table de commutation bech ya3ref anahou port de sortie.",
+       "fr": "Le commutateur décide de transférer une trame en fonction du port d'entrée et de l'adresse de destination : il consulte sa table de commutation qui associe chaque adresse à un port de sortie.",
+       "ekKeys": ["port d'entrée", "destination", "table de commutation"],
+       "corrections": {
+         "table de commutation": "Terme manquant : « table de commutation » — le commutateur consulte sa table qui associe chaque adresse à un port de sortie.",
+         "port d'entrée": "Ajoute le « port d'entrée » : la décision dépend du port d'entrée et de l'adresse de destination."
+       }},
+      {"q": "Chnowa ystaamel el commutateur bech y7added win yemchi el trafic ?",
+       "attendu": "Ystaamel table bech y7added l'acheminement mta3 el trafic.",
+       "cles": ["table"],
+       "expl": "Behi ! El table hiya li t9ollou win yemchi kol message.",
+       "fr": "Un commutateur LAN gère une table qu'il utilise pour déterminer l'acheminement du trafic.",
+       "ekKeys": ["table", "acheminement"],
+       "corrections": {}},
+      {"q": "Message dkhel men port 1, adresse de destination EA — win y5arjou el commutateur ?",
+       "attendu": "Y5arjou men port 4.",
+       "cles": ["port 4"],
+       "expl": "Behi ! El adresse EA t5arjou men port 4, 7asb el table.",
+       "fr": "Si un message entre par le port 1 du commutateur et possède l'adresse de destination EA, le commutateur transfère le trafic en sortie par le port 4.",
+       "ekKeys": ["port 1", "EA", "port 4"],
+       "corrections": {}}
+    ]
+  },
+  "pageCounts": {"Services des réseaux": 1, "Algorithmes II": 0, "Architecture des systèmes": 0}
+}
