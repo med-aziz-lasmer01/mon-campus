@@ -47,8 +47,7 @@ class DocEntry {
       start == null ? null : slotIn(slots) ?? columnOf(start!, end, slots);
 
   int endOr(List<Slot> slots) =>
-      end ??
-      (slotIn(slots) == null ? start! + 90 : slots[slotIn(slots)!].end);
+      end ?? (slotIn(slots) == null ? start! + 90 : slots[slotIn(slots)!].end);
 
   bool overlaps(DocEntry o, List<Slot> slots) =>
       weekday == o.weekday &&
@@ -112,15 +111,54 @@ class DocFile {
 
 String _key(String s) => norm(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-/// Same group, whatever the spacing, the case or a sub-group note such as
-/// "( TP1+TP2)" in the document's header.
-bool sameGroup(String a, String b) {
-  String bare(String s) => _key(
-    s
-        .replaceAll(RegExp(r'\([^)]*\)?'), ' ')
-        .replaceAll(RegExp(r'\bTP\s*\d.*$', caseSensitive: false), ' '),
+/// A level ("SI2") and, when written, a group number in it.
+typedef GroupId = ({String level, int? gr});
+
+/// The groups / levels named in a header. TP sub-groups ("TP1+TP2") are
+/// parts of a group, never another group.
+List<GroupId> groupsIn(String text) {
+  final s = text.toUpperCase().replaceAll(
+    RegExp(r'\bTP\s*\d(\s*[+/,&-]\s*(TP\s*)?\d)*'),
+    ' ',
   );
-  return bare(a) == bare(b);
+  final out = <GroupId>[
+    for (final m in RegExp(
+      r'\b(SI|TIC)\s*[-_ ]?\s*([1-3])(?!\d)'
+      r'(?:\s*[-_./ ]?\s*(?:GROUPE|GRP|GR|G)\s*\.?\s*(\d)(?!\d))?',
+    ).allMatches(s))
+      (level: '${m[1]}${m[2]}', gr: m[3] == null ? null : int.parse(m[3]!)),
+  ];
+  if (out.isEmpty) {
+    // "2ème année SI"
+    for (final m in RegExp(
+      r'\b([1-3])\s*(?:ÈRE|ERE|ÈME|EME|E)?\s*(?:ANNÉE|ANNEE)?\s*(SI|TIC)\b',
+    ).allMatches(s)) {
+      out.add((level: '${m[2]}${m[1]}', gr: null));
+    }
+  }
+  return out;
+}
+
+bool _covers(GroupId doc, GroupId mine) =>
+    doc.level == mine.level &&
+    (doc.gr == null || mine.gr == null || doc.gr == mine.gr);
+
+/// The document concerns the student's group: the same group, or its whole
+/// level ("SI2" for any of its groups). A header naming no group, or a student who has
+/// none yet, is not a mismatch.
+bool sameGroup(String doc, String mine) {
+  final m = groupsIn(mine), d = groupsIn(doc);
+  return m.isEmpty || d.isEmpty || d.any((x) => _covers(x, m.first));
+}
+
+/// The one group of [groups] that [doc] can only mean, else null.
+String? detectedGroup(String doc, List<String> groups) {
+  final d = groupsIn(doc);
+  final hits = [
+    for (final g in groups)
+      if (d.any((x) => _covers(x, groupsIn(g).first))) g,
+  ];
+  return hits.length == 1 ? hits.first : null;
 }
 
 /// Normalised exact match to one of the 26 rooms, else null.
@@ -139,10 +177,7 @@ String? matchRoom(Object? s, List<String> rooms) {
   final r = matchRoom(s, rooms);
   if (r != null) return (room: r, roomText: null);
   final t = _str(s);
-  return (
-    room: null,
-    roomText: t != null && PV.roomText(t) == null ? t : null,
-  );
+  return (room: null, roomText: t != null && PV.roomText(t) == null ? t : null);
 }
 
 String? _str(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -153,11 +188,29 @@ String? _cut(String? s) =>
 String _hm(int m) =>
     '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
+/// "8h30", "08H", "8:30" → "08:30"; anything else is returned unchanged.
+String? clockText(Object? v) {
+  final s = _str(v);
+  if (s == null) return null;
+  final m = RegExp(r'^(\d{1,2})\s*(?:[hH]\s*(\d{2})?|[:.]\s*(\d{2}))$')
+      .firstMatch(s);
+  return m == null ? s : '${m[1]!.padLeft(2, '0')}:${m[2] ?? m[3] ?? '00'}';
+}
+
+/// "14/01/2027" → "2027-01-14"; anything else is returned unchanged.
+String? dateText(Object? v) {
+  final s = _str(v);
+  if (s == null) return null;
+  final m = RegExp(r'^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$').firstMatch(s);
+  return m == null
+      ? s
+      : '${m[3]}-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
+}
+
 /// A time of the teaching day (07:00–20:00), else null.
 int? _time(Object? v) {
-  var s = _str(v);
+  final s = clockText(v);
   if (s == null) return null;
-  if (s.length == 4) s = '0$s'; // "9:00"
   final m = hmOrNull(s);
   return m == null || m < dayStart || m > dayEnd ? null : m;
 }
@@ -216,7 +269,7 @@ DocExam? _exam(Map x, CampusData c, Day today) {
   final (from, to) = academicYear(today);
   final min = today.add(-1);
   String? date;
-  final d = _str(x['date']);
+  final d = dateText(x['date']);
   if (d != null) {
     try {
       final v = Day.parse(d);
@@ -229,7 +282,7 @@ DocExam? _exam(Map x, CampusData c, Day today) {
       date = null;
     }
   }
-  final h = _str(x['heure']);
+  final h = clockText(x['heure']);
   final (:room, :roomText) = roomOf(x['salle'], c.roomIds);
   return DocExam(
     mat: mat,

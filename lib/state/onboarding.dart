@@ -42,13 +42,22 @@ class CourseDraft {
 /// What the documents held, shown as one week grid. In memory only: nothing
 /// is saved before "C'est noté".
 class DocReview {
-  DocReview(this.entries, this.exams, {this.failed = 0, this.group});
+  DocReview(
+    this.entries,
+    this.exams, {
+    this.failed = 0,
+    this.group,
+    this.detected,
+  });
   final List<DocEntry> entries;
   final List<DocExam> exams;
   final int failed; // files not read
 
   /// A group written in a document that is not the student's.
   final String? group;
+
+  /// The group the documents name, when the student has none yet.
+  final String? detected;
 }
 
 /// The exam sheet: an exam of the student's, or ([fills] + [only]) one null
@@ -110,11 +119,12 @@ class ObState {
 extension Onboarding on AppState {
   ProfileDraft get draft => ob!.draft;
 
-  String? get prenomError =>
-      draft.prenom.trim().isEmpty ? null : PV.prenom(draft.prenom);
+  String? get prenomError => PV.prenomOpt(draft.prenom);
+
+  /// Prénom and group are both optional; only a badly written prénom blocks.
   bool get step1Ok =>
-      PV.prenom(draft.prenom) == null &&
-      PV.groupe(draft.groupe, campus.groups) == null;
+      PV.prenomOpt(draft.prenom) == null &&
+      PV.groupeOpt(draft.groupe, campus.groups) == null;
 
   /// Verified entries of the chosen group ("Importer").
   List<ProfileEntry> get importables =>
@@ -214,7 +224,9 @@ extension Onboarding on AppState {
   /// "Plus tard": the step is skipped (§5.1 fallback for the timetable).
   void obLater() {
     final d = draft;
-    if (d.step == 2) {
+    if (d.step == 1) {
+      d.groupe = null; // detected later from the timetable, or in Mes données
+    } else if (d.step == 2) {
       d.skipped = Skipped(timetable: true, exams: d.skipped.exams);
     } else if (d.step == 3) {
       d.skipped = Skipped(timetable: d.skipped.timetable, exams: true);
@@ -501,16 +513,25 @@ extension Onboarding on AppState {
       for (final f in good)
         for (final x in f.exams) (normW(x.mat), x.date, x.time): x,
     };
+    final mine = draft.groupe ?? '';
     final other = good
         .map((f) => f.group)
         .nonNulls
-        .where((g) => !sameGroup(g, draft.groupe ?? ''))
+        .where((g) => !sameGroup(g, mine))
         .firstOrNull;
     final review = DocReview(
       entries,
       exams.values.toList(),
       failed: read.length - good.length,
       group: other,
+      detected: mine.isNotEmpty
+          ? null
+          : good
+                .map((f) => f.group)
+                .nonNulls
+                .map((g) => detectedGroup(g, campus.groups))
+                .nonNulls
+                .firstOrNull,
     );
     if (other != null) {
       o.mismatch = review; // asked once
@@ -577,6 +598,9 @@ extension Onboarding on AppState {
     final r = ob?.review;
     if (r == null) return;
     final slots = campus.slots;
+    if (r.detected != null && (draft.groupe ?? '').isEmpty) {
+      draft.groupe = r.detected;
+    }
     final good = [
       for (final e in r.entries)
         if (e.complete) e,
@@ -584,7 +608,8 @@ extension Onboarding on AppState {
     // the document replaces what the form held at the same times
     draft.timetable.removeWhere((x) {
       final from = startOf(x, slots);
-      final to = hmOrNull(x.end) ?? (x.slot != null ? slots[x.slot!].end : from);
+      final to =
+          hmOrNull(x.end) ?? (x.slot != null ? slots[x.slot!].end : from);
       return good.any(
         (g) =>
             g.weekday == x.weekday &&
@@ -780,8 +805,8 @@ extension Onboarding on AppState {
   /// reschedules the reminders and opens the decision card.
   Future<void> obFinish() async {
     final p = draftProfile;
-    if (PV.prenom(p.prenom) != null ||
-        PV.groupe(p.groupe, campus.groups) != null) {
+    if (PV.prenomOpt(p.prenom) != null ||
+        PV.groupeOpt(p.groupe, campus.groups) != null) {
       return obGoto(1);
     }
     final clean = PV.load(p.toJson(), campus).profile;

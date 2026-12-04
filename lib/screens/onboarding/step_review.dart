@@ -26,6 +26,11 @@ List<Widget> stepReview(AppState app) {
   final head = T.mono(12, w: FontWeight.w600, c: K.muted);
   return [
     const H1(S.maSemaine),
+    if (r.detected != null)
+      Text(
+        Tpl.groupeDetecte(r.detected!),
+        style: T.body(14, w: FontWeight.w600),
+      ),
     if (r.failed > 0)
       Text(Tpl.docEnEchec(r.failed), style: T.body(14, w: FontWeight.w600)),
     SingleChildScrollView(
@@ -63,7 +68,8 @@ List<Widget> stepReview(AppState app) {
                       width: _cellW,
                       child: _cell(app, wd, i, [
                         for (final e in r.entries)
-                          if (e.weekday == wd && e.column(app.campus.slots) == i)
+                          if (e.weekday == wd &&
+                              e.column(app.campus.slots) == i)
                             e,
                       ]),
                     ),
@@ -236,14 +242,16 @@ class MismatchSheet extends StatelessWidget {
   final AppState app;
   @override
   Widget build(BuildContext context) {
-    final q = Tpl.autreGroupe(
-      app.ob!.mismatch!.group!,
-      app.draft.groupe ?? '',
-    );
+    final q = Tpl.autreGroupe(app.ob!.mismatch!.group!, app.draft.groupe ?? '');
     return FormSheet(
       label: q,
       footer: [
-        Btn(S.oui, wide: true, minHeight: 56, onTap: () => app.obMismatch(true)),
+        Btn(
+          S.oui,
+          wide: true,
+          minHeight: 56,
+          onTap: () => app.obMismatch(true),
+        ),
         Row(children: [TextBtn(S.non, onTap: () => app.obMismatch(false))]),
       ],
       children: [Text(q, style: T.title(20, h: 1.2))],

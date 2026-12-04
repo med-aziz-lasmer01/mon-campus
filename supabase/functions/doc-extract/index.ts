@@ -180,13 +180,13 @@ const NOTES = {
 } as const;
 
 const NOTES_INSTRUCTION =
-  "C'est une photo d'une page de cours d'un étudiant tunisien. " +
-  "text : recopie le texte lisible de la photo, sans rien ajouter. " +
+  "C'est un cours d'un étudiant tunisien : la photo d'une page, ou un PDF. " +
+  "text : recopie le texte lisible (4000 caractères au plus), sans rien ajouter. " +
   "questions : 3 questions de révision au plus, uniquement sur ce texte. " +
   "q : la question en Derja tunisienne en lettres latines, les termes techniques en français. " +
   "attendu : la réponse attendue, une phrase courte en français tirée du texte. " +
   "cles : 1 à 2 mots-clés indispensables à la réponse, recopiés exactement du texte (mots courts, sans article). " +
-  "Si la photo est illisible, floue ou sans texte de cours : unreadable = true, text vide, questions vides. N'invente jamais.";
+  "Si le document est illisible, flou ou sans texte de cours : unreadable = true, text vide, questions vides. N'invente jamais.";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("method", 405);
@@ -214,7 +214,8 @@ Deno.serve(async (req) => {
   if (
     typeof path !== "string" || !path.startsWith(`${user.id}/`) || path.includes("..") ||
     (kind !== "auto" && kind !== "timetable" && kind !== "exams" && kind !== "notes") ||
-    typeof group !== "string" || !GROUPS.includes(group) ||
+    // "" = the student has not chosen a group yet
+    typeof group !== "string" || (group !== "" && !GROUPS.includes(group)) ||
     !Array.isArray(rooms) || rooms.length !== 26 || !rooms.every((r) => typeof r === "string") ||
     !Array.isArray(slots) || slots.length !== 6 ||
     !slots.every((s) => Array.isArray(s) && s.length === 2 && s.every((x) => typeof x === "string"))
@@ -252,16 +253,26 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("GEMINI_API_KEY");
   const model = Deno.env.get("GEMINI_MODEL");
   if (!key || !model) return fail("llm");
+  // the app compares the groups itself: the model reads what is written
+  const level = group.split("-")[0];
+  const who = group === ""
+    ? `Le groupe de l'étudiant n'est pas connu : lis tout le document. `
+    : `L'étudiant est dans le groupe ${group} (niveau ${level}). ` +
+      `Un document pour tout le niveau ${level} le concerne. ` +
+      `Si le document couvre plusieurs groupes, lis seulement ce qui concerne ${group} ou tout le niveau ${level}. ` +
+      `S'il porte sur un seul groupe ou niveau, même différent, lis-le en entier. `;
   const base =
-    `Lis UNIQUEMENT ce qui est écrit dans le document, pour le groupe ${group}. ` +
+    `Lis UNIQUEMENT ce qui est écrit dans le document. ` + who +
+    `« TP1 », « TP2 » ou « (TP1+TP2) » sont des sous-groupes de TP, pas un autre groupe : lis aussi leurs séances. ` +
     `Si un champ est illisible ou absent, mets null. Ne devine jamais. ` +
     `Les salles possibles sont: ${(rooms as string[]).join(", ")}. ` +
     `Les créneaux sont: ${(slots as string[][]).map((s) => s.join("–")).join(", ")}.`;
   const instruction = notes ? NOTES_INSTRUCTION : kind !== "auto" ? base : `${base} ` +
-    `Détermine si le document est un emploi du temps ou un calendrier d'examens, et le groupe s'il est écrit. ` +
-    `Lis uniquement le groupe ${group}. ` +
+    `Détermine si le document est un emploi du temps (doc_type = timetable) ou un calendrier d'examens ou de DS (doc_type = exams). ` +
+    `group_detected : le groupe ou niveau écrit dans l'en-tête, recopié tel quel, sinon null. ` +
+    `Pour un calendrier d'examens : une entrée dans exams par épreuve (matiere, date, heure, salle). ` +
     `Recopie le nom de la salle exactement comme il est écrit, même s'il n'est pas dans la liste. ` +
-    `Recopie l'heure de début et de fin exactement (format HH:MM). ` +
+    `Heures au format HH:MM (8h30 → 08:30). ` +
     `Si un champ est illisible : null. Ne devine jamais. ` +
     `weekday : 1 = lundi … 6 = samedi. Date au format YYYY-MM-DD. ` +
     `Si le document n'est ni l'un ni l'autre : doc_type = other, entries et exams vides.`;

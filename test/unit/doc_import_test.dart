@@ -158,7 +158,7 @@ void main() {
         ],
       );
       expect(b.column(campus.slots), 0);
-      for (final bad in ['06:00', '21:00', '9h', null]) {
+      for (final bad in ['06:00', '21:00', 'neuf', null]) {
         final e = one(course(1, bad, 'A'));
         expect([e.start, e.flags], [
           null,
@@ -191,7 +191,7 @@ void main() {
         doc(
           type: 'exams',
           exams: [
-            {'matiere': 'A', 'date': '2026-15-40', 'heure': '9h'},
+            {'matiere': 'A', 'date': '2026-15-40', 'heure': 'neuf'},
             {'matiere': 'B', 'date': '2027-09-02', 'heure': '08:30'},
             {'matiere': 'C', 'date': '2026-11-30', 'salle': 'B12'},
             {'matiere': 'D', 'date': '2026-12-01'},
@@ -274,6 +274,35 @@ void main() {
   });
 
   test('"SI2-Gr1 ( TP1+TP2)" is the group SI2-Gr1', () {
+    for (final header in [
+      'SI2-Gr1 (TP1+TP2)',
+      'SI2 - Gr 1 (TP1 + TP2)',
+      'Emploi du temps SI2-Gr1 TP1/TP2',
+      'SI2',
+      'SI 2',
+      '2ème année SI',
+    ]) {
+      expect(sameGroup(header, 'SI2-Gr1'), isTrue, reason: header);
+    }
+    for (var g = 1; g <= 5; g++) {
+      expect(sameGroup('SI1', 'SI1-Gr$g'), isTrue);
+    }
+    for (final g in ['TIC1-Gr1', 'TIC1-Gr2', 'TIC1-Grp3']) {
+      expect(sameGroup('TIC1', g), isTrue);
+    }
+    expect(sameGroup('TIC2', 'TIC2-Gr1'), isTrue);
+    expect(sameGroup('SI3', 'SI3'), isTrue);
+    expect(sameGroup('TIC3', 'TIC3'), isTrue);
+    expect(sameGroup('SI1', 'SI2-Gr1'), isFalse);
+    expect(sameGroup('TIC2', 'SI2-Gr1'), isFalse);
+    final all = campus.groups;
+    expect(detectedGroup('SI2-Gr1 (TP1+TP2)', all), 'SI2-Gr1');
+    expect(detectedGroup('SI2', all), 'SI2-Gr1');
+    expect(detectedGroup('TIC1-Grp3', all), 'TIC1-Grp3');
+    expect(detectedGroup('SI1', all), isNull);
+    expect(clockText('8h30'), '08:30');
+    expect(clockText('14H'), '14:00');
+    expect(dateText('14/01/2027'), '2027-01-14');
     expect(sameGroup('SI2-Gr1 ( TP1+TP2)', 'SI2-Gr1'), isTrue);
     expect(sameGroup('SI2-Gr1 TP1', 'SI2-Gr1'), isTrue);
     expect(sameGroup('SI1-Gr2 ( TP1+TP2)', 'SI2-Gr1'), isFalse);

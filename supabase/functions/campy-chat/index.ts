@@ -19,7 +19,8 @@ const SYSTEM = [
   "kind=campus : tout fait du campus (salle, heure, date, examen, cours, annonce, nombre) vient UNIQUEMENT des faits fournis ; cite leurs id.",
   "text est du texte brut : aucun Markdown (pas d'astérisques).",
   "N'écris JAMAIS un id de fait dans text (les id vont seulement dans fact_ids).",
-  "kind=general : aide aux études (expliquer une notion, méthode de révision, plan de travail, motivation), sans AUCUN fait du campus : aucune salle, heure, date ni examen.",
+  "kind=general : aide aux études (expliquer une notion, plan de travail, motivation), sans AUCUN fait du campus : aucune salle, heure, date ni examen.",
+  "Ne donne JAMAIS de méthode pour mémoriser, apprendre ou réviser (par cœur, Pomodoro, répétition espacée, fiches, Feynman…). Si l'étudiant le demande, propose-lui d'envoyer sa page de cours avec le bouton « + » : tu lui poseras des questions dessus.",
   "kind=refuse : hors études et hors campus (sport, politique, santé, triche) : refuse gentiment en une phrase et propose une aide d'études.",
   "Ne traduis JAMAIS les noms de salles ni de matières : recopie-les exactement comme dans les faits. Heures au format HH:MM avec les chiffres 0-9. Donne le terme français entre parenthèses pour le vocabulaire d'examen. N'invente jamais.",
   "Champs : lang = langue de ta réponse (aeb-Latn pour la Derja en lettres latines, fr, en, ar, sinon son code) ; suggest = au plus 3 questions courtes (40 caractères maximum) dans la même langue ; action = {type: go_room, value: nom exact d'une salle libre citée} ou {type: open_screen, value: cours | salles | annonces} ou {type: none, value: \"\"}.",
@@ -68,7 +69,8 @@ function parseInput(b: unknown): Input | null {
     turns.push({ role, text });
   }
   if (turns[turns.length - 1].role !== "student") return null;
-  if (typeof group !== "string" || !GROUPS.includes(group)) return null;
+  // "" = the student has not chosen a group yet
+  if (typeof group !== "string" || (group !== "" && !GROUPS.includes(group))) return null;
   if (typeof now !== "string" || now.length > 40 || Number.isNaN(Date.parse(now))) return null;
   if (!Array.isArray(facts) || facts.length > 60) return null;
   const out: Fact[] = [];

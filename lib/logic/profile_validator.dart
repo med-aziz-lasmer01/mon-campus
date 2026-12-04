@@ -74,6 +74,13 @@ abstract final class PV {
   static String? groupe(String? g, List<String> groups) =>
       g != null && groups.contains(g) ? null : S.errGroupe;
 
+  /// The prénom may be left empty.
+  static String? prenomOpt(String v) => v.trim().isEmpty ? null : prenom(v);
+
+  /// The group may be chosen later ("" = none yet).
+  static String? groupeOpt(String? g, List<String> groups) =>
+      g == null || g.isEmpty ? null : groupe(g, groups);
+
   static String? _text(String? v, int max, String empty, String long) {
     final t = (v ?? '').trim();
     if (t.isEmpty) return empty;
@@ -201,10 +208,10 @@ abstract final class PV {
     CampusData c,
   ) {
     final prenom = j['prenom'], groupe = j['groupe'];
-    if (prenom is! String || PV.prenom(prenom) != null) {
+    if (prenom is! String || PV.prenomOpt(prenom) != null) {
       throw const FormatException('prenom');
     }
-    if (groupe is! String || PV.groupe(groupe, c.groups) != null) {
+    if (groupe is! String || PV.groupeOpt(groupe, c.groups) != null) {
       throw const FormatException('groupe');
     }
     final dropped = <String>[];
