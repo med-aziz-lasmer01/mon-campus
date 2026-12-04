@@ -72,7 +72,7 @@ class ObState {
   ExamDraft? exam;
   bool erase = false, eraseCloud = false;
 
-  /// Document import: the source sheet ('timetable' | 'exams'), busy, last
+  /// Document import: the open sheet ('timetable' | 'exams'), busy, last
   /// message, and the rows read that do not fit the form yet.
   String? docKind;
   bool docBusy = false;
@@ -373,20 +373,27 @@ extension Onboarding on AppState {
   /// "Importer mon document": needs the network and the cloud config.
   bool get canImportDoc => docs.active && docSource != null;
 
+  /// "IMPORTER MON DOCUMENT" → the sheet (one choice: GALERIE).
   void obDocSheet(String kind) {
     if (!canImportDoc) return;
     ob!.docKind = kind;
     _render();
   }
 
-  /// PDF / Photo / Capture d'écran → saved locally → uploaded → read by
-  /// doc-extract → validated → pre-fills the form. Nothing reaches the
-  /// profile before "C'est noté".
-  Future<void> obDocPick(String how) async {
+  /// "GALERIE" in the sheet: closes it and imports from the photo library.
+  Future<void> obDocGallery() async {
+    final kind = ob?.docKind;
+    if (kind == null) return;
+    ob!.docKind = null;
+    await obImportDoc(kind);
+  }
+
+  /// The photo library (gallery only: no camera, no PDF) → saved
+  /// locally → uploaded → read by doc-extract → validated → pre-fills the
+  /// form. Nothing reaches the profile before "C'est noté".
+  Future<void> obImportDoc(String kind) async {
     final o = ob;
-    final kind = o?.docKind;
-    if (o == null || kind == null) return;
-    o.docKind = null;
+    if (o == null || !canImportDoc || o.docBusy) return;
     o.docMsg = null;
     _render();
     final src = docSource;
@@ -396,7 +403,7 @@ extension Onboarding on AppState {
     }
     PickedDoc? doc;
     try {
-      doc = await src.pick(how);
+      doc = await src.pick();
     } catch (e) {
       debugPrint('document: $e');
     }

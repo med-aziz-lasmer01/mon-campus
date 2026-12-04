@@ -68,7 +68,8 @@ void main() {
     '"kifeh net3allem java?" → general reply: "Campy IA", no tool',
     () async {
       final (app, llm) = await appWith(
-        (_) => rep('general', 'Ebda b les bases w a3mel exercices kol nhar.', []),
+        (_) =>
+            rep('general', 'Ebda b les bases w a3mel exercices kol nhar.', []),
       );
       app.ask('kifeh net3allem java?');
       await idle();

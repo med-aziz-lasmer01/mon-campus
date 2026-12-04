@@ -153,11 +153,9 @@ abstract final class S {
   static const restaure = 'Restauré depuis le cloud';
   static const cloudInjoignable = "Cloud injoignable — rien n'a changé";
   static const cloudEfface = 'Copie du cloud effacée';
+  static const galerie = 'GALERIE';
   static const importerDoc = 'Importer mon document';
   static const saisirMain = 'Saisir à la main';
-  static const docPdf = 'PDF';
-  static const docPhoto = 'Photo';
-  static const docCapture = "Capture d'écran";
   static const docReseau = 'Il faut du réseau pour lire un document';
   static const docQuota = "Limite atteinte pour aujourd'hui — saisis à la main";
   static const docIllisible =

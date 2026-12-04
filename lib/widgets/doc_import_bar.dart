@@ -8,7 +8,8 @@ import 'basics.dart';
 import 'campy_bits.dart';
 import 'form_bits.dart';
 
-/// "Importer mon document" (+ its state) for the Cours / Examens steps.
+/// "Importer mon document" (+ its state) for the Cours / Examens steps:
+/// it opens the sheet below (one choice: GALERIE).
 class DocImportBar extends StatelessWidget {
   const DocImportBar(this.app, this.kind, {super.key});
   final AppState app;
@@ -53,13 +54,15 @@ class DocImportBar extends StatelessWidget {
   }
 }
 
-/// The source of the document: PDF · Photo · Capture d'écran.
+/// "Importer mon document": ONE source, the photo library. Pull it down by
+/// its handle, or "Annuler", to close it.
 class DocSheet extends StatelessWidget {
   const DocSheet(this.app, {super.key});
   final AppState app;
   @override
   Widget build(BuildContext context) => FormSheet(
     label: S.importerDoc,
+    onDismiss: app.obCloseSheet,
     footer: [
       Row(children: [TextBtn(S.annuler, onTap: app.obCloseSheet)]),
     ],
@@ -68,18 +71,13 @@ class DocSheet extends StatelessWidget {
         header: true,
         child: Text(S.importerDoc, style: T.title(20, h: 1.2)),
       ),
-      for (final (how, label) in const [
-        ('pdf', S.docPdf),
-        ('photo', S.docPhoto),
-        ('screenshot', S.docCapture),
-      ])
-        Btn(
-          label,
-          kind: BtnKind.sec,
-          wide: true,
-          minHeight: 56,
-          onTap: () => app.obDocPick(how),
-        ),
+      Btn(
+        S.galerie,
+        kind: BtnKind.sec,
+        wide: true,
+        minHeight: 56,
+        onTap: app.obDocGallery,
+      ),
     ],
   );
 }

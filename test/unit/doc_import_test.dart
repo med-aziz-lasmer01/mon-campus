@@ -42,9 +42,12 @@ class FakeDocs implements DocExtractor {
 }
 
 class FakeSource implements DocSource {
+  int picks = 0;
   @override
-  Future<PickedDoc?> pick(String how) async =>
-      (path: 'edt.pdf', ext: 'pdf', mime: 'application/pdf');
+  Future<PickedDoc?> pick() async {
+    picks++;
+    return (path: 'edt.jpg', ext: 'jpg', mime: 'image/jpeg');
+  }
 }
 
 Map<String, dynamic> edt(List<Map<String, dynamic>> entries) => {
@@ -69,7 +72,8 @@ Future<AppState> atCours(FakeDocs docs, {String groupe = 'SI2-Gr1'}) async {
 Future<void> importDoc(AppState app, String kind) async {
   app.obDocSheet(kind);
   expect(app.ob!.docKind, kind);
-  await app.obDocPick('pdf');
+  await app.obDocGallery(); // the sheet's only choice
+  expect(app.ob!.sheetOpen, isFalse);
 }
 
 void main() {

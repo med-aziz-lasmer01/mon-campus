@@ -227,14 +227,19 @@ class FormSheet extends StatelessWidget {
     required this.label,
     required this.children,
     this.footer = const [],
+    this.onDismiss,
   });
   final String label;
   final List<Widget> children, footer;
+
+  /// Pulling the sheet down (by its handle or anywhere that does not scroll)
+  /// past 64 px, or flinging it down, calls this.
+  final VoidCallback? onDismiss;
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final room = mq.size.height - mq.viewInsets.bottom - mq.padding.top;
-    return ConstrainedBox(
+    final sheet = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: room * .85),
       child: SheetBox(
         label: label,
@@ -259,7 +264,44 @@ class FormSheet extends StatelessWidget {
         ),
       ),
     );
+    return onDismiss == null
+        ? sheet
+        : DragDismiss(onDismiss: onDismiss!, child: sheet);
   }
+}
+
+/// Follows the finger downwards; dismisses past [distance] or on a fling.
+class DragDismiss extends StatefulWidget {
+  const DragDismiss({
+    super.key,
+    required this.onDismiss,
+    required this.child,
+    this.distance = 64,
+  });
+  final VoidCallback onDismiss;
+  final Widget child;
+  final double distance;
+  @override
+  State<DragDismiss> createState() => _DragDismissState();
+}
+
+class _DragDismissState extends State<DragDismiss> {
+  double _dy = 0;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onVerticalDragUpdate: (d) =>
+        setState(() => _dy = (_dy + d.delta.dy).clamp(0, double.infinity)),
+    onVerticalDragEnd: (d) {
+      if (_dy > widget.distance || (d.primaryVelocity ?? 0) > 700) {
+        widget.onDismiss();
+      } else {
+        setState(() => _dy = 0);
+      }
+    },
+    onVerticalDragCancel: () => setState(() => _dy = 0),
+    child: Transform.translate(offset: Offset(0, _dy), child: widget.child),
+  );
 }
 
 /// Dashed slate line (À CONFIRMER field to complete, conflicts, drops).
