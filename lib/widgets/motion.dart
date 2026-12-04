@@ -47,6 +47,10 @@ class Enter extends StatefulWidget {
   final Curve curve;
   final bool always;
 
+  /// Entrance animations started so far (tests: they replay per screen).
+  @visibleForTesting
+  static int debugStarts = 0;
+
   @override
   State<Enter> createState() => _EnterState();
 }
@@ -68,7 +72,10 @@ class _EnterState extends State<Enter> with SingleTickerProviderStateMixin {
         : Motion.playOf(context);
     if (!play) {
       _c.value = 1;
-    } else if (widget.delay == Duration.zero) {
+      return;
+    }
+    Enter.debugStarts++;
+    if (widget.delay == Duration.zero) {
       _c.forward();
     } else {
       Future.delayed(widget.delay, () {

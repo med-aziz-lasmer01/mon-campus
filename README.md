@@ -180,6 +180,10 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
 ---
 
+## Demo
+
+Before the demo, on the phone: Settings › Developer options › Window/Transition/Animator scale = 1x, battery saver OFF. With animations disabled by the system, the app intentionally shows no motion.
+
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
 The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". **Today, Friday 4 December, there is no Friday timetable, so the home screen has no decision.**
