@@ -32,6 +32,17 @@ void main() {
     'any news?': 'annonces',
     'where can I study?': 'salles',
     'my schedule tomorrow': 'cours',
+    // French and English
+    'where can I study now?': 'salles',
+    'when is my next exam?': 'examens',
+    'what do I have tomorrow?': 'cours',
+    'salle libre maintenant ?': 'salles',
+    'prochain examen ?': 'examens',
+    "où est la salle libre ?": 'salles',
+    'is there an empty classroom?': 'salles',
+    'when is my next lecture?': 'cours',
+    "qu'est-ce que j'ai demain ?": 'cours',
+    'une nouvelle annonce ?': 'annonces',
     // not recognised → Campy IA
     'chkoun ynajem y3awenni fil revision?': 'none',
     'chnowa a9rab 7aja lazemni nhadharlha?': 'none',

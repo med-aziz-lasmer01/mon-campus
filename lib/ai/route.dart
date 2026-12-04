@@ -1,10 +1,10 @@
 import 'grading.dart';
 
-/// Keyword routes (normalised, no accents). A keyword of ≥ 4 chars also
-/// matches as a prefix of a token. Strong keywords count 2, weak keywords
-/// (incl. English and the context words 3andi / lyoum / ghodwa / info) 1,
-/// the place/time words taw / win / wyn 0.5 (never decide alone against
-/// another keyword). Order = tie-break priority.
+/// Keyword routes (normalised, no accents; Derja, French, English). A keyword
+/// of ≥ 4 chars also matches as a prefix of a token. Strong keywords count 2,
+/// weak keywords (incl. the context words 3andi / lyoum / ghodwa / info) 1,
+/// the place/time words taw / win / wyn / where / où 0.5 (never decide alone
+/// against another keyword). Order = tie-break priority.
 const routes =
     <(String, {List<String> strong, List<String> weak, List<String> ctx})>[
       (
@@ -47,20 +47,22 @@ const routes =
           'reviser', //
           'nrajja3', 'wein', 'wen', 'naqra', 'blassa', 'amphi', 'labo',
           // English
-          'room', 'rooms', 'free', 'available', 'where', 'study',
+          'room', 'rooms', 'classroom', 'free', 'empty', 'available', 'study',
         ],
-        ctx: ['win', 'wyn', 'taw'],
+        ctx: ['win', 'wyn', 'taw', 'where', 'ou'],
       ),
       (
         'cours',
-        strong: ['cours', 'seance', 'emploi', 'jadwel'],
+        strong: [
+          'cours', 'seance', 'emploi', 'jadwel', //
+          'class', 'lecture', 'schedule', 'timetable',
+        ],
         weak: [
-          'aujourd', 'planning', 'prochain', //
+          'aujourd', 'demain', 'planning', 'prochain', //
           // context
           '3andi', 'lyoum', 'ghodwa',
           // English
-          'today', 'tomorrow', 'schedule', 'timetable', 'class', 'classes',
-          'lesson',
+          'today', 'tomorrow', 'lesson',
         ],
         ctx: [],
       ),
@@ -68,7 +70,7 @@ const routes =
         'annonces',
         strong: ['annonce', 'jdid', 'jdida'],
         weak: [
-          'annonces', 'infos', 'nouveaute', //
+          'annonces', 'infos', 'nouveaute', 'nouvelle', //
           // context
           'info',
           // English
@@ -78,7 +80,12 @@ const routes =
       ),
     ];
 
-bool _hit(String t, String k) => t == k || (k.length >= 4 && t.startsWith(k));
+bool _hit(String t, String k) =>
+    t == k ||
+    (k.length >= 4 &&
+        t.startsWith(k) &&
+        // a classroom is a place, not a class
+        !(k == 'class' && t.startsWith('classroom')));
 
 /// Weighted scoring: each token scores 2 for a strong keyword of the route,
 /// else 1 for a weak one, else 0.5 for a context word. The highest total
