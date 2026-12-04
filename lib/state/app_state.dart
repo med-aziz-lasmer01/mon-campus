@@ -134,7 +134,48 @@ class AppState extends ChangeNotifier {
     checkins: user.checkins,
     userOcc: merged.userOcc,
     releves: user.releves,
+    crowd: crowd,
   );
+
+  /// Other students' relevés of the current slot (cloud, refreshed every
+  /// 2 min while Maintenant or Salles is on screen).
+  List<Releve> crowd = const [];
+  DateTime? _crowdAt;
+  Timer? _crowdTimer;
+
+  Future<void> refreshCrowd({bool force = false}) async {
+    final uid = cloud.uid;
+    if (!cloud.enabled || uid == null) return;
+    if (!const {2, 3, 5, 9}.contains(screen)) return;
+    final at = clock.now();
+    if (!force &&
+        _crowdAt != null &&
+        at.difference(_crowdAt!) < const Duration(minutes: 2)) {
+      return;
+    }
+    final s = slotAt(campus.slots, now.min);
+    if (s == null) return;
+    _crowdAt = at;
+    try {
+      final rows = await cloud.relevesOf(today.iso, s);
+      crowd = [
+        for (final r in rows)
+          if (r['owner'] != uid && campus.roomIds.contains(r['room']))
+            Releve(
+              r['room'] as String,
+              Day.parse(r['day'] as String),
+              r['slot'] as int,
+              r['state'] == 'free',
+              Wall.parseIso(r['at'] as String).min,
+              id: r['local_id'] as String?,
+            ),
+      ];
+      notifyListeners();
+    } catch (e) {
+      debugPrint('relevés partagés: $e');
+    }
+  }
+
   StudentDay get sday => StudentDay(
     campus,
     profile.group,
@@ -186,11 +227,15 @@ class AppState extends ChangeNotifier {
     final t = now, s = st, sv = s.surveyFor(t);
     final svt = sv == null ? '' : F.hm(sv.at.min);
     if (s.releveConflict(n, t)) return AC(L.acReleveConflit);
+    if (s.crowdConflict(n, t)) return AC(L.acCrowdConflit);
     switch (s.status(n, t)) {
       case RoomStatus.ok:
         if (s.okSource(n, t) == OkSource.timetable) return Tpl.libreEdt;
         if (s.okSource(n, t) == OkSource.releve) {
           return Tpl.releveParToi(F.hm(s.releveFor(n, t)!.min));
+        }
+        if (s.okSource(n, t) == OkSource.crowd) {
+          return Tpl.releveEtudiant(F.hm(s.crowdUsed(n, t)!.min));
         }
         if (s.freeUntil(n, t) == campus.slots.last.end) {
           return Tpl.libreTout(F.jourFull(t.day), svt);
@@ -199,6 +244,8 @@ class AppState extends ChangeNotifier {
         return Tpl.libreReleve(svt);
       case RoomStatus.occ when s.occByReleve(n, t):
         return Tpl.releveOcc(F.hm(s.releveFor(n, t)!.min));
+      case RoomStatus.occ when s.occByCrowd(n, t):
+        return Tpl.releveEtudiantOcc(F.hm(s.crowdUsed(n, t)!.min));
       case RoomStatus.occ when s.occByUser(n, t):
         return Tpl.occUser;
       case RoomStatus.me:
@@ -390,6 +437,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterLoad() async {
     unawaited(outbox.start());
+    if (cloud.enabled) {
+      _crowdTimer = Timer.periodic(
+        const Duration(minutes: 2),
+        (_) => unawaited(refreshCrowd(force: true)),
+      );
+    }
     try {
       await reminders.init();
       await reminders.requestPermission();
@@ -445,6 +498,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     outbox.dispose();
+    _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
     _toastTimer?.cancel();
@@ -496,6 +550,7 @@ class AppState extends ChangeNotifier {
     }
     _consumeModeHit();
     notifyListeners();
+    if (const {2, 3, 5, 9}.contains(n)) unawaited(refreshCrowd());
   }
 
   /// Bottom nav / data-go.
@@ -658,9 +713,15 @@ class AppState extends ChangeNotifier {
   void releve(String room, bool free) {
     final s = slotAt(campus.slots, now.min);
     if (s == null) return;
+    // one relevé per room / day / slot: a change updates the same row
+    final prev = user.releves
+        .where((r) => r.room == room && r.day == today && r.slot == s)
+        .firstOrNull;
     user.releves
       ..removeWhere((r) => r.room == room && r.day == today && r.slot == s)
-      ..add(Releve(room, today, s, free, now.min, id: newLocalId()));
+      ..add(
+        Releve(room, today, s, free, now.min, id: prev?.id ?? newLocalId()),
+      );
     final r = user.releves.last;
     outbox.add(CloudTables.releves, {
       'local_id': r.id,

@@ -62,7 +62,8 @@ class Releve {
 
 /// Why a room is "ok": proven by a survey of this slot, by a relevé of the
 /// student in this slot, or by complete timetables.
-enum OkSource { survey, releve, timetable }
+/// ([crowd] = another student's relevé, shared through the cloud.)
+enum OkSource { survey, releve, crowd, timetable }
 
 class StatusEngine {
   StatusEngine(
@@ -71,7 +72,51 @@ class StatusEngine {
     this.checkins = const [],
     this.userOcc = const [],
     this.releves = const [],
+    this.crowd = const [],
   });
+
+  /// Other students' relevés of today (cloud, read-only). Same strict rule:
+  /// only the current slot counts; verified data and your own relevé win.
+  final List<Releve> crowd;
+
+  /// Other students' relevés of [room] in the slot of [t].
+  List<Releve> crowdFor(String room, Wall t) {
+    final s = slotAt(slots, t.min);
+    if (s == null) return const [];
+    return [
+      for (final r in crowd)
+        if (r.room == room && r.day == t.day && r.slot == s) r,
+    ];
+  }
+
+  /// Students disagree (free and occupied in the same slot): never
+  /// recommended, shown "[À CONFIRMER · relevés contradictoires]".
+  bool crowdConflict(String room, Wall t) {
+    if (releveFor(room, t) != null) return false; // your own relevé wins
+    final c = crowdFor(room, t);
+    return c.any((r) => r.free) && c.any((r) => !r.free);
+  }
+
+  /// The latest crowd relevé of [room] this slot (no own relevé, no
+  /// disagreement), or null.
+  Releve? crowdUsed(String room, Wall t) {
+    if (releveFor(room, t) != null || crowdConflict(room, t)) return null;
+    final c = crowdFor(room, t);
+    if (c.isEmpty) return null;
+    return c.reduce((a, b) => b.min >= a.min ? b : a);
+  }
+
+  /// Occupied only because of other students' relevés.
+  bool occByCrowd(String room, Wall t) {
+    final s = slotAt(slots, t.min);
+    final c = crowdUsed(room, t);
+    return s != null &&
+        c != null &&
+        !c.free &&
+        !_verifiedOcc(room, t, s) &&
+        !_verifiedFree(room, t);
+  }
+
   final CampusData campus;
   final List<Mark> reports, checkins;
 
@@ -163,6 +208,13 @@ class StatusEngine {
       if (!r.free) return null;
       if (!releveConflict(room, t)) return OkSource.releve;
     }
+    if (crowdConflict(room, t)) return null;
+    final c = crowdUsed(room, t);
+    final s = slotAt(slots, t.min);
+    if (c != null && s != null) {
+      if (!c.free || _verifiedOcc(room, t, s)) return null;
+      return OkSource.crowd;
+    }
     if (campus.timetablesComplete[t.day.weekday] == true) {
       return OkSource.timetable;
     }
@@ -178,8 +230,12 @@ class StatusEngine {
     final r = releveFor(room, t);
     if (_verifiedOcc(room, t, s) ||
         (_userAt(room, t.day.weekday, s) && !(r?.free ?? false)) ||
-        (r != null && !r.free && !_verifiedFree(room, t))) {
+        (r != null && !r.free && !_verifiedFree(room, t)) ||
+        occByCrowd(room, t)) {
       return RoomStatus.occ;
+    }
+    if (crowdConflict(room, t) && !_verifiedFree(room, t)) {
+      return RoomStatus.nv; // students disagree: not recommended
     }
     final ok = okSource(room, t);
     if (ok != null && bookingNext(room, t) != null) return RoomStatus.soon;
@@ -205,7 +261,8 @@ class StatusEngine {
   int? freeUntil(String room, Wall t) {
     final v = surveyFor(t)?.freeUntil[room];
     if (v != null) return v;
-    if (okSource(room, t) == OkSource.releve) {
+    final src = okSource(room, t);
+    if (src == OkSource.releve || src == OkSource.crowd) {
       return slots[slotAt(slots, t.min)!].end;
     }
     return null;

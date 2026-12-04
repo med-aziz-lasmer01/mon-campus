@@ -43,7 +43,11 @@ class CloudOutbox extends ChangeNotifier {
   Timer? _retry;
   StreamSubscription<bool>? _sub;
 
-  bool get enabled => cloud.enabled;
+  bool get enabled => cloud.enabled && !_dead;
+  bool _dead = false;
+  void _notify() {
+    if (!_dead) notifyListeners();
+  }
   int get pending => _queue.length;
 
   Future<void> load() async {
@@ -96,7 +100,7 @@ class CloudOutbox extends ChangeNotifier {
   Future<void> connect() async {
     if (!enabled || cloud.uid != null) return;
     await cloud.signIn();
-    notifyListeners();
+    _notify();
   }
 
   /// Queues a row (and optionally a file to upload first). [file] =
@@ -124,7 +128,7 @@ class CloudOutbox extends ChangeNotifier {
         },
     });
     unawaited(_persist().then((_) => flush()));
-    notifyListeners();
+    _notify();
   }
 
   /// Uploads the queue in order. Stops at the first failure and retries
@@ -175,7 +179,7 @@ class CloudOutbox extends ChangeNotifier {
       );
     } finally {
       _busy = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -192,7 +196,7 @@ class CloudOutbox extends ChangeNotifier {
       }
     }
     await _persist();
-    notifyListeners();
+    _notify();
     return out;
   }
 
@@ -210,11 +214,12 @@ class CloudOutbox extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.remove(syncKey);
     await _persist();
-    notifyListeners();
+    _notify();
   }
 
   @override
   void dispose() {
+    _dead = true;
     _retry?.cancel();
     _sub?.cancel();
     super.dispose();

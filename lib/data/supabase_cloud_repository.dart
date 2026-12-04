@@ -93,6 +93,16 @@ class SupabaseCloudRepository implements CloudRepository {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> relevesOf(String day, int slot) async =>
+      List<Map<String, dynamic>>.from(
+        await client
+            .from(CloudTables.releves)
+            .select()
+            .eq('day', day)
+            .eq('slot', slot),
+      );
+
+  @override
   Stream<bool> get online => Connectivity().onConnectivityChanged.map(
     (r) => r.any((x) => x != ConnectivityResult.none),
   );

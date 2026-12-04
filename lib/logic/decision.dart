@@ -143,6 +143,7 @@ class DecisionEngine {
         checkins: status.checkins,
         userOcc: status.userOcc,
         releves: status.releves,
+        crowd: status.crowd,
       ),
       ff,
     );
@@ -184,7 +185,9 @@ class DecisionEngine {
           ? 0
           : st.okSource(r, ff) == OkSource.releve
           ? 1
-          : 2;
+          : st.okSource(r, ff) == OkSource.crowd
+          ? 2
+          : 3;
       final ri = rank.indexOf(r);
       return eod * 1000000 +
           verified * 100000 +

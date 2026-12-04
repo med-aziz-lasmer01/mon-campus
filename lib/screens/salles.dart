@@ -282,6 +282,10 @@ class RoomSheet extends StatelessWidget {
     final rel = st.releveFor(n, t);
     final relT = rel == null ? '' : F.hm(rel.min);
     final (String head, String body) = switch (s) {
+      RoomStatus.ok when st.okSource(n, t) == OkSource.crowd => (
+        Tpl.sheetEtudiant(F.hm(st.crowdUsed(n, t)!.min)),
+        Tpl.releveEtudiant(F.hm(st.crowdUsed(n, t)!.min)),
+      ),
       RoomStatus.ok when st.okSource(n, t) == OkSource.releve => (
         Tpl.sheetReleve(relT),
         Tpl.releveParToi(relT),
@@ -308,6 +312,10 @@ class RoomSheet extends StatelessWidget {
         final at = F.hm(slots[b.slot].start);
         return (Tpl.sheetSoon(at), Tpl.soonBody(at, '${b.mat}, ${b.group}'));
       }(),
+      RoomStatus.occ when st.occByCrowd(n, t) => (
+        Tpl.sheetEtudiantOcc(F.hm(st.crowdUsed(n, t)!.min)),
+        Tpl.releveEtudiantOcc(F.hm(st.crowdUsed(n, t)!.min)),
+      ),
       RoomStatus.occ when st.occByReleve(n, t) => (
         Tpl.sheetReleveOcc(relT),
         Tpl.releveOcc(relT),
@@ -357,6 +365,8 @@ class RoomSheet extends StatelessWidget {
           Text(body, style: T.body(16)),
           if (st.releveConflict(n, t))
             Tx(AC(L.acReleveConflit), style: T.body(14)),
+          if (st.crowdConflict(n, t))
+            Tx(AC(L.acCrowdConflit), style: T.body(14)),
           // relevé: the current slot only
           if (slotAt(slots, t.min) != null)
             Semantics(

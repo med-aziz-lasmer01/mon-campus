@@ -45,6 +45,10 @@ abstract class CloudRepository {
   /// Deletes the student's rows and stored files.
   Future<void> eraseAll();
 
+  /// Every student's relevés of [day] (YYYY-MM-DD) in [slot] (shared read
+  /// policy: today only).
+  Future<List<Map<String, dynamic>>> relevesOf(String day, int slot);
+
   /// Connectivity changes (true = online).
   Stream<bool> get online;
 }
@@ -69,6 +73,9 @@ class NoCloud implements CloudRepository {
   Future<List<Map<String, dynamic>>> rows(String table) async => const [];
   @override
   Future<void> eraseAll() async {}
+  @override
+  Future<List<Map<String, dynamic>>> relevesOf(String day, int slot) async =>
+      const [];
   @override
   Stream<bool> get online => const Stream.empty();
 }

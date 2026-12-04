@@ -77,6 +77,18 @@ class FakeCloud implements CloudRepository {
     files.clear();
   }
 
+  /// Rows of other students, visible through the shared read policy.
+  final shared = <Map<String, dynamic>>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> relevesOf(String day, int slot) async {
+    _check();
+    return [
+      for (final r in [...?tables[CloudTables.releves]?.values, ...shared])
+        if (r['day'] == day && r['slot'] == slot) r,
+    ];
+  }
+
   @override
   Stream<bool> get online => _net.stream;
 }
