@@ -46,6 +46,15 @@ List<Widget> stepNote(AppState app) {
     for (final r in dropped.entries) DashLine(Tpl.ignorees(r.value, r.key)),
     if (o.editing) ...[
       Label(S.mesDonnees),
+      Text(app.cloudLine, style: T.mono(14, w: FontWeight.w600, h: 1.4)),
+      if (app.outbox.enabled)
+        Wrap(
+          spacing: 16,
+          children: [
+            TextBtn(S.restaurer, onTap: app.cloudRestore),
+            TextBtn(S.effacerCloud, onTap: app.obEraseCloud),
+          ],
+        ),
       Row(
         spacing: 8,
         children: [
@@ -80,15 +89,25 @@ Widget footerNote(AppState app) => Column(
 
 /// "Effacer mes données" confirmation.
 class EraseSheet extends StatelessWidget {
-  const EraseSheet(this.app, {super.key});
+  const EraseSheet(this.app, {super.key, this.cloud = false});
   final AppState app;
+
+  /// "Effacer mes données du cloud" (the server copy only).
+  final bool cloud;
   @override
   Widget build(BuildContext context) => FormSheet(
-    label: S.effacerDonnees,
+    label: cloud ? S.effacerCloud : S.effacerDonnees,
     footer: [
-      Btn(S.effacer, wide: true, minHeight: 56, onTap: app.obEraseConfirm),
+      Btn(
+        S.effacer,
+        wide: true,
+        minHeight: 56,
+        onTap: cloud ? app.obEraseCloudConfirm : app.obEraseConfirm,
+      ),
       Row(children: [TextBtn(S.annuler, onTap: app.obCloseSheet)]),
     ],
-    children: [Text(S.effacerQ, style: T.title(20, h: 1.2))],
+    children: [
+      Text(cloud ? S.effacerCloudQ : S.effacerQ, style: T.title(20, h: 1.2)),
+    ],
   );
 }

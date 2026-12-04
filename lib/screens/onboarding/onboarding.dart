@@ -35,6 +35,8 @@ class OnboardingScreen extends StatelessWidget {
         ? ExamSheet(app)
         : o.erase
         ? EraseSheet(app)
+        : o.eraseCloud
+        ? EraseSheet(app, cloud: true)
         : null;
     return Scr(
       top: [

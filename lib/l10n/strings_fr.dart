@@ -143,6 +143,14 @@ abstract final class S {
   static const libreMaintenant = 'Libre maintenant';
   static const occupee = 'Occupée';
   static const releveLabel = 'Relevé de ce créneau';
+  static const cloudOff = 'Cloud désactivé';
+  static const restaurer = 'Restaurer depuis le cloud';
+  static const effacerCloud = 'Effacer mes données du cloud';
+  static const effacerCloudQ =
+      'Effacer ta copie dans le cloud ? Les données de ce téléphone restent.';
+  static const restaure = 'Restauré depuis le cloud';
+  static const cloudInjoignable = "Cloud injoignable — rien n'a changé";
+  static const cloudEfface = 'Copie du cloud effacée';
   static const photoPerdue = 'Photo perdue — reprends la photo';
 
   // Splash / store only

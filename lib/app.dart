@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'ai/ai_client.dart';
 import 'data/campus_repository.dart';
+import 'data/cloud_repository.dart';
 import 'data/photo_source.dart';
 import 'data/profile_repository.dart';
 import 'data/sync.dart';
@@ -29,7 +30,9 @@ class App extends StatefulWidget {
     this.sync,
     this.photos,
     this.state,
+    this.cloud = const NoCloud(),
   });
+  final CloudRepository cloud;
   final CampusRepository campus;
   final UserRepository user;
   final ProfileRepository profiles;
@@ -58,6 +61,7 @@ class _AppState extends State<App> {
         reminders: widget.reminders,
         sync: widget.sync,
         photos: widget.photos,
+        cloud: widget.cloud,
       )..init());
 
   @override

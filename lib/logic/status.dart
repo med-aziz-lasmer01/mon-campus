@@ -28,13 +28,17 @@ class Mark {
 /// A relevé made on site by the student: free or occupied, valid only for
 /// the day and slot in which it was made (the same rule as surveys).
 class Releve {
-  const Releve(this.room, this.day, this.slot, this.free, this.min);
+  const Releve(this.room, this.day, this.slot, this.free, this.min, {this.id});
   final String room;
+
+  /// local_id (uuid made on the phone), shared with the cloud copy.
+  final String? id;
   final Day day;
   final int slot;
   final bool free;
   final int min;
   Map<String, dynamic> toJson() => {
+    if (id != null) 'id': id,
     'room': room,
     'day': day.iso,
     'slot': slot,
@@ -52,6 +56,7 @@ class Releve {
       _ => throw const FormatException('state'),
     },
     parseHm(j['at'] as String),
+    id: j['id'] as String?,
   );
 }
 

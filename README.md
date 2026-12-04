@@ -180,6 +180,23 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
 ---
 
+## Backend (optional, private cloud copy)
+
+- **Supabase**, local-first. The phone stays the source of truth: every save is written locally first, then a persistent **outbox** (`lib/data/cloud_outbox.dart`, SharedPreferences) uploads it in the background, in order, with backoff and a retry on every connectivity change. No spinner on a core screen.
+- **Anonymous auth.** `signInAnonymously()` runs silently on the first launch with network; supabase_flutter keeps the session. No login screen, no email, no Google.
+- **Row Level Security per student** on every table (`profiles`, `files`, `campy_messages`, `ekteb_results`, `releves`). Rows carry a phone-made `local_id` and are upserted on `(owner, local_id)`, so retries never duplicate.
+- **Buckets.** `user-files` (private, paths `<auth.uid>/<kind>/<local_id>.<ext>`) holds the Capture photos. `campus-data` (public) holds `campus.json`, read by `CampusSync` through `CAMPUS_JSON_URL`; the verified-data rules are unchanged.
+- **What is uploaded:** only what the student created: the profile ("saisi par toi"), Capture photos and their metadata, Campy messages (tool = routed key), Ekteb results, relevés. Never campus.json content. The cloud never makes student data "verified".
+- **Mes données:** the sync line (« Sauvegardé dans le cloud · HH:MM » / « En attente de réseau · N éléments » / « Cloud désactivé »), « Restaurer depuis le cloud » (merges by `local_id`, never overwrites a newer local item) and « Effacer mes données du cloud » (rows + stored files, with a confirmation).
+- **Build with the cloud:** put `SUPABASE_URL`, `SUPABASE_KEY` and `CAMPUS_JSON_URL` in `supabase.env.json` (git-ignored, never committed), then
+
+  ```bash
+  flutter run --dart-define-from-file=supabase.env.json
+  flutter build apk --release --dart-define-from-file=supabase.env.json
+  ```
+
+  Without that file (or with an empty URL / key) the cloud is OFF (`NoCloud`) and the app behaves exactly as before.
+
 ## Demo
 
 Before the demo, on the phone: Settings › Developer options › Window/Transition/Animator scale = 1x, battery saver OFF. With animations disabled by the system, the app intentionally shows no motion.

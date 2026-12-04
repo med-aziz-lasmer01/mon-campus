@@ -55,10 +55,7 @@ class ScreenRouter extends StatelessWidget {
         child: KeyedSubtree(
           key: ValueKey('s${app.screen}-${app.renderKey}'),
           // keyed by screen: Enter / Kf keyframes replay on every change
-          child: KeyedSubtree(
-            key: ValueKey(app.screen),
-            child: screenFor(app),
-          ),
+          child: KeyedSubtree(key: ValueKey(app.screen), child: screenFor(app)),
         ),
       ),
     );

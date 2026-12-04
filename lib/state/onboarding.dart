@@ -56,9 +56,9 @@ class ObState {
   int day = 1;
   CourseDraft? course;
   ExamDraft? exam;
-  bool erase = false;
+  bool erase = false, eraseCloud = false;
   int get step => draft.step;
-  bool get sheetOpen => course != null || exam != null || erase;
+  bool get sheetOpen => course != null || exam != null || erase || eraseCloud;
 }
 
 extension Onboarding on AppState {
@@ -191,6 +191,7 @@ extension Onboarding on AppState {
     o.course = null;
     o.exam = null;
     o.erase = false;
+    o.eraseCloud = false;
     _render();
   }
 
@@ -446,6 +447,12 @@ extension Onboarding on AppState {
     }
     final clean = PV.load(p.toJson(), campus).profile;
     await profiles.save(clean);
+    outbox.add(CloudTables.profiles, {
+      'prenom': clean.prenom,
+      'groupe': clean.groupe,
+      'data': clean.toJson(),
+      'updated_at': clean.updatedAt,
+    });
     await profiles.clearDraft();
     ob = null;
     if (ownsSeed != _chatSeed) {
@@ -455,6 +462,85 @@ extension Onboarding on AppState {
     capFor = _capSubject;
     show(_homeScreen);
     unawaited(_dataChanged());
+  }
+
+  // ------------------------------------------------------------ cloud
+  /// "Sauvegardé dans le cloud · HH:MM" / "En attente de réseau · N
+  /// éléments" / "Cloud désactivé".
+  String get cloudLine {
+    if (!outbox.enabled) return S.cloudOff;
+    final t = outbox.lastSync;
+    if (outbox.pending > 0 || t == null) {
+      return Tpl.cloudAttente(outbox.pending);
+    }
+    return Tpl.cloudOk(F.hm(Wall.of(t).min));
+  }
+
+  /// "Restaurer depuis le cloud": adds what is missing locally (by
+  /// local_id); a newer local item is never overwritten.
+  Future<void> cloudRestore() async {
+    if (!outbox.enabled) return;
+    try {
+      if (cloud.uid == null && !await cloud.signIn()) throw StateError('auth');
+      for (final row in await cloud.rows(CloudTables.profiles)) {
+        final data = row['data'];
+        if (data is! Map<String, dynamic>) continue;
+        final p = PV.load(data, campus).profile;
+        final local = sp;
+        if (local == null || p.updatedAt.compareTo(local.updatedAt) > 0) {
+          await profiles.save(p);
+          if (ob?.editing ?? false) {
+            ob = ObState(ProfileDraft.of(p), editing: true);
+          }
+        }
+      }
+      final known = {for (final r in user.releves) r.id};
+      for (final row in await outbox.missing(CloudTables.releves)) {
+        final id = row['local_id'] as String;
+        if (known.contains(id)) continue;
+        final room = row['room'] as String;
+        if (!campus.roomIds.contains(room)) continue;
+        user.releves.add(
+          Releve(
+            room,
+            Day.parse(row['day'] as String),
+            row['slot'] as int,
+            row['state'] == 'free',
+            Wall.parseIso(row['at'] as String).min,
+            id: id,
+          ),
+        );
+      }
+      for (final t in [
+        CloudTables.files,
+        CloudTables.messages,
+        CloudTables.ekteb,
+      ]) {
+        await outbox.missing(t);
+      }
+      await user.save();
+      showToast(S.restaure);
+    } catch (e) {
+      debugPrint('restore: $e');
+      showToast(S.cloudInjoignable);
+    }
+  }
+
+  void obEraseCloud() {
+    ob!.eraseCloud = true;
+    _render();
+  }
+
+  /// "Effacer mes données du cloud": the server copy only.
+  Future<void> obEraseCloudConfirm() async {
+    ob!.eraseCloud = false;
+    try {
+      await outbox.eraseCloud();
+      showToast(S.cloudEfface);
+    } catch (e) {
+      debugPrint('erase cloud: $e');
+      showToast(S.cloudInjoignable);
+    }
   }
 
   void obErase() {

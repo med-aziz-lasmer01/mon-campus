@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_client.dart';
 import '../data/campus_repository.dart';
+import '../data/cloud_outbox.dart';
+import '../data/cloud_repository.dart';
 import '../data/models.dart';
 import '../data/models/profile.dart';
 import '../data/photo_source.dart';
@@ -46,7 +48,13 @@ class AppState extends ChangeNotifier {
     this.sync,
     this.photos,
     this.reduceMotion = false,
+    this.cloud = const NoCloud(),
   });
+
+  /// Private cloud copy (NoCloud = off). Every save stays local first.
+  final CloudRepository cloud;
+  late final CloudOutbox outbox = CloudOutbox(cloud, now: clock.now)
+    ..addListener(notifyListeners);
 
   final CampusRepository campusRepo;
   final UserRepository user;
@@ -272,6 +280,7 @@ class AppState extends ChangeNotifier {
     await campusRepo.load();
     await user.load();
     await profiles.load(campus);
+    if (outbox.enabled) await outbox.load();
     _chatSeed = ownsSeed;
     chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
     capFor = _capSubject;
@@ -357,6 +366,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _afterLoad() async {
+    unawaited(outbox.start());
     try {
       await reminders.init();
       await reminders.requestPermission();
@@ -411,6 +421,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    outbox.dispose();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
     _toastTimer?.cancel();
@@ -626,7 +637,16 @@ class AppState extends ChangeNotifier {
     if (s == null) return;
     user.releves
       ..removeWhere((r) => r.room == room && r.day == today && r.slot == s)
-      ..add(Releve(room, today, s, free, now.min));
+      ..add(Releve(room, today, s, free, now.min, id: newLocalId()));
+    final r = user.releves.last;
+    outbox.add(CloudTables.releves, {
+      'local_id': r.id,
+      'room': room,
+      'day': today.iso,
+      'slot': s,
+      'state': free ? 'free' : 'occupied',
+      'at': '${today.iso}T${F.hm(now.min)}:00+01:00',
+    });
     user.save();
     _selRoom = room;
     buzz();
@@ -672,6 +692,30 @@ class AppState extends ChangeNotifier {
     Timer(Duration(milliseconds: _rm ? 0 : 900), () {
       chat.askEnd(q);
       _render();
+      _logAsk(q);
+    });
+  }
+
+  /// À CONFIRMER markers as the text the student saw.
+  static String _plain(String s) =>
+      s.replaceAllMapped(RegExp(r'⟦([^⟧]*)⟧'), (m) => acText(m[1]!));
+
+  void _logMsg(String tool, String role, String body, [Map? meta]) =>
+      outbox.add(CloudTables.messages, {
+        'tool': tool,
+        'role': role,
+        'body': body,
+        'meta': meta ?? const {},
+      });
+
+  /// Campy question + answer → campy_messages (tool = routed key).
+  void _logAsk(String q) {
+    if (!outbox.enabled) return;
+    final a = ai.route(q, askContext);
+    _logMsg(a.key, 'student', q);
+    _logMsg(a.key, 'campy', _plain(a.dj), {
+      'tool': ?a.tool,
+      'facts': [for (final f in a.facts) _plain(f)],
     });
   }
 
@@ -685,10 +729,14 @@ class AppState extends ChangeNotifier {
         Timer(Duration(milliseconds: _rm ? 0 : 900), () {
           chat.askEnd(v.trim());
           _render();
+          _logAsk(v.trim());
         });
         return;
       case 'chouf':
         _render();
+        if (outbox.enabled) {
+          _logMsg('quiz', 'student', v.trim(), {'k': k, 'juste': stq?.ok});
+        }
         Timer(Duration(milliseconds: _rm ? 0 : 700), () {
           if (chat.cur == stq && stq?.phase == Phase.graded) {
             if (screen == 7) {
@@ -708,6 +756,15 @@ class AppState extends ChangeNotifier {
           Attempt(day: today, pageId: page.id, k: k, juste: s.fok!),
         );
         user.save();
+        if (outbox.enabled) {
+          _logMsg('ekteb', 'student', v.trim(), {'k': k, 'juste': s.fok});
+          outbox.add(CloudTables.ekteb, {
+            'page_id': page.id,
+            'item': 'Q$k',
+            'answer': v.trim(),
+            'score': s.fok! ? 1 : 0,
+          });
+        }
         if (s.fok == false) {
           final at = clock.now().add(const Duration(hours: 48));
           reminders.revision(
@@ -883,7 +940,23 @@ class AppState extends ChangeNotifier {
     final m = capFor;
     user.pageCounts[m] = (user.pageCounts[m] ?? 0) + 1;
     final path = photoPath;
-    if (path != null) user.storePhoto(path, m);
+    if (path != null) {
+      final page = revPage;
+      final recognised = reading?.recognised;
+      user.storePhoto(path, m).then((stored) {
+        outbox.add(
+          CloudTables.files,
+          {
+            'kind': 'photo_note',
+            'mime': 'image/jpeg',
+            'matiere': m,
+            'page_id': page != null && m == page.matiere ? page.id : null,
+            'recognised': recognised,
+          },
+          file: (stored ?? path, 'photo_note', 'jpg', 'image/jpeg'),
+        );
+      });
+    }
     user.save();
     final page = revPage;
     if (page != null && m == page.matiere) {

@@ -273,6 +273,9 @@ abstract final class Tpl {
   // Notifications
   static String rappelTitre(String mat) => 'Examen · $mat';
   static String nouvelleAnnonce(String t) => 'Nouvelle annonce : $t';
+  static String cloudOk(String t) => 'Sauvegardé dans le cloud · $t';
+  static String cloudAttente(int n) =>
+      'En attente de réseau · $n élément${n > 1 ? 's' : ''}';
   static String rappelCorps(String tag, String when) => '$tag · $when';
   static String revisionTitre(String mat, int? p) =>
       'Révision J+2 · $mat · p.${V(p, 'p.')}';

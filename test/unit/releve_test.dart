@@ -121,7 +121,9 @@ void main() {
       docs: null,
     );
     await u.load();
-    expect(u.releves.single.toJson(), {
+    final saved = u.releves.single.toJson();
+    expect(saved['id'], app.user.releves.single.id);
+    expect(saved..remove('id'), {
       'room': 'Salle 7',
       'day': '2026-12-05',
       'slot': 0,
