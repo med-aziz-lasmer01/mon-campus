@@ -112,6 +112,7 @@ class AppState extends ChangeNotifier {
     switch (st) {
       case AppLifecycleState.resumed:
         foreground = true;
+        unawaited(_checkExact());
         final last = _syncAt;
         if (last == null || DateTime.now().difference(last) >= syncDebounce) {
           unawaited(runSync());
@@ -126,6 +127,24 @@ class AppState extends ChangeNotifier {
         break;
     }
   }
+
+  /// Exact alarms allowed by the system (Infos says so when not).
+  bool exactOk = true;
+
+  Future<void> _checkExact() async {
+    try {
+      final v = await reminders.exactAllowed();
+      if (v != exactOk) {
+        exactOk = v;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('alarmes exactes: $e');
+    }
+  }
+
+  /// "Autoriser l'heure exacte": the system setting, on tap only.
+  Future<void> openExactSettings() => reminders.openExactSettings();
 
   /// Private cloud copy (NoCloud = off). Every save stays local first.
   final CloudRepository cloud;
@@ -500,6 +519,7 @@ class AppState extends ChangeNotifier {
     try {
       await reminders.init();
       await reminders.requestPermission();
+      await _checkExact();
       await _dataChanged();
       final s = sync;
       if (s != null && s.enabled) {

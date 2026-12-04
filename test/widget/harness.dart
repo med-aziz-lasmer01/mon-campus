@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/app.dart';
 import 'package:mon_campus/data/profile_repository.dart';
+import 'package:mon_campus/notifications/reminders.dart';
 import 'package:mon_campus/state/app_state.dart';
 
 import '../fixed_clock.dart';
@@ -14,10 +15,15 @@ Future<AppState> pumpApp(
   double textScale = 1,
   FixedClock? clock,
   ProfileRepository? profiles,
+  Reminders reminders = const NoReminders(),
 }) async {
   late AppState app;
   await t.runAsync(
-    () async => app = await makeApp(clock: clock, profiles: profiles),
+    () async => app = await makeApp(
+      clock: clock,
+      profiles: profiles,
+      reminders: reminders,
+    ),
   );
   t.view.physicalSize = size * 3;
   t.view.devicePixelRatio = 3;

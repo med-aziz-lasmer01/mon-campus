@@ -10,6 +10,12 @@ abstract class Reminders {
   Future<void> init();
   Future<void> requestPermission();
 
+  /// Exact alarms allowed (else reminders fire ± a few minutes).
+  Future<bool> exactAllowed();
+
+  /// Opens the system setting for exact alarms — only on the student's tap.
+  Future<void> openExactSettings();
+
   /// Cancels and reschedules every exam reminder from the toggles.
   Future<void> rescheduleExams(
     List<Exam> exams,
@@ -31,6 +37,10 @@ class NoReminders implements Reminders {
   Future<void> init() async {}
   @override
   Future<void> requestPermission() async {}
+  @override
+  Future<bool> exactAllowed() async => true;
+  @override
+  Future<void> openExactSettings() async {}
   @override
   Future<void> rescheduleExams(
     List<Exam> exams,
@@ -109,6 +119,18 @@ class LocalReminders implements Reminders {
   Future<void> requestPermission() async {
     if (!_ready) return;
     await _android?.requestNotificationsPermission();
+  }
+
+  @override
+  Future<bool> exactAllowed() async {
+    if (!_ready) return true;
+    return await _android?.canScheduleExactNotifications() ?? true;
+  }
+
+  @override
+  Future<void> openExactSettings() async {
+    if (!_ready) return;
+    await _android?.requestExactAlarmsPermission();
   }
 
   Future<AndroidScheduleMode> _mode() async =>

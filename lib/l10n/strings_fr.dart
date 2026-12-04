@@ -69,6 +69,8 @@ abstract final class S {
   static const nouveau = 'Nouveau';
   static const notifHead = 'MON CAMPUS · maintenant';
   static const annNotif = 'Annonces en notification';
+  static const rappelsApprox = 'Rappels approximatifs (± quelques minutes)';
+  static const autoriserExact = "Autoriser l'heure exacte";
   static const annNotifSub = 'Admin · Événements · dès leur publication';
   static const annonces = 'Annonces · ';
   static const notification = 'Notification';

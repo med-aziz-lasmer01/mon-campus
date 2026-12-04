@@ -180,6 +180,15 @@ class InfosScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (!app.exactOk)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(S.rappelsApprox, style: T.mono(12, c: K.muted, h: 1.4)),
+                TextBtn(S.autoriserExact, onTap: app.openExactSettings),
+              ],
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
