@@ -3,11 +3,13 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'ai/doc_extractor.dart';
 import 'ai/llm_client.dart';
 import 'ai/local_ai_client.dart';
 import 'ai/supabase_llm.dart';
 import 'app.dart';
 import 'data/cloud_repository.dart';
+import 'data/doc_source.dart';
 import 'data/file_campus_repository.dart';
 import 'data/local_profile_repository.dart';
 import 'data/local_user_repository.dart';
@@ -22,6 +24,7 @@ Future<void> main() async {
   // Cloud copy only when built with --dart-define-from-file=supabase.env.json
   CloudRepository cloud = const NoCloud();
   LlmClient llm = const NoLlm();
+  DocExtractor docs = const NoDocExtractor();
   if (SupabaseCloudRepository.configured) {
     try {
       await Supabase.initialize(
@@ -30,6 +33,7 @@ Future<void> main() async {
       );
       cloud = SupabaseCloudRepository(Supabase.instance.client);
       llm = SupabaseLlm(Supabase.instance.client);
+      docs = SupabaseDocExtractor(Supabase.instance.client, cloud);
     } catch (e) {
       debugPrint('cloud indisponible: $e');
     }
@@ -52,6 +56,8 @@ Future<void> main() async {
       photos: CameraPhotoSource(),
       cloud: cloud,
       llm: llm,
+      docs: docs,
+      docSource: DeviceDocSource(),
     ),
   );
 }

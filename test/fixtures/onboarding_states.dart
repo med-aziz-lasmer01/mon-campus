@@ -1,5 +1,7 @@
 // Registration form states — test fixtures ONLY.
 import 'package:mon_campus/data/models/profile.dart';
+import 'package:mon_campus/l10n/strings_fr.dart';
+import 'package:mon_campus/logic/doc_import.dart';
 import 'package:mon_campus/state/app_state.dart';
 
 const obStates = [
@@ -9,6 +11,9 @@ const obStates = [
   'cours',
   'cours-sheet',
   'cours-edit',
+  'cours-doc',
+  'doc-sheet',
+  'cours-pending-sheet',
   'examens',
   'exam-sheet',
   'fill-room',
@@ -51,6 +56,34 @@ void obEntry(AppState app, String v) {
   }
   if (v == 'cours-edit') {
     app.obCourse(3, 0);
+    return out();
+  }
+  if (v.startsWith('cours-doc') ||
+      v == 'doc-sheet' ||
+      v == 'cours-pending-sheet') {
+    d.timetable.add(
+      const ProfileEntry(
+        weekday: 3,
+        slot: 3,
+        type: 'TD',
+        mat: 'Algorithmes II',
+        source: 'document',
+      ),
+    );
+    app.ob!.pending
+      ..add(
+        DocEntry(
+          weekday: 3,
+          slot: null,
+          mat: 'Anglais',
+          type: 'TD',
+          flags: {'creneau'},
+        ),
+      )
+      ..add(DocEntry(weekday: 5, slot: 2, mat: 'Archi', flags: {'conflit'}));
+    app.ob!.docMsg = S.docQuota;
+    if (v == 'doc-sheet') app.ob!.docKind = 'timetable';
+    if (v == 'cours-pending-sheet') app.obPending(app.ob!.pending.first);
     return out();
   }
   d.step = 3;

@@ -13,6 +13,10 @@ import '../ai/route.dart' as router;
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
 import '../data/cloud_repository.dart';
+import '../data/doc_source.dart';
+import '../ai/doc_extractor.dart';
+import '../logic/doc_import.dart';
+import '../ai/grading.dart' show normW;
 import '../data/models.dart';
 import '../data/models/profile.dart';
 import '../data/photo_source.dart';
@@ -54,7 +58,14 @@ class AppState extends ChangeNotifier {
     this.reduceMotion = false,
     this.cloud = const NoCloud(),
     this.llm = const NoLlm(),
+    this.docs = const NoDocExtractor(),
+    this.docSource,
   });
+
+  /// Reads a timetable / exam list in the student's document (server-side).
+  final DocExtractor docs;
+  final DocSource? docSource;
+  Duration docTimeout = const Duration(seconds: 40);
 
   /// Campy IA (server-side model), only for questions the router does not
   /// recognise. NoLlm = router only.
@@ -744,13 +755,7 @@ class AppState extends ChangeNotifier {
       chat.askEnd(q);
     }
     _render();
-    _logAsk(
-      q,
-      shown,
-      llm: true,
-      accepted: g.accepted,
-      factIds: reply.factIds,
-    );
+    _logAsk(q, shown, llm: true, accepted: g.accepted, factIds: reply.factIds);
   }
 
   /// Every subject name the app knows (the guard rejects an unknown one).

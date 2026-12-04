@@ -62,7 +62,9 @@ abstract final class PV {
       return S.errCreneau;
     }
     if (!types.contains(e.type)) return S.errType;
-    if (e.source != 'user' && e.source != 'imported') return S.errSource;
+    if (!const ['user', 'imported', 'document'].contains(e.source)) {
+      return S.errSource;
+    }
     return mat(e.mat) ?? court(e.court) ?? room(e.room, c);
   }
 

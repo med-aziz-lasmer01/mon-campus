@@ -281,6 +281,7 @@ class CoursScreen extends StatelessWidget {
                 slot:
                     '${F.slot(slots[k.slot])}${cur == k ? ' · ${S.maintenant}' : ''}',
                 room: V(k.room, L.acSalle),
+                tag: k.source == 'document' ? S.importeDocument : null,
               ),
             ),
           if (classes.isEmpty && !complete) ...[

@@ -152,6 +152,20 @@ abstract final class S {
   static const restaure = 'Restauré depuis le cloud';
   static const cloudInjoignable = "Cloud injoignable — rien n'a changé";
   static const cloudEfface = 'Copie du cloud effacée';
+  static const importerDoc = 'Importer mon document';
+  static const saisirMain = 'Saisir à la main';
+  static const docPdf = 'PDF';
+  static const docPhoto = 'Photo';
+  static const docCapture = "Capture d'écran";
+  static const docReseau = 'Il faut du réseau pour lire un document';
+  static const docQuota = "Limite atteinte pour aujourd'hui — saisis à la main";
+  static const docIllisible =
+      "Je n'ai pas pu lire ton document — saisis-le à la main";
+  static const luDocument = 'lu dans ton document · à vérifier';
+  static const importeDocument = 'importé de ton document';
+  static const aVerifier = 'À vérifier';
+  static const creneau = 'Créneau';
+  static const conflit = 'conflit';
   static const photoPerdue = 'Photo perdue — reprends la photo';
 
   // Splash / store only

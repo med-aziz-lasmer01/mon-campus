@@ -18,7 +18,7 @@ class CourseSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = app.ob!.course!;
-    final slot = app.campus.slots[c.slot];
+    final slot = c.slot == null ? null : app.campus.slots[c.slot!];
     final typed = app.typedSubjects;
     return FormSheet(
       key: ValueKey('course-${c.weekday}-${c.slot}'),
@@ -35,7 +35,8 @@ class CourseSheet extends StatelessWidget {
                 onTap: app.obCourseSave,
               ),
             ),
-            if (c.orig != null) TextBtn(S.supprimer, onTap: app.obCourseDelete),
+            if (c.orig != null || c.doc != null)
+              TextBtn(S.supprimer, onTap: app.obCourseDelete),
           ],
         ),
       ],
@@ -47,7 +48,9 @@ class CourseSheet extends StatelessWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  Tpl.sheetCours(S.jours[c.weekday - 1], F.slot(slot)),
+                  slot == null
+                      ? S.jours[c.weekday - 1]
+                      : Tpl.sheetCours(S.jours[c.weekday - 1], F.slot(slot)),
                   style: T.title(20, h: 1.2),
                 ),
               ),
@@ -55,6 +58,28 @@ class CourseSheet extends StatelessWidget {
             TextBtn(S.annuler, onTap: app.obCloseSheet),
           ],
         ),
+        if (c.doc != null) ...[
+          Text(S.luDocument, style: T.mono(12, w: FontWeight.w600)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              const FieldLabel(S.creneau),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < app.campus.slots.length && i < 6; i++)
+                    PickChip(
+                      F.slot(app.campus.slots[i]),
+                      on: c.slot == i,
+                      onTap: () => app.obCourseSlot(i),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
         NoteField(
           label: S.matiere,
           hint: S.matHint,

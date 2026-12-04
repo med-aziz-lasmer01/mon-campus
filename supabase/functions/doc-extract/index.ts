@@ -1,0 +1,157 @@
+// doc-extract — reads a timetable or an exam list in the student's own
+// document (PDF / photo / screenshot) for the registration form.
+// The key and model are Supabase secrets (GEMINI_API_KEY, GEMINI_MODEL).
+// The app validates everything returned before showing it.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+
+const QUOTA_PER_DAY = 10;
+const MAX_BYTES = 15 * 1024 * 1024;
+const MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+const fail = (error: string, status = 200) => json({ unreadable: true, error }, status);
+
+const SCHEMAS = {
+  timetable: {
+    type: "OBJECT",
+    properties: {
+      unreadable: { type: "BOOLEAN" },
+      entries: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            weekday: { type: "INTEGER" },
+            start: { type: "STRING", nullable: true },
+            matiere: { type: "STRING", nullable: true },
+            type: { type: "STRING", enum: ["Cr", "TD", "TP"], nullable: true },
+            salle: { type: "STRING", nullable: true },
+          },
+          required: ["weekday", "start", "matiere", "type", "salle"],
+        },
+      },
+    },
+    required: ["unreadable", "entries"],
+  },
+  exams: {
+    type: "OBJECT",
+    properties: {
+      unreadable: { type: "BOOLEAN" },
+      exams: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            matiere: { type: "STRING", nullable: true },
+            date: { type: "STRING", nullable: true },
+            heure: { type: "STRING", nullable: true },
+            salle: { type: "STRING", nullable: true },
+          },
+          required: ["matiere", "date", "heure", "salle"],
+        },
+      },
+    },
+    required: ["unreadable", "exams"],
+  },
+} as const;
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return fail("method", 405);
+
+  const auth = req.headers.get("Authorization") ?? "";
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    { global: { headers: { Authorization: auth } } },
+  );
+  const { data: { user }, error: authError } = await supabase.auth.getUser(
+    auth.replace(/^Bearer\s+/i, ""),
+  );
+  if (authError || !user) return fail("auth", 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return fail("input", 400);
+  }
+  const { path, kind, group, rooms, slots } = body as {
+    path: unknown; kind: unknown; group: unknown; rooms: unknown; slots: unknown;
+  };
+  if (
+    typeof path !== "string" || !path.startsWith(`${user.id}/`) || path.includes("..") ||
+    (kind !== "timetable" && kind !== "exams") ||
+    typeof group !== "string" || group.length > 40 ||
+    !Array.isArray(rooms) || rooms.length !== 26 || !rooms.every((r) => typeof r === "string") ||
+    !Array.isArray(slots) || slots.length !== 6 ||
+    !slots.every((s) => Array.isArray(s) && s.length === 2 && s.every((x) => typeof x === "string"))
+  ) {
+    return fail("input", 400);
+  }
+
+  // rate limit: 10 timetable + exams reads per owner over 24 h
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count, error: countError } = await supabase
+    .from("ai_calls")
+    .select("id", { count: "exact", head: true })
+    .eq("owner", user.id)
+    .in("kind", ["timetable", "exams"])
+    .gte("created_at", since);
+  if (countError) return fail("llm");
+  if ((count ?? 0) >= QUOTA_PER_DAY) return json({ unreadable: true, error: "quota" }, 429);
+
+  // the student's own file, read with their JWT (storage RLS applies)
+  const { data: blob, error: dlError } = await supabase.storage.from("user-files").download(path);
+  if (dlError || !blob) return fail("download");
+  if (blob.size > MAX_BYTES) return fail("size");
+  const mime = blob.type || (path.endsWith(".pdf") ? "application/pdf" : "");
+  if (!MIMES.includes(mime)) return fail("mime");
+
+  const { error: insertError } = await supabase.from("ai_calls").insert({ owner: user.id, kind });
+  if (insertError) return fail("llm");
+
+  const key = Deno.env.get("GEMINI_API_KEY");
+  const model = Deno.env.get("GEMINI_MODEL");
+  if (!key || !model) return fail("llm");
+  const instruction =
+    `Lis UNIQUEMENT ce qui est écrit dans le document, pour le groupe ${group}. ` +
+    `Si un champ est illisible ou absent, mets null. Ne devine jamais. ` +
+    `Les salles possibles sont: ${(rooms as string[]).join(", ")}. ` +
+    `Les créneaux sont: ${(slots as string[][]).map((s) => s.join("–")).join(", ")}.`;
+  try {
+    const data64 = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(30000),
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [{ text: instruction }, { inline_data: { mime_type: mime, data: data64 } }],
+          }],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+            responseSchema: SCHEMAS[kind],
+          },
+        }),
+      },
+    );
+    if (!res.ok) return fail("llm");
+    const out = await res.json();
+    const text = out?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parsed = JSON.parse(text ?? "");
+    if (!parsed || typeof parsed !== "object") return fail("llm");
+    return json(parsed);
+  } catch {
+    return fail("timeout");
+  }
+});

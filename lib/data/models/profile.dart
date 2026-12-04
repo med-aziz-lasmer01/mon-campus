@@ -18,8 +18,9 @@ class ProfileEntry {
   final String mat;
   final String? court, room;
 
-  /// 'user' (typed by the student) or 'imported' (copied from verified data
-  /// by an explicit tap on "Importer").
+  /// 'user' (typed by the student), 'imported' (copied from verified data
+  /// by an explicit tap on "Importer") or 'document' (read in the student's
+  /// own document, then checked and confirmed by the student).
   final String source;
 
   ProfileEntry copyWith({
@@ -83,6 +84,7 @@ class ProfileExam {
     this.date,
     this.time,
     this.room,
+    this.source = 'user',
   });
   final String id;
   final String? fills;
@@ -90,7 +92,9 @@ class ProfileExam {
   final String? date; // YYYY-MM-DD
   final String? time; // HH:MM
   final String? room;
-  String get source => 'user';
+
+  /// 'user' or 'document' (read in the student's document, confirmed).
+  final String source;
 
   ProfileExam copyWith({
     String? mat,
@@ -104,6 +108,7 @@ class ProfileExam {
     date: date == null ? this.date : date(),
     time: time == null ? this.time : time(),
     room: room == null ? this.room : room(),
+    source: source,
   );
 
   Map<String, dynamic> toJson() => {
@@ -123,11 +128,13 @@ class ProfileExam {
     date: j['date'] as String?,
     time: j['time'] as String?,
     room: j['room'] as String?,
+    source: j['source'] == 'document' ? 'document' : 'user',
   );
 
   @override
   bool operator ==(Object other) =>
       other is ProfileExam &&
+      other.source == source &&
       other.id == id &&
       other.fills == fills &&
       other.mat == mat &&

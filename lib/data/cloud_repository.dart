@@ -62,5 +62,12 @@ abstract final class CloudTables {
   static const releves = 'releves';
   static const all = [files, messages, ekteb, releves, profiles];
   static const bucket = 'user-files';
-  static const fileKinds = ['photo_note', 'pdf_timetable', 'pdf_exam', 'other'];
+  static const fileKinds = [
+    'photo_note',
+    'pdf_timetable',
+    'pdf_exam',
+    'img_timetable',
+    'img_exam',
+    'other',
+  ];
 }

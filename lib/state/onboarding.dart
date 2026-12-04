@@ -2,7 +2,14 @@ part of 'app_state.dart';
 
 /// The course sheet while it is open (nothing is saved before "Enregistrer").
 class CourseDraft {
-  CourseDraft(this.weekday, this.slot, {this.orig}) {
+  CourseDraft(this.weekday, this.slot, {this.orig, this.doc}) {
+    final d = doc;
+    if (d != null) {
+      mat = d.mat;
+      type = d.type;
+      room = d.room;
+      roomUnknown = d.room == null;
+    }
     final o = orig;
     if (o != null) {
       mat = o.mat;
@@ -12,8 +19,15 @@ class CourseDraft {
       roomUnknown = o.room == null;
     }
   }
-  final int weekday, slot;
+  final int weekday;
+
+  /// Null only for a course read in a document whose start time is not an
+  /// official slot: the student picks it in the sheet.
+  int? slot;
   final ProfileEntry? orig;
+
+  /// The document row being checked ("à vérifier").
+  final DocEntry? doc;
   String mat = '', court = '';
   String? type, room, error;
   bool roomUnknown = false;
@@ -57,8 +71,16 @@ class ObState {
   CourseDraft? course;
   ExamDraft? exam;
   bool erase = false, eraseCloud = false;
+
+  /// Document import: the source sheet ('timetable' | 'exams'), busy, last
+  /// message, and the rows read that do not fit the form yet.
+  String? docKind;
+  bool docBusy = false;
+  String? docMsg;
+  final List<DocEntry> pending = [];
   int get step => draft.step;
-  bool get sheetOpen => course != null || exam != null || erase || eraseCloud;
+  bool get sheetOpen =>
+      course != null || exam != null || erase || eraseCloud || docKind != null;
 }
 
 extension Onboarding on AppState {
@@ -192,6 +214,7 @@ extension Onboarding on AppState {
     o.exam = null;
     o.erase = false;
     o.eraseCloud = false;
+    o.docKind = null;
     _render();
   }
 
@@ -278,32 +301,42 @@ extension Onboarding on AppState {
 
   bool get courseReady {
     final c = ob?.course;
-    return c != null && c.type != null && PV.mat(c.mat) == null;
+    return c != null &&
+        c.type != null &&
+        c.slot != null &&
+        PV.mat(c.mat) == null;
+  }
+
+  void obCourseSlot(int s) {
+    _cd.slot = s;
+    _render();
   }
 
   void obCourseSave() {
     final c = _cd;
-    if (c.type == null) return;
+    if (c.type == null || c.slot == null) return;
     final court = c.court.trim().isEmpty ? null : c.court.trim();
     var e = ProfileEntry(
       weekday: c.weekday,
-      slot: c.slot,
+      slot: c.slot!,
       type: c.type!,
       mat: c.mat.trim(),
       court: court,
       room: c.room,
+      source: c.doc != null ? 'document' : 'user',
     );
     final o = c.orig;
     if (o != null &&
-        o.source == 'imported' &&
-        e.copyWith(source: 'imported') == o) {
-      e = o; // unchanged: stays "vérifié"
+        (o.source == 'imported' || o.source == 'document') &&
+        e.copyWith(source: o.source) == o) {
+      e = o; // unchanged: keeps its source ("vérifié" / document)
     }
     final why = PV.entry(e, campus);
     if (why != null) {
       c.error = why;
       return _render();
     }
+    if (c.doc != null) ob!.pending.remove(c.doc);
     draft.timetable
       ..removeWhere((x) => x.weekday == c.weekday && x.slot == c.slot)
       ..add(e)
@@ -318,11 +351,170 @@ extension Onboarding on AppState {
 
   void obCourseDelete() {
     final c = _cd;
+    if (c.doc != null) {
+      ob!.pending.remove(c.doc);
+      ob!.course = null;
+      return _obChanged();
+    }
     draft.timetable.removeWhere(
       (x) => x.weekday == c.weekday && x.slot == c.slot,
     );
     ob!.course = null;
     _obChanged();
+  }
+
+  /// A row read in the document that does not fit yet ("à vérifier").
+  void obPending(DocEntry d) {
+    ob!.course = CourseDraft(d.weekday, d.slot, doc: d);
+    _render();
+  }
+
+  // ------------------------------------------------------------ document
+  /// "Importer mon document": needs the network and the cloud config.
+  bool get canImportDoc => docs.active && docSource != null;
+
+  void obDocSheet(String kind) {
+    if (!canImportDoc) return;
+    ob!.docKind = kind;
+    _render();
+  }
+
+  /// PDF / Photo / Capture d'écran → saved locally → uploaded → read by
+  /// doc-extract → validated → pre-fills the form. Nothing reaches the
+  /// profile before "C'est noté".
+  Future<void> obDocPick(String how) async {
+    final o = ob;
+    final kind = o?.docKind;
+    if (o == null || kind == null) return;
+    o.docKind = null;
+    o.docMsg = null;
+    _render();
+    final src = docSource;
+    if (src == null || !docs.active) {
+      o.docMsg = S.docReseau;
+      return _render();
+    }
+    PickedDoc? doc;
+    try {
+      doc = await src.pick(how);
+    } catch (e) {
+      debugPrint('document: $e');
+    }
+    if (doc == null || ob != o) return _render();
+    o.docBusy = true;
+    _render();
+    final kept = await user.storeImport(doc.path, doc.ext);
+    final local = (path: kept ?? doc.path, ext: doc.ext, mime: doc.mime);
+    Map<String, dynamic> json;
+    try {
+      json = await docs
+          .extract(
+            local,
+            kind: kind,
+            group: draft.groupe ?? '',
+            rooms: campus.roomIds,
+            slots: [
+              for (final s in campus.slots) [F.hm(s.start), F.hm(s.end)],
+            ],
+          )
+          .timeout(docTimeout);
+    } catch (_) {
+      json = {'unreadable': true, 'error': 'timeout'};
+    }
+    if (ob != o) return;
+    o.docBusy = false;
+    if (json['error'] == 'quota') {
+      o.docMsg = S.docQuota;
+      return _render();
+    }
+    if (kind == 'timetable') {
+      final r = readTimetable(json, campus);
+      if (r.empty) {
+        o.docMsg = S.docIllisible;
+        return _render();
+      }
+      for (final e in r.items) {
+        if (!e.placed) {
+          o.pending.add(e);
+          continue;
+        }
+        draft.timetable
+          ..removeWhere((x) => x.weekday == e.weekday && x.slot == e.slot)
+          ..add(
+            ProfileEntry(
+              weekday: e.weekday,
+              slot: e.slot!,
+              type: e.type!,
+              mat: e.mat,
+              room: e.room,
+              source: 'document',
+            ),
+          );
+      }
+      draft.timetable.sort(
+        (a, b) => a.weekday != b.weekday
+            ? a.weekday.compareTo(b.weekday)
+            : a.slot.compareTo(b.slot),
+      );
+      o.day = r.items.first.weekday;
+    } else {
+      final r = readExams(json, campus, today);
+      if (r.empty) {
+        o.docMsg = S.docIllisible;
+        return _render();
+      }
+      for (final x in r.items) {
+        _addDocExam(x);
+      }
+    }
+    _obChanged();
+  }
+
+  /// A document exam: completes the matching verified exam of the group
+  /// (verified values still win, conflicts shown), else a student exam.
+  void _addDocExam(DocExam x) {
+    final d = draft;
+    String? ok(String? v, String? Function(String?) check) =>
+        v != null && check(v) == null ? v : null;
+    final date = ok(x.date, (v) => PV.date(v, today: today));
+    final time = ok(x.time, PV.time);
+    final room = ok(x.room, (v) => PV.room(v, campus));
+    final k = normW(x.mat);
+    Exam? camp;
+    for (final e in groupExams) {
+      if ([e.mat, ?e.court, ?e.djName].any((n) => normW(n) == k)) camp = e;
+    }
+    if (camp != null) {
+      final old = fillOf(camp.id);
+      d.exams
+        ..removeWhere((e) => e.fills == camp!.id)
+        ..add(
+          ProfileExam(
+            id: 'f-${camp.id}',
+            fills: camp.id,
+            mat: camp.mat,
+            date: date ?? old?.date,
+            time: time ?? old?.time,
+            room: room ?? old?.room,
+            source: 'document',
+          ),
+        );
+      return;
+    }
+    var n = d.exams.length + 1;
+    while (d.exams.any((e) => e.id == 'e$n')) {
+      n++;
+    }
+    d.exams.add(
+      ProfileExam(
+        id: 'e$n',
+        mat: x.mat,
+        date: date,
+        time: time,
+        room: room,
+        source: 'document',
+      ),
+    );
   }
 
   // ------------------------------------------------------------ step 3

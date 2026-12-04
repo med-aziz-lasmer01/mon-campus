@@ -65,4 +65,7 @@ abstract class UserRepository {
 
   /// Copies a captured photo into app storage.
   Future<String?> storePhoto(String path, String matiere);
+
+  /// Copies an imported document (timetable / exams) into app storage.
+  Future<String?> storeImport(String path, String ext);
 }

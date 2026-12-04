@@ -129,6 +129,17 @@ class LocalUserRepository extends UserRepository {
   }
 
   @override
+  Future<String?> storeImport(String path, String ext) async {
+    final d = await docs?.call();
+    if (d == null) return null;
+    final dir = Directory('${d.path}/imports');
+    await dir.create(recursive: true);
+    final out = '${dir.path}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(path).copy(out);
+    return out;
+  }
+
+  @override
   Future<String?> storePhoto(String path, String matiere) async {
     final d = await docs?.call();
     if (d == null) return null;

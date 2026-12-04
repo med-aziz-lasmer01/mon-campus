@@ -9,6 +9,7 @@ import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/chrome.dart';
+import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 
 const _fields = [('date', S.fDate), ('time', S.fHeure), ('room', S.fSalle)];
@@ -39,6 +40,7 @@ List<Widget> stepExamens(AppState app) {
   final m = T.mono(12, w: FontWeight.w600, c: K.muted, h: 1.4);
   return [
     const H1(S.examsTitre),
+    DocImportBar(app, 'exams'),
     if (todo.isNotEmpty) ...[
       Label(S.aCompleter),
       for (final e in todo)
@@ -110,6 +112,11 @@ List<Widget> stepExamens(AppState app) {
                 ].join(' · '),
                 style: T.mono(12, w: FontWeight.w600, h: 1.4),
               ),
+              if (e.source == 'document')
+                Text(
+                  app.ob!.editing ? S.importeDocument : S.luDocument,
+                  style: T.mono(12, w: FontWeight.w600, c: K.muted),
+                ),
             ],
           ),
         ),

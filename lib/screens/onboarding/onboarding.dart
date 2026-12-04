@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../widgets/campy_bits.dart';
 import '../../widgets/chrome.dart';
 import '../../widgets/course_sheet.dart';
+import '../../widgets/doc_import_bar.dart';
 import '../../widgets/exam_sheet.dart';
 import 'step_cours.dart';
 import 'step_examens.dart';
@@ -37,6 +38,8 @@ class OnboardingScreen extends StatelessWidget {
         ? EraseSheet(app)
         : o.eraseCloud
         ? EraseSheet(app, cloud: true)
+        : o.docKind != null
+        ? DocSheet(app)
         : null;
     return Scr(
       top: [

@@ -83,7 +83,11 @@ class SlotRow extends StatelessWidget {
     this.mat,
     this.room,
     this.imported = false,
+    this.note,
   });
+
+  /// Source note under the card ("lu dans ton document · à vérifier").
+  final String? note;
   final String slot;
   final VoidCallback onTap;
   final String? type, mat, room;
@@ -125,7 +129,7 @@ class SlotRow extends StatelessWidget {
     return Press(
       onTap: onTap,
       label:
-          '$slot, $type $mat, ${Tx.plain(r)}${imported ? ', ${S.verifieTag}' : ''}',
+          '$slot, $type $mat, ${Tx.plain(r)}${imported ? ', ${S.verifieTag}' : ''}${note != null ? ', $note' : ''}',
       excludeSemantics: true,
       noBorder: true,
       shadow: 0,
@@ -138,7 +142,7 @@ class SlotRow extends StatelessWidget {
           mat: mat!,
           slot: slot,
           room: r,
-          tag: imported ? S.verifieTag : null,
+          tag: note ?? (imported ? S.verifieTag : null),
         ),
       ),
     );

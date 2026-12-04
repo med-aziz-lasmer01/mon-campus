@@ -239,6 +239,16 @@ abstract final class Tpl {
   static String edtVerifie(String g, int n) =>
       'Emploi du temps vérifié · $g · $n cours';
   static String coursSaisis(int n) => '$n cours saisis';
+
+  /// A document row that does not fit the form yet.
+  static String docPending(
+    String jour,
+    String mat,
+    String? slot,
+    String? type,
+    bool conflit,
+  ) =>
+      '$jour · ${V(type, 'type')} $mat · ${V(slot, 'créneau')}${conflit ? ' · conflit' : ''} · lu dans ton document · à vérifier';
   static String resumeId(String p, String g) => '$p · $g';
   static String resumeN(int n, int m) =>
       '$n cours · $m examen${m > 1 ? 's' : ''}';

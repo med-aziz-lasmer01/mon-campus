@@ -197,6 +197,44 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
   Without that file (or with an empty URL / key) the cloud is OFF (`NoCloud`) and the app behaves exactly as before.
 
+## Import d'un document (inscription)
+
+In the Cours and Examens steps, in this order:
+
+1. « Importer » the verified timetable of the group (when `campus.json` has one).
+2. « Importer mon document »: PDF (file picker), Photo (camera) or Capture d'écran (gallery).
+3. « Saisir à la main »: the manual form, unchanged.
+
+- **Flow:** the file is copied locally, then uploaded to `user-files/<uid>/{pdf|img}_{timetable|exam}/<local_id>.<ext>` with a `files` row (awaited). Then the Edge Function `doc-extract` reads it with Gemini: temperature 0, 30 s, JSON schema, « Ne devine jamais ». The thinking scribble shows while it reads.
+- **Validation in Dart** (`lib/logic/doc_import.dart`), before anything is shown:
+  - weekday 1–6;
+  - the start time must be one of the 6 slot starts, else slot `null` + flagged;
+  - the room must be a normalised exact match to one of the 26 rooms, else `null`;
+  - the type must be Cr/TD/TP, else `null`;
+  - an empty matière drops the row;
+  - two rows on the same day and slot are both flagged « conflit »;
+  - exam dates must parse, fall within the academic year (Sep–Jul) and be ≥ yesterday, else `null`;
+  - `HH:MM` times, else `null`.
+- **Review:** valid rows pre-fill the existing form, tagged « lu dans ton document · à vérifier ». Rows missing a slot or type, or in conflict, are listed « À vérifier » (dashed) until the student completes them. An exam whose matière matches a verified exam of the group completes that exam's null fields. Verified values still win, and the conflict is shown.
+- **Nothing reaches the profile before « C'est noté ».** Confirmed rows are the student's data (`source: document`, shown « importé de ton document »); they never become verified.
+- **Failures:**
+  - offline or no cloud config: the button is disabled, with « Il faut du réseau pour lire un document »;
+  - 429: « Limite atteinte pour aujourd'hui — saisis à la main »;
+  - unreadable, 0 valid rows or timeout: « Je n'ai pas pu lire ton document — saisis-le à la main ».
+- **Server:**
+  - `supabase/migrations/20261205010000_doc_kinds.sql` adds the `img_timetable` and `img_exam` file kinds.
+  - `supabase/functions/doc-extract/index.ts`:
+    - requires the user JWT;
+    - accepts only a path under `<uid>/`;
+    - allows 10 reads per student per 24 h (`ai_calls`);
+    - accepts files ≤ 15 MB, pdf/jpeg/png/webp only.
+  - Deploy:
+
+  ```bash
+  npx supabase db push
+  npx supabase functions deploy doc-extract
+  ```
+
 ## Campy IA
 
 Campy = deterministic router + tools; Gemini (server-side, key never in the app) only for questions the router doesn't recognise; every AI reply checked against the campus facts; offline = router only.

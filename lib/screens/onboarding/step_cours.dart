@@ -7,6 +7,7 @@ import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/basics.dart';
 import '../../widgets/chrome.dart';
+import '../../widgets/doc_import_bar.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/slot_row.dart';
 
@@ -33,6 +34,22 @@ List<Widget> stepCours(AppState app) {
           ],
         ),
       ),
+    DocImportBar(app, 'timetable'),
+    if (o.pending.isNotEmpty) ...[
+      const Label(S.aVerifier),
+      for (final d in o.pending)
+        DashLine(
+          Tpl.docPending(
+            S.jours[d.weekday - 1],
+            d.mat,
+            d.slot == null ? null : F.slot(slots[d.slot!]),
+            d.type,
+            d.flags.contains('conflit'),
+          ),
+          onTap: () => app.obPending(d),
+        ),
+    ],
+    const Label(S.saisirMain),
     Seg(
       items: S.jours,
       labels: S.joursFull,
@@ -48,6 +65,9 @@ List<Widget> stepCours(AppState app) {
           mat: e?.mat,
           room: e?.room,
           imported: e?.source == 'imported',
+          note: e?.source == 'document'
+              ? (o.editing ? S.importeDocument : S.luDocument)
+              : null,
           onTap: () => app.obCourse(o.day, i),
         );
       }(),
