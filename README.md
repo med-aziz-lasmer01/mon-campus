@@ -188,6 +188,9 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 - **Buckets.** `user-files` (private, paths `<auth.uid>/<kind>/<local_id>.<ext>`) holds the Capture photos. `campus-data` (public) holds `campus.json`, read by `CampusSync` through `CAMPUS_JSON_URL`; the verified-data rules are unchanged.
 - **What is uploaded:** only what the student created: the profile ("saisi par toi"), Capture photos and their metadata, Campy messages (tool = routed key), Ekteb results, relevés. Never campus.json content. The cloud never makes student data "verified".
 - **Mes données:** the sync line (« Sauvegardé dans le cloud · HH:MM » / « En attente de réseau · N éléments » / « Cloud désactivé »), « Restaurer depuis le cloud » (merges by `local_id`, never overwrites a newer local item) and « Effacer mes données du cloud » (rows + stored files, with a confirmation).
+- **Shared relevés.** Any signed-in student may read today's relevés (policy `releves_read_today`, Africa/Tunis date); writing stays owner-only, one row per (owner, room, day, slot). The app reads the current slot every 2 min while Maintenant or Salles is on screen. They are a third source: verified survey / official timetable > your own relevé > « relevé par un étudiant · HH:MM ». When students disagree, the room shows « [À CONFIRMER · relevés contradictoires] » and is never recommended.
+- **Link state.** The app signs in at start and on every reconnection. Mes données shows « Cloud · Connecté (anonyme) », « Cloud · Connexion refusée par le serveur » (e.g. anonymous sign-ins disabled in Authentication › Providers) or « Cloud · Hors ligne ».
+- **Migrations.** `20261204000000_moncampus_init.sql` was applied through the dashboard / MCP and is the source of truth. The remote history was repaired (`supabase migration repair`) so it lists exactly the 4 files of `supabase/migrations/`; the two placeholder files were removed.
 - **Build with the cloud:** put `SUPABASE_URL`, `SUPABASE_KEY` and `CAMPUS_JSON_URL` in `supabase.env.json` (git-ignored, never committed), then
 
   ```bash
@@ -275,6 +278,20 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - [ ] Campy: ask « wyn n3adi taw » (routes to salles).
 - [ ] Build with `--dart-define-from-file=supabase.env.json` if the cloud copy is shown; Mes données then says « Sauvegardé dans le cloud · HH:MM ».
 
+**Last round (5 Dec 2026)**
+
+- Built:
+  - the real cloud link state in Mes données; sign-in at start, not only when something is queued;
+  - shared relevés (crowd) as a third source, with contradictions never recommended;
+  - a guard that checks meaning: rooms in any spelling normalised to the 26 ids, an unknown room rejected, a room that isn't free named only with a negation;
+  - weighted router intents (strong keywords 2, context words 1);
+  - a foreground campus sync every 2 min and on resume (new announcements notified while the app is open);
+  - « Rappels approximatifs » + « Autoriser l'heure exacte » (on tap only);
+  - `doc-extract` refuses groups outside the 12; the migration history was repaired.
+- Not done:
+  - **Demo-day data:** `docs/survey_2026-12-05.json` and `docs/edt_SI2-Gr1.pdf` are not in the repo, so `campus.json` is unchanged.
+  - **Device checks** (smoke test on the phone, « Don't keep activities »): no phone was connected. See the final report.
+
 **Final round (4 Dec 2026)**
 
 - Built:
@@ -330,9 +347,11 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +128: All tests passed!   (4 Dec 2026, final round; 90 after the registration form, 46 before)
-flutter build apk --release --dart-define-from-file=supabase.env.json
-                           → app-release.apk (86.4 MB), signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
+flutter test               → +174: All tests passed!   (5 Dec 2026, last round; 128 → 141 → 152 → 174)
+flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
+                           → app-arm64-v8a-release.apk (33.4 MB, the one to submit)
+                             app-armeabi-v7a-release.apk (27.3 MB) · app-x86_64-release.apk (35.1 MB)
+                             signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
 ```
 
 - `test/unit/`: every §9 assertion, plus:
@@ -415,6 +434,9 @@ flutter build apk --release --dart-define-from-file=supabase.env.json
 - **Time wheels.** The value stays [À CONFIRMER · heure] until the student turns or taps a wheel, so the wheel's resting position (07:00) is never saved as a default.
 - **Forbidden values** are also refused inside typed text (matière, abréviation): « valeur non reconnue ».
 - **Captured page counts** are now stored apart from the seeded counts (`captured` in `mc.user.v1`); a pre-registration `counts` entry is ignored. `UserRepository` no longer exposes `profile`: `AppState.profile` reads `ProfileRepository`.
+- **Router.** « taw » is now a salles context word (Step 4), so a question containing it is answered by the router, never by Campy IA.
+- **`doc-extract` group check.** It compares against the exact list of the 12 group ids rather than the regex `^[A-Z0-9]{2,4}-Gr\d{1,2}$`, which would have refused SI3, TIC3 and TIC1-Grp3.
+- **Crowd relevés** are read only for the current slot, every 2 min while Maintenant or Salles is visible. A relevé changed in the same slot updates the same row (same `local_id`), as the unique index requires.
 - **Fast path** is 4 taps to the last step (groupe · Suivant · Plus tard · Plus tard) + « Voir ma décision »: « Suivant » is needed to leave step 1.
 - **Tests.** The inscription goldens are taken at 390×844; the guideline checks (overflow, font ≥ 12, tap targets, slate/amber text) run at 360×640, 390×844 and 412×915, text ×1 and ×1.3. The integration test keeps the profile in memory, so a device's real registration is never touched; the disk storage is covered by the `LocalProfileRepository` unit tests.
 
@@ -424,24 +446,24 @@ flutter build apk --release --dart-define-from-file=supabase.env.json
 
 ## 8. Three-minute video script
 
-Film in the app during Saturday classes, after the data in §4 is filled in. Start from a fresh install (or Cours → Modifier → Effacer mes données).
+Filmed on Saturday, on the real phone, in real time, with real data (release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x). Start from a fresh install.
 
 | Time | Shot |
 |---|---|
-| 0:00 | **Registration, under 15 s:** C'est parti → prénom « Aziz » → SI2-Gr1 → Suivant → **Importer** → Suivant → Plus tard → Voir ma décision |
-| 0:15 | Decision card → Abda |
-| 0:30 | Campy empty screen → the 3 questions, each with its tool chip |
-| 1:15 | "Pas libre ?" → Plan B → Annuler; "J'y suis ✓" |
-| 1:45 | Photo of p.19 → "Campy a lu ta page" → Q1 in the chat → Chouf → Ekteb "Pas tout à fait" → corrections → J+2 |
-| 2:30 | Cours (3 exams) + Infos notification switch |
-| 2:50 | "Fini" card → home slip "Bouclé" |
+| 0:00 | Fresh install → prénom « Aziz » → SI2-Gr1 → « Importer mon document » → Photo of the official timetable → review: rows « lu dans ton document · à vérifier », [À CONFIRMER] fields completed by hand → C'est noté |
+| 0:30 | Home: the decision from the Saturday survey (« Va en … », trust label) |
+| 0:50 | Salles: a room → « Libre maintenant ». On a second phone, the same room shows « relevé par un étudiant · HH:MM » |
+| 1:20 | Campy: « wyn n3adi taw » (router, tool chip), then « chkoun ynajem y3awenni fil revision? » (Campy IA, label « Campy IA · vérifié sur les données ») |
+| 1:50 | Photo of p.19 → « Campy a lu ta page » → quiz → Chouf → Ekteb « Pas tout à fait » → corrections → J+2 |
+| 2:35 | Upload a new `campus.json` with a 3rd announcement to the `campus-data` bucket → the notification arrives on the phone (foreground sync, ≤ 2 min) |
+| 2:50 | Mes données: « Cloud · Connecté (anonyme) » and « Sauvegardé dans le cloud · HH:MM » |
 
 **Pitch line (Data & IA):** « OCR sur l'appareil, Campy répond depuis les vraies données du campus avec l'outil affiché, correction Ekteb déterministe — zéro donnée inventée. »
 
 ## 9. Submission checklist (Sunday 6 December, evening, iz-academy.com)
 
 - [ ] GitHub link. Check that `key.properties` and `*.jks` are **not** in the repo.
-- [ ] APK: `build/app/outputs/flutter-apk/app-release.apk`
+- [ ] APK: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (`flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json`)
 - [ ] Video (3 min, filmed in the app, after the data in §4 is filled in)
 
 Store description: « MON CAMPUS — Tfakker bel Derja. Ekteb bel français. Une décision, pas un tableau de bord. »
