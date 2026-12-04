@@ -8,6 +8,11 @@ import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 const QUOTA_PER_DAY = 10;
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+// the 12 group ids of campus.json (anything else is refused)
+const GROUPS = [
+  "SI1-Gr1", "SI1-Gr2", "SI1-Gr3", "SI1-Gr4", "SI1-Gr5", "SI2-Gr1", "SI3",
+  "TIC1-Gr1", "TIC1-Gr2", "TIC1-Grp3", "TIC2-Gr1", "TIC3",
+];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -87,7 +92,7 @@ Deno.serve(async (req) => {
   if (
     typeof path !== "string" || !path.startsWith(`${user.id}/`) || path.includes("..") ||
     (kind !== "timetable" && kind !== "exams") ||
-    typeof group !== "string" || group.length > 40 ||
+    typeof group !== "string" || !GROUPS.includes(group) ||
     !Array.isArray(rooms) || rooms.length !== 26 || !rooms.every((r) => typeof r === "string") ||
     !Array.isArray(slots) || slots.length !== 6 ||
     !slots.every((s) => Array.isArray(s) && s.length === 2 && s.every((x) => typeof x === "string"))
