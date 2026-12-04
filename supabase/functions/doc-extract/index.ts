@@ -189,13 +189,18 @@ Deno.serve(async (req) => {
         }),
       },
     );
-    if (!res.ok) return fail("llm");
+    if (!res.ok) {
+      // status and Google's message only: never the document or the key
+      console.error("gemini", res.status, (await res.text()).slice(0, 400));
+      return fail("llm");
+    }
     const out = await res.json();
     const text = out?.candidates?.[0]?.content?.parts?.[0]?.text;
     const parsed = JSON.parse(text ?? "");
     if (!parsed || typeof parsed !== "object") return fail("llm");
     return json(parsed);
-  } catch {
+  } catch (e) {
+    console.error("gemini", String(e));
     return fail("timeout");
   }
 });

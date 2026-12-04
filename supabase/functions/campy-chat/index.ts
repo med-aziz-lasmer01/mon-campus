@@ -163,7 +163,8 @@ Deno.serve(async (req) => {
       },
     );
     if (!res.ok) {
-      console.error("gemini", res.status);
+      // status and Google's message only: never the conversation or the key
+      console.error("gemini", res.status, (await res.text()).slice(0, 400));
       return json(FAIL);
     }
     const data = await res.json();

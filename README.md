@@ -210,72 +210,32 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
   Without that file (or with an empty URL / key) the cloud is OFF (`NoCloud`) and the app behaves exactly as before.
 
-## Import d'un document (inscription)
+## Import (photos ou PDF)
 
-In the Cours and Examens steps, in this order:
+One button, « Importer (photos ou PDF) », in the Cours step and in Mes données. The sheet offers files (up to 4: pdf, jpg, png, webp) or the camera. The verified « Importer » of the group and the manual form are unchanged.
 
-1. « Importer » the verified timetable of the group (when `campus.json` has one).
-2. « Importer mon document »: a sheet with ONE choice, « GALERIE » (the photo library: a photo or a screenshot of the document). No camera, no PDF. The sheet closes with « Annuler » or by pulling its handle down.
-3. « Saisir à la main »: the manual form, unchanged.
-
-- **Flow:** the file is copied locally, then uploaded to `user-files/<uid>/img_{timetable|exam}/<local_id>.<ext>` with a `files` row (awaited). Then the Edge Function `doc-extract` reads it with Gemini: temperature 0, 30 s, JSON schema, « Ne devine jamais ». The thinking scribble shows while it reads.
-- **Validation in Dart** (`lib/logic/doc_import.dart`), before anything is shown:
-  - weekday 1–6;
-  - the start time must be one of the 6 slot starts, else slot `null` + flagged;
-  - the room must be a normalised exact match to one of the 26 rooms, else `null`;
-  - the type must be Cr/TD/TP, else `null`;
-  - an empty matière drops the row;
-  - two rows on the same day and slot are both flagged « conflit »;
-  - exam dates must parse, fall within the academic year (Sep–Jul) and be ≥ yesterday, else `null`;
-  - `HH:MM` times, else `null`.
-- **Review:** valid rows pre-fill the existing form, tagged « lu dans ton document · à vérifier ». Rows missing a slot or type, or in conflict, are listed « À vérifier » (dashed) until the student completes them. An exam whose matière matches a verified exam of the group completes that exam's null fields. Verified values still win, and the conflict is shown.
-- **Nothing reaches the profile before « C'est noté ».** Confirmed rows are the student's data (`source: document`, shown « importé de ton document »); they never become verified.
-- **Failures:**
-  - offline or no cloud config: the button is disabled, with « Il faut du réseau pour lire un document »;
-  - 429: « Limite atteinte pour aujourd'hui — saisis à la main »;
-  - unreadable, 0 valid rows or timeout: « Je n'ai pas pu lire ton document — saisis-le à la main ».
-- **Server:**
-  - `supabase/migrations/20261205010000_doc_kinds.sql` adds the `img_timetable` and `img_exam` file kinds.
-  - `supabase/functions/doc-extract/index.ts`:
-    - requires the user JWT;
-    - accepts only a path under `<uid>/`;
-    - allows 10 reads per student per 24 h (`ai_calls`);
-    - accepts files ≤ 15 MB, pdf/jpeg/png/webp only.
-  - Deploy:
-
-  ```bash
-  npx supabase db push
-  npx supabase functions deploy doc-extract
-  ```
+- **Read:** one `doc-extract` call per file (`kind: auto`): document type, group written on it, courses with start and end, exams, room names copied as written. Timetables and exams are merged into one review. `other` / unreadable → « Je n'ai pas pu lire ce document ». Another group → « Had el document mta3 X, mouch Y. Nkammel ? », asked once.
+- **Validation** (`lib/logic/doc_import.dart`): a room is one of the 26, else the name as written (`roomText`, ≤ 30 characters), else null. A slot start → that slot; another valid time (07:00–20:00) → real hours, flag `horaire`; else `creneau`. Overlaps → `conflit`. Exam dates within the academic year and ≥ yesterday.
+- **Review:** one week grid (Lun → Sam × 6 slots, scrolls sideways), exams under it; anything to check is slate dashed with an orange dot; tap a cell to fix it. « C'est noté » saves everything (`source: document`) and schedules the exam reminders. Nothing is saved before. A course with no subject or no time is not saved, and the screen says so.
+- **After saving:** Cours, the day line, reminders and Campy use the real hours and names. Salles, the decision and relevés use only the 26 rooms.
+- **Profile** is version 2 (`roomText`, `start`, `end`); version 1 files load unchanged.
 
 ## Campy IA
 
-Campy = a plain chatbot (messages + composer, no suggestion chips; the MC app icon is its avatar). Deterministic router + tools first; a bare greeting gets a deterministic reply in its language; Gemini (server-side, key never in the app) only for the rest; every AI reply checked against the campus facts; offline = router only.
+A conversation in the student's language. Campus facts come only from the app's data; every model reply is checked before it is shown.
 
-- **Flow** (`lib/state/app_state.dart` · `_answerAsk`):
-  1. `route(q)` hits → the existing deterministic answer; the model is not called. English questions get English wording (`lib/l10n/strings_en.dart`), same facts; the campus data stays in French. A message that is only a greeting (aslema, ahla, selem, saha, marhaba · bonjour, salut, bonsoir, coucou · hello, hi, hey) → « Aslema! Chnowa t7eb ta3ref 3al campus? » / « Bonjour ! Que veux-tu savoir sur le campus ? » / « Hello! What do you want to know about the campus? », no model call.
-  2. Otherwise, when the cloud config is present, the device is online and the anonymous session exists, the app sends `{q, group, facts}` to the Edge Function `campy-ask`. The facts are at most 40, with stable ids (`dec:now`, `cal:now`, `salles:counts`, `salle:Salle 7`, `cours:wd3s0`, `ex:algo`, `ann:a1`), built from the same engines as the screens; a null field is written `[À CONFIRMER]`. Never the name, photos, notes, profile or Campy history.
-  3. The model answers in the user's language with `intent` = `campus` (from the facts, cited), `general` (greeting, culture, advice, motivation; may cite nothing) or `none`.
-  4. The reply is checked by `lib/ai/llm_guard.dart`, for both intents. Every `fact_id` must exist in the pack (a campus reply needs at least one). Every time, number, date, room name and subject name in the sentence must appear in the cited facts; a room outside the 26 is rejected. Each room mention is judged by the words next to it (3 tokens, same clause): next to « fergha / libre / emchi / rou7 / a9ra / nqra » it must be ok/me; a room that isn't free passes only with a negation next to it (« mouch fergha », « réservée »…) or as a plain mention backed by a cited course/exam fact. « S1 » and « salle d'info » are not rooms.
-  5. **campus accepted:** the answer card shows the model's sentence, the app's own text for the cited facts, the tool chip and action of the most cited tool, and « Campy IA · vérifié sur les données ». **general accepted:** the sentence with « Campy IA » only (no tool chip). **campus rejected** with valid facts: the deterministic answer of that tool. **Otherwise** (none, error, quota, timeout of 9 s, offline): « Ma na3rafch. Je réponds seulement avec les données du campus. »
-- QUIZ and EKTEB never call the model; grading stays deterministic.
-- Each turn goes to `campy_messages` through the outbox, with `meta: {llm, accepted, fact_ids, intent}`. The table's `tool` check is unchanged (no new migration): greetings and general replies are stored with `tool = 'none'`.
-- **Server** (`supabase/`):
-  - `migrations/20261205000000_ai_calls.sql`: the `ai_calls` table, RLS (owner select + insert), index `(owner, created_at)`.
-  - `functions/campy-ask/index.ts`:
-    - requires the user JWT (401 otherwise);
-    - allows 40 `campy` calls per owner per 24 h (otherwise 429 `{"error":"quota"}`);
-    - calls Gemini `generateContent` with the multilingual system instruction, temperature 0.3, an 8 s timeout and a JSON schema `{intent: campus|general|none, dj, fact_ids}`;
-    - returns `{"intent":"none","dj":"","fact_ids":[],"error":"llm"}` on any model error.
-  - `GEMINI_API_KEY` and `GEMINI_MODEL` are Supabase secrets only.
-- **Deploy** (once, from a machine logged in to Supabase):
+- **Chips** (« Wa9tech el devoir ? », « Chnowa 3andi lyoum ? », « Wyn n3adi taw ? ») use the deterministic router: instant, offline, no model.
+- **Typed messages**, when online and signed in, go to `campy-chat` with the last 12 turns, the group, the time and at most 60 facts (the student's own courses and exams are `moi:` facts). Never the name, photos, notes or profile fields.
+- **Reply:** `campus` (« Campy IA · données du campus », tool chips, facts rendered from app data), `general` (« Campy IA · réponse générale ») or `refuse` (no label). Arabic renders right to left.
+- **Guard** (`lib/ai/llm_guard.dart`): digits in any script; rooms, times, dates and months in Derja, French, English and Arabic; a room offered as free must be free in the cited facts; a student's `roomText` is never offered as free; `general` may name no room, time or date.
+- **Rejected** → one retry → the router. Offline, error, quota (80 per 24 h) → the router, then « Ma na3rafch ».
+- QUIZ and EKTEB never call a model.
+- **Server:** `campy-chat` and `doc-extract` read `GEMINI_API_KEY` and `GEMINI_MODEL` (Supabase secrets only). `campy-ask` stays deployed, unused. If a function logs `gemini 404`, the model named in `GEMINI_MODEL` is no longer served: set a current one.
 
   ```bash
-  npx supabase login
-  npx supabase link --project-ref <project-ref>
-  npx supabase migration list            # check the init migration is recorded remotely
-  npx supabase db push
-  npx supabase functions deploy campy-ask
+  npx supabase functions deploy campy-chat --project-ref <ref>
+  npx supabase functions deploy doc-extract --project-ref <ref>
+  npx supabase secrets set GEMINI_MODEL=<model> --project-ref <ref>
   ```
 
 ## Demo
@@ -286,7 +246,7 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 
 - [ ] Animations at 1x, battery saver OFF.
 - [ ] Salles → tap Salle 7 → « Libre maintenant » at the current slot: the decision card shows « Va en Salle 7 » with « relevé par toi · HH:MM ».
-- [ ] Campy: ask « wyn n3adi taw » (routes to salles).
+- [ ] Campy: tap the chip « Wyn n3adi taw ? » (router), then one typed question.
 - [ ] Build with `--dart-define-from-file=supabase.env.json` if the cloud copy is shown; Mes données then says « Sauvegardé dans le cloud · HH:MM ».
 
 **Last round (4 Dec 2026, fix round 2)**
@@ -377,37 +337,26 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +218: All tests passed!   (4 Dec 2026, fix round 2; 128 → 141 → 152 → 174 → 218)
+flutter test               → +256: All tests passed!   (4 Dec 2026, final round)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
-                           → app-arm64-v8a-release.apk (33.4 MB, the one to submit)
-                             app-armeabi-v7a-release.apk (27.4 MB) · app-x86_64-release.apk (35.2 MB)
-                             version 1.0.1+2 → versionCode 2002 (arm64), 1002 (armeabi-v7a), 3002 (x86_64)
-                             signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
+                           → app-arm64-v8a-release.apk (33.5 MB, the one to submit)
+                             version 1.1.0+3 → versionCode 2003 (arm64)
 ```
 
-- `test/unit/`: every §9 assertion, plus:
-  - at 11:50, Salle 4 is occupied and the stale survey's rooms are non vérifiée;
-  - a day with no timetable shows placeholders;
-  - `route()`: the 3 chips, "wa9tech examen algo", and the fallback;
-  - Derja whole-word grading ("transport" ≠ "port");
-  - Ekteb Q1/Q2/Q3, Juste and Pas tout à fait, with the exact correction strings;
-  - the J+2 date;
-  - the OCR matcher with 3, 2 and 1 lines found;
-  - rounds after "end"; data integrity; forbidden strings; the locked palette.
-- `test/widget/guidelines_test.dart`: every BOARD and LOOP state (Motion excluded) at 390×844, 360×640 and 412×915, plus text ×1.3 at 390×844 and 360×640. It fails on any overflow, any font under 12, any tap target under 48×48, or any text painted in slate or amber.
-- The same checks on a day with no data (Fri 4 Dec 10:00, the no-decision placeholder state), at 360×640, text ×1 and ×1.3.
-- Release APK installed and launched on an Android emulator (API 37) with the real clock: Accueil, Maintenant, Cours and Campy render, with no crash in logcat. The `integration_test` files have not been run on a device: they run as widget tests in `flutter test`. On a test phone (it reinstalls the app): `flutter test integration_test -d <device>`.
-- `test/golden/`: goldens of every BOARD and LOOP state at 390×844 (`test/golden/goldens/`), and of every registration step and sheet (`goldens/inscription/`).
-- **Registration (44 new tests):**
-  - `test/unit/profile_validator_test.dart`: empty matière, prénom with digits, weekday 7, slot 6, room « Salle 6 », duplicate (weekday, slot), exam time 25:00 and 10:03, a date before today: all rejected; a null room accepted; forbidden values refused in typed text; drops on load and their reasons.
-  - `test/unit/merge_test.dart` (FixedClock Wed 2 Dec 2026 11:30): Aziz/SI2-Gr1 + « Importer » keeps every §9 assertion (14/11/1, Salle 7 dès 11:40, Salle 4 avoided, Plan B Salle 8 13/12, the day line, JEU. 08:30 TP JEE, J-6/J-14, the exact Derja lines); archi.room = « Salle B » shows « saisi par toi » with no placeholder; a conflicting value keeps the verified one and shows the conflict line; SI1-Gr2 hides the 3 SI2 exams and the seed notes (0 page, Abda → Capture); student courses are « occupée selon ton emploi du temps » and never free.
-  - `test/unit/profile_storage_test.dart`: save → reload equality (atomic write, pointer, `onboarded`); a corrupt `profile.json` → Accueil + `profile.bad.json`; a dropped entry is logged; the draft survives a restart and reopens the form; Effacer.
-  - `test/widget/guidelines_test.dart`: every step and sheet at 360×640, 390×844, 412×915, text ×1 and ×1.3; every screen of a student without the seed notes.
-  - `test/widget/inscription_flow_test.dart` + `integration_test/inscription_test.dart` (by taps): fresh install → Importer → MER shows 2 courses → Archi salle = Salle B → C'est noté → « Bonjour, Aziz. », Va en Salle 7, dès 11:40 → Campy « Chnowa 3andi lyoum ? » with « Outil · ton emploi du temps » → Cours « Salle B · saisi par toi » → restart opens on the decision card → Modifier → Effacer → Accueil. Fast path (SI2-Gr1 and TIC3): 5 taps, then a free room in ≤ 3.
-  - `test/unit/data_test.dart`: `lib/` contains neither « Aziz » nor « SI2-Gr1 »; the exams are scoped to SI2-Gr1; forbidden strings still 0.
-- `test/widget/flow_test.dart` and `integration_test/app_test.dart`: the 10 steps of §11, by taps, with a FixedClock set to Wed 2 Dec 2026 11:30. On a device: `flutter test integration_test`.
+Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », the router chip, « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked. **Gemini was not verified:** both functions got `404 model no longer available` for the configured `GEMINI_MODEL`.
+
+Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one import button, review grid, source sheet), and every screen touched by the colour rules (flat cards, outlined free rooms, orange frame on the next exam, no mock lock screen in Infos, one reason line on Accueil, ink avatar).
 
 ## 7. Écarts
+
+**Final round**
+
+- The three chips are back; « Fama salle fergha taw ? » became « Wyn n3adi taw ? ».
+- A word that is only a context word (taw, where…) still routes alone, because the existing router rows require it.
+- A plain mention of a taken room is accepted when a cited course or exam fact names it (« your TP is in … »).
+- A course that starts on a slot but ends elsewhere keeps its real hours.
+- The relevé buttons keep the 3px shadow (their own rule), next to the one-primary-shadow rule.
+- No `docs/edt_SI2-Gr1.*` and no `docs/survey_2026-12-05.json`: no campus data changed.
 
 **§2, what is not reproduced**
 
@@ -482,17 +431,17 @@ flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env
 
 ## 8. Three-minute video script
 
-Filmed on Saturday, on the real phone, in real time, with real data (release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x). Start from a fresh install.
+Filmed on the real phone, in real time, release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x. Start from a fresh install. **Before filming: set a served `GEMINI_MODEL` and try the three typed questions.**
 
 | Time | Shot |
 |---|---|
-| 0:00 | Fresh install → prénom « Aziz » → SI2-Gr1 → « Importer mon document » → GALERIE → the official timetable photo → review: rows « lu dans ton document · à vérifier », [À CONFIRMER] fields completed by hand → C'est noté |
-| 0:30 | Home: the decision from the Saturday survey (« Va en … », trust label) |
-| 0:50 | Salles: a room → « Libre maintenant ». On a second phone, the same room shows « relevé par un étudiant · HH:MM » |
-| 1:20 | Campy: « aslema » (deterministic greeting), « chnowa 3andi lyoum? » (router, tool chip), « kifeh net3allem java? » (« Campy IA »), « chnowa a9rab 7aja lazemni nhadharlha? » (« Campy IA · vérifié sur les données ») |
-| 1:50 | Photo of p.19 → « Campy a lu ta page » → quiz → Chouf → Ekteb « Pas tout à fait » → corrections → J+2 |
-| 2:35 | Upload a new `campus.json` with a 3rd announcement to the `campus-data` bucket → the notification arrives on the phone (foreground sync, ≤ 2 min) |
-| 2:50 | Mes données: « Cloud · Connecté (anonyme) » and « Sauvegardé dans le cloud · HH:MM » |
+| 0:00 | Fresh install → « Aziz » → SI2-Gr1 → « Importer (photos ou PDF) » → the real timetable photo → week grid → C'est noté |
+| 0:30 | The decision (from the real survey; with none, from a live relevé, shown « relevé par toi ») |
+| 0:50 | Salles: a room → « Libre maintenant » → « Relevé · HH:MM » (a second phone only after signing in is checked on it) |
+| 1:20 | Campy: chip « Wyn n3adi taw ? » (router), then typed: « fasserli kifeh el commutateur yab3ath el trame », « quel est mon prochain examen ? », « where can I study now? » — **not yet verified live** |
+| 1:50 | Photo of p.19 → quiz → Chouf → Ekteb « Pas tout à fait » → J+2 |
+| 2:35 | The announcement switch and badge (a new announcement only if it is real and sourced) |
+| 2:50 | Mes données: « Cloud · Connecté (anonyme) » |
 
 **Pitch line (Data & IA):** « OCR sur l'appareil, Campy répond depuis les vraies données du campus avec l'outil affiché, correction Ekteb déterministe — zéro donnée inventée. »
 
