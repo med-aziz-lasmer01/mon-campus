@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_client.dart';
 import '../data/campus_repository.dart';
@@ -276,6 +278,7 @@ class AppState extends ChangeNotifier {
         screen = 10;
       }
     }
+    final lost = await _resumeCapture();
     ready = true;
     _tick = Timer.periodic(const Duration(seconds: 15), (_) {
       final m = now.min;
@@ -285,7 +288,65 @@ class AppState extends ChangeNotifier {
       }
     });
     notifyListeners();
+    if (lost != null) unawaited(_readPhoto(lost));
     unawaited(_afterLoad());
+  }
+
+  // ----------------------------------------------------------- lost capture
+  static const pendingKey = 'pendingCapture';
+
+  /// Set when the app restarted after a capture whose photo is lost.
+  bool capLost = false;
+
+  Future<void> _savePending() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      pendingKey,
+      jsonEncode({
+        'matiere': capFor,
+        'pageId': revPage?.id,
+        'startedAt': clock.now().toIso8601String(),
+      }),
+    );
+  }
+
+  Future<void> _clearPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(pendingKey);
+  }
+
+  /// A capture was pending when the app was killed: reopen Capture with the
+  /// recovered photo, or with "Photo perdue". Returns the recovered path.
+  Future<String?> _resumeCapture() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(pendingKey);
+      if (raw == null) return null;
+      await prefs.remove(pendingKey);
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final at = DateTime.parse(j['startedAt'] as String);
+      final age = clock.now().difference(at);
+      if (age.isNegative || age > const Duration(minutes: 30)) return null;
+      final p = photos;
+      if (p == null) return null;
+      String? path;
+      try {
+        path = await p.retrieveLost();
+      } catch (e) {
+        debugPrint('photo perdue: $e');
+      }
+      capFor = j['matiere'] as String? ?? _capSubject;
+      backTo = screen == 1 || screen == 10 ? screen : _homeScreen;
+      cap = 'shoot';
+      reading = null;
+      screen = 8;
+      capLost = path == null;
+      return path;
+    } catch (e) {
+      debugPrint('pendingCapture: $e');
+      await _clearPending();
+      return null;
+    }
   }
 
   Future<void> _afterLoad() async {
@@ -723,10 +784,33 @@ class AppState extends ChangeNotifier {
     final p = photos;
     if (p == null) return;
     capBusy = true;
+    capLost = false;
     _render();
     try {
-      final path = await p.take();
+      await _savePending();
+      final String? path;
+      try {
+        path = await p.take();
+      } finally {
+        await _clearPending();
+      }
       if (path == null) return;
+      await _readPhoto(path, busy: false);
+    } catch (e) {
+      debugPrint('photo: $e');
+    } finally {
+      capBusy = false;
+      _render();
+    }
+  }
+
+  /// Reads a photo (OCR against the expected page) and shows the result.
+  Future<void> _readPhoto(String path, {bool busy = true}) async {
+    if (busy) {
+      capBusy = true;
+      _render();
+    }
+    try {
       photoPath = path;
       if (_expected != null) {
         try {

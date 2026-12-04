@@ -12,9 +12,19 @@ import 'fixed_clock.dart';
 import 'fixtures/profiles.dart';
 
 class FakePhotos implements PhotoSource {
+  FakePhotos({this.lost});
   String? next = 'test-photo.jpg';
+
+  /// What retrieveLostData would return after a restart.
+  String? lost;
+  int lostCalls = 0;
   @override
   Future<String?> take() async => next;
+  @override
+  Future<String?> retrieveLost() async {
+    lostCalls++;
+    return lost;
+  }
 }
 
 /// OCR double: returns the three stored lines of p.19 (as the real photo would).

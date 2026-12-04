@@ -140,6 +140,7 @@ abstract final class S {
   static const prendrePhoto = 'Prendre la photo';
   static const pageReconnue = 'Page reconnue';
   static const campyLit = 'Campy lit ta page';
+  static const photoPerdue = 'Photo perdue — reprends la photo';
 
   // Splash / store only
   static const splash = 'Tfakker bel Derja. Ekteb bel français.';

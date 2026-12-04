@@ -35,6 +35,11 @@ class CaptureScreen extends StatelessWidget {
         ),
         right: TextBtn(S.retour, onTap: app.back),
       ),
+      if (app.capLost && c == 'shoot')
+        Semantics(
+          liveRegion: true,
+          child: Text(S.photoPerdue, style: T.body(16, w: FontWeight.w600)),
+        ),
     ];
     if (c == 'shoot') {
       return Scr(
