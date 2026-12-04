@@ -175,7 +175,7 @@ Invalid entries found on load are dropped and listed in Mes données (« 1 entr�
 - **Occupancy:** the student's rooms count as occupied at their (weekday, slot), labelled « Occupée · selon ton emploi du temps ». The student's data never makes a room free and never sets `timetablesComplete`.
 - **Exams:** the campus exams of the group (`exams[].groups`), their null fields filled by the student's answers (`fills`), then the student's own exams. **A non-null verified value always wins**; a different student value is shown as « Ta saisie : X · donnée vérifiée : Y ».
 - **Labels:** a value entered by the student is followed by « saisi par toi »; it is never « vérifiée sur place ». Campy's tool chip says « Outil · ton emploi du temps », « Outil · tes examens », or « Outil · tes examens + calendrier vérifié ».
-- **Seed notes:** p.19, its quiz and the page counts of `student.json` belong to `owner` (Aziz · SI2-Gr1). They load only for a matching profile (case-insensitive prénom, exact groupe). Anyone else starts with 0 pages: the Campy card offers « Capturer une page » and Abda opens Capture.
+- **Seed notes:** p.19, its quiz and the page counts of `student.json` belong to `owner` (Aziz · SI2-Gr1). They load only for a matching profile (case-insensitive prénom, exact groupe). Anyone else starts with 0 pages: « 2 min bark » opens Capture.
 
 ### What turns from [À CONFIRMER] into real data
 
@@ -212,7 +212,7 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
 ## Import (photos ou PDF)
 
-One button, « Importer (photos ou PDF) », in the Cours step and in Mes données. The sheet offers files (up to 4: pdf, jpg, png, webp) or the camera. The verified « Importer » of the group and the manual form are unchanged.
+One button, « Importer (photos ou PDF) », in the Cours and Examens steps and in Mes données. The sheet offers files (up to 4: pdf, jpg, png, webp) or the camera. The verified « Importer » of the group and the manual form are unchanged.
 
 - **Read:** one `doc-extract` call per file (`kind: auto`): document type, group written on it, courses with start and end, exams, room names copied as written. Timetables and exams are merged into one review. `other` / unreadable → « Je n'ai pas pu lire ce document ». Another group → « Had el document mta3 X, mouch Y. Nkammel ? », asked once.
 - **Validation** (`lib/logic/doc_import.dart`): a room is one of the 26, else the name as written (`roomText`, ≤ 30 characters), else null. A slot start → that slot; another valid time (07:00–20:00) → real hours, flag `horaire`; else `creneau`. Overlaps → `conflit`. Exam dates within the academic year and ≥ yesterday.
@@ -224,14 +224,15 @@ One button, « Importer (photos ou PDF) », in the Cours step and in Mes donnée
 
 A conversation in the student's language. Campus facts come only from the app's data; every model reply is checked before it is shown.
 
-- **Chips** (« Wa9tech el devoir ? », « Chnowa 3andi lyoum ? », « Wyn n3adi taw ? ») use the deterministic router: instant, offline, no model.
+- **A plain chatbot:** header, text messages, composer, « Nouvelle conversation » and « + ». No chip, no tool card, no top card; the model's `suggest` and `action` are never shown.
 - **Typed messages**, when online and signed in, go to `campy-chat` with the last 12 turns, the group, the time and at most 60 facts (the student's own courses and exams are `moi:` facts). Never the name, photos, notes or profile fields.
-- **Reply:** `campus` (« Campy IA · données du campus », tool chips, facts rendered from app data), `general` (« Campy IA · réponse générale ») or `refuse` (no label). Arabic renders right to left.
+- **Reply:** `campus`, `general` or `refuse`, shown as its sentence only. A router answer is its sentence and the app's own lines, as text. Arabic renders right to left.
 - **Guard** (`lib/ai/llm_guard.dart`): digits in any script; rooms, times, dates and months in Derja, French, English and Arabic; a room offered as free must be free in the cited facts; a student's `roomText` is never offered as free; `general` may name no room, time or date.
-- **Rejected** → one retry → the router. Offline, error, quota (80 per 24 h) → the router, then « Ma na3rafch ».
+- **Rejected** by the guard → one retry → the router. **Service failure** (quota, overload, offline) → a clear message, with the router's answer under it when it knows the question; never a silent « Ma na3rafch ».
+- **« + »:** one gallery photo → `doc-extract` (`kind: notes`) → up to 3 questions on the text read → graded by keywords (« Juste » / « Pas tout à fait », no model call). A keyword absent from the text read is dropped. Unreadable → « Je n'ai pas pu lire cette image ».
 - QUIZ and EKTEB never call a model.
 - **Plain text:** `campy-chat` removes fact ids and Markdown markers the model may write into the sentence.
-- **Overload:** both functions retry once on a Gemini 503 inside their time limit. `campy-chat` also orders a Derja reply when the last message holds Derja words (the model otherwise answers Derja + French in French).
+- **Quota and overload:** Gemini's free tier counts per model (20 requests a day for `gemini-3.5-flash`). Both functions try `GEMINI_MODEL`, then other models (`GEMINI_FALLBACKS` secret, comma-separated, overrides the built-in list); a 503 is retried with a backoff, an exhausted model rests 10 minutes. `campy-chat` also orders a Derja reply when the last message holds Derja words.
 - **Server:** `campy-chat` and `doc-extract` read `GEMINI_API_KEY` and `GEMINI_MODEL` (Supabase secrets only). `campy-ask` stays deployed, unused. If a function logs `gemini 404`, the model named in `GEMINI_MODEL` is no longer served: set a current one.
 
   ```bash
@@ -248,7 +249,7 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 
 - [ ] Animations at 1x, battery saver OFF.
 - [ ] Salles → tap Salle 7 → « Libre maintenant » at the current slot: the decision card shows « Va en Salle 7 » with « relevé par toi · HH:MM ».
-- [ ] Campy: tap the chip « Wyn n3adi taw ? » (router), then one typed question.
+- [ ] Campy: type one question; « + » with a photo of a course page.
 - [ ] Build with `--dart-define-from-file=supabase.env.json` if the cloud copy is shown; Mes données then says « Sauvegardé dans le cloud · HH:MM ».
 
 **Last round (4 Dec 2026, fix round 2)**
@@ -339,23 +340,23 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +256: All tests passed!   (4 Dec 2026, final round)
+flutter test               → +262: All tests passed!   (4 Dec 2026, phone fixes)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (33.5 MB, the one to submit)
-                             version 1.1.0+3 → versionCode 2003 (arm64)
+                             version 1.2.0+4 → versionCode 2004 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
 
 Gemini, on the emulator with `GEMINI_MODEL=gemini-3.5-flash`: 8 of 8 Campy messages (Derja general, French campus, English campus, refusal, twice each) were answered in the right language, 3 to 10 s each, with no overload; a **generated test image** (not the official timetable) was read into the week grid in 7 s. `gemini-3.5-flash-lite` was tried first and dropped: 4 of 10 chat calls ended on the fallback (`503 high demand`).
 
-Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one import button, review grid, source sheet), and every screen touched by the colour rules (flat cards, outlined free rooms, orange frame on the next exam, no mock lock screen in Infos, one reason line on Accueil, ink avatar).
+Phone fixes (4 Dec, evening): the design is back to its state before the final round (home, Salles, Infos, Cours, Capture and quiz goldens equal the old ones pixel for pixel before « Abda » was removed); « Abda » and the Accueil camera are gone; Campy is a plain chatbot with « + ». The official SI2-Gr1 timetable photo was read 27/27 on the emulator; the exam calendar was tested with a generated image (4/4).
 
 ## 7. Écarts
 
 **Final round**
 
-- The three chips are back; « Fama salle fergha taw ? » became « Wyn n3adi taw ? ».
+- Campy has no chips. The quiz is reached by Capture and « 2 min bark »; a quiz is finished before asking Campy something else.
 - A word that is only a context word (taw, where…) still routes alone, because the existing router rows require it.
 - A plain mention of a taken room is accepted when a cited course or exam fact names it (« your TP is in … »).
 - A course that starts on a slot but ends elsewhere keeps its real hours.
@@ -404,7 +405,7 @@ Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one imp
 **Inscription (registration form)**
 
 - **Accueil.** The preview card (« Dès … » / « Va en … ») is hidden until a profile exists. Accueil is only shown before registration, so in practice it is hidden.
-- **Student without the seed notes (new copy).** Home hero: « `{revisionMinutes} min` · [À CONFIRMER · page à réviser] ». Campy card: « RÉVISION · [À CONFIRMER · page à réviser] », « {n} page(s) », button « Capturer une page ». Abda, « 2 min bark » and « Rivezli » open Capture instead of a quiz.
+- **Student without the seed notes (new copy).** Home hero: « `{revisionMinutes} min` · [À CONFIRMER · page à réviser] ». Campy card: « RÉVISION · [À CONFIRMER · page à réviser] », « {n} page(s) », button « Capturer une page ». « 2 min bark » opens Capture instead of a quiz.
 - **New occupancy copy.** Trust « occupée selon ton emploi du temps », sheet « Occupée · selon ton emploi du temps » / « Occupée selon ton emploi du temps. ».
 - **The student's own day.** A weekday on which the student entered at least one course counts as their complete day (« Plus de cours aujourd'hui », « Lyoum kmelt », next class); it is labelled as their data (« Outil · ton emploi du temps »). A weekday with no course entered stays unknown (placeholders). Without this, a student-entered timetable could never produce those lines, and §5.2 asks for them.
 - **Occupancy scope.** A student's course makes its room occupied at its own slot only. It never makes a room « réservée bientôt » (that would steer the student away from their own next room) and never makes one free.
@@ -442,7 +443,7 @@ Filmed on the real phone, in real time, release APK built with `--dart-define-fr
 | 0:00 | Fresh install → « Aziz » → SI2-Gr1 → « Importer (photos ou PDF) » → the real timetable photo → week grid → C'est noté |
 | 0:30 | The decision (from the real survey; with none, from a live relevé, shown « relevé par toi ») |
 | 0:50 | Salles: a room → « Libre maintenant » → « Relevé · HH:MM » (a second phone only after signing in is checked on it) |
-| 1:20 | Campy: chip « Wyn n3adi taw ? » (router), then typed: « fasserli kifeh el commutateur yab3ath el trame », « quel est mon prochain examen ? », « where can I study now? » (each verified once on the emulator, 4 Dec) |
+| 1:20 | Campy, typed: « fasserli kifeh el commutateur yab3ath el trame », « quel est mon prochain examen ? », « where can I study now? » (each verified once on the emulator, 4 Dec) |
 | 1:50 | Photo of p.19 → quiz → Chouf → Ekteb « Pas tout à fait » → J+2 |
 | 2:35 | The announcement switch and badge (a new announcement only if it is real and sourced) |
 | 2:50 | Mes données: « Cloud · Connecté (anonyme) » |
