@@ -60,13 +60,13 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
   final segs = <DlSeg>[];
   final span = <int>[];
   if (cur != null) {
-    segs.add(DlSeg(label: cur.court, cur: true, w: 0));
+    segs.add(DlSeg(label: cur.label, cur: true, w: 0));
     span.add(a1 - a0);
   }
   segs.add(DlSeg(gap: !unknown, tbc: unknown, label: room, w: 0));
   span.add(math.max(1, b0 - a1));
   if (next != null) {
-    segs.add(DlSeg(label: next.court, w: 0));
+    segs.add(DlSeg(label: next.label, w: 0));
     span.add(slots[next.slot].end - b0);
   }
   final tot = span.fold<int>(0, (x, y) => x + y);
@@ -113,7 +113,7 @@ DayLineModel dayline(StudentDay day, Wall now, String? room) {
   final aria = StringBuffer();
   if (cur != null) {
     aria.write(
-      "en cours ${cur.type} ${cur.mat} en ${cur.room} jusqu'à ${F.hm(a1)}, puis ",
+      "en cours ${cur.type} ${cur.mat} en ${cur.room ?? acText(L.acSalle)} jusqu'à ${F.hm(a1)}, puis ",
     );
   }
   aria.write('libre en $r');

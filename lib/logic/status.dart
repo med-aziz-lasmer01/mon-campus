@@ -33,9 +33,14 @@ class StatusEngine {
     this.campus, {
     this.reports = const [],
     this.checkins = const [],
+    this.userOcc = const [],
   });
   final CampusData campus;
   final List<Mark> reports, checkins;
+
+  /// The student's own courses: their room counts as occupied at their slot
+  /// ("selon ton emploi du temps"). Never makes a room free.
+  final List<TimetableEntry> userOcc;
 
   List<Slot> get slots => campus.slots;
   int get dayEnd => slots.last.end;
@@ -96,13 +101,27 @@ class StatusEngine {
     if (_marked(checkins, room, t, s)) return RoomStatus.me;
     final sv = surveyFor(t);
     if (entries(t.day.weekday, s).any((e) => e.room == room) ||
-        (sv?.occupied.contains(room) ?? false)) {
+        (sv?.occupied.contains(room) ?? false) ||
+        _userAt(room, t.day.weekday, s)) {
       return RoomStatus.occ;
     }
     final ok = okSource(room, t);
     if (ok != null && bookingNext(room, t) != null) return RoomStatus.soon;
     if (ok != null) return RoomStatus.ok;
     return RoomStatus.nv;
+  }
+
+  bool _userAt(String room, int weekday, int slot) => userOcc.any(
+    (e) => e.room == room && e.weekday == weekday && e.slot == slot,
+  );
+
+  /// Occupied only because of the student's own timetable.
+  bool occByUser(String room, Wall t) {
+    final s = slotAt(slots, t.min);
+    if (s == null) return false;
+    return _userAt(room, t.day.weekday, s) &&
+        !entries(t.day.weekday, s).any((e) => e.room == room) &&
+        !(surveyFor(t)?.occupied.contains(room) ?? false);
   }
 
   /// Survey `freeUntil` for [room], valid only while that survey is in use.

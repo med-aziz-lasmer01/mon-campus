@@ -103,6 +103,11 @@ class HomeScreen extends StatelessWidget {
                   svt != null ? Tpl.planBReleve(svt) : Tpl.planBEdt,
                   style: T.body(16, w: FontWeight.w500, h: 1.4),
                 )
+              else if (page == null)
+                Tx(
+                  Tpl.heroSansPage(app.revisionMinutes),
+                  style: T.body(16, w: FontWeight.w500, h: 1.4),
+                )
               else ...[
                 Tx(
                   Tpl.why(

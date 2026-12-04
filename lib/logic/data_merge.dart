@@ -1,0 +1,214 @@
+// §5.1 precedence: what the app uses once the student is registered.
+// Verified data always wins; the student's values only fill what is null,
+// and are always labelled as the student's.
+import '../data/models.dart';
+import '../data/models/profile.dart';
+import '../l10n/strings_fr.dart';
+import '../l10n/templates.dart';
+import 'profile_validator.dart';
+
+/// A student value that disagrees with a non-null verified value. The
+/// verified value is the one used.
+class Conflict {
+  const Conflict(this.mat, this.field, this.user, this.verified);
+  final String mat, field, user, verified;
+  String get line => '$mat · $field · ${Tpl.conflit(user, verified)}';
+}
+
+/// Where the student's own classes come from.
+enum EdtSource { profile, verified, none }
+
+class Merged {
+  const Merged({
+    required this.own,
+    required this.edtSource,
+    required this.ownDays,
+    required this.userOcc,
+    required this.exams,
+    required this.conflicts,
+    required this.filled,
+  });
+
+  static const empty = Merged(
+    own: [],
+    edtSource: EdtSource.none,
+    ownDays: {},
+    userOcc: [],
+    exams: [],
+    conflicts: [],
+    filled: 0,
+  );
+
+  /// The student's classes (every weekday).
+  final List<TimetableEntry> own;
+  final EdtSource edtSource;
+
+  /// Weekdays on which the student entered at least one course: their day
+  /// as they described it (see README · Écarts).
+  final Set<int> ownDays;
+
+  /// The profile's courses, counted as occupied rooms at their slot.
+  final List<TimetableEntry> userOcc;
+
+  /// Exams for this student: campus exams of the group (null fields filled
+  /// by the student), then the student's own exams.
+  final List<Exam> exams;
+  final List<Conflict> conflicts;
+
+  /// Null campus fields completed by the student.
+  final int filled;
+}
+
+TimetableEntry entryOf(ProfileEntry e, String groupe) => TimetableEntry(
+  group: groupe,
+  weekday: e.weekday,
+  slot: e.slot,
+  type: e.type,
+  mat: e.mat,
+  court: e.court,
+  room: e.room,
+  source: e.source,
+);
+
+/// Verified timetable entries of [groupe], as importable profile entries.
+List<ProfileEntry> importable(CampusData c, String groupe) => [
+  for (final e in c.timetable)
+    if (e.group == groupe && formDays.contains(e.weekday))
+      ProfileEntry(
+        weekday: e.weekday,
+        slot: e.slot,
+        type: e.type,
+        mat: e.mat,
+        court: e.court,
+        room: e.room,
+        source: 'imported',
+      ),
+];
+
+Merged merge(CampusData c, StudentProfile? p) {
+  if (p == null) return Merged.empty;
+  final g = p.groupe;
+
+  // ------------------------------------------------------------ timetable
+  final List<TimetableEntry> own;
+  final EdtSource src;
+  if (p.timetable.isNotEmpty) {
+    own = [for (final e in p.timetable) entryOf(e, g)];
+    src = EdtSource.profile;
+  } else if (p.skipped.timetable) {
+    own = [
+      for (final e in c.timetable)
+        if (e.group == g) e,
+    ];
+    src = own.isEmpty ? EdtSource.none : EdtSource.verified;
+  } else {
+    own = const [];
+    src = EdtSource.none;
+  }
+  final userOcc = [
+    for (final e in p.timetable)
+      if (e.room != null) entryOf(e, g),
+  ];
+
+  // ------------------------------------------------------------ exams
+  final conflicts = <Conflict>[];
+  var filled = 0;
+  final exams = <Exam>[];
+  for (final x in c.exams) {
+    if (!PV.visible(x, g)) continue;
+    final fills = [
+      for (final e in p.exams)
+        if (e.fills == x.id) e,
+    ];
+    var date = x.date, time = x.time, room = x.room;
+    final user = <String>{};
+    for (final f in fills) {
+      final fd = f.date == null ? null : Day.parse(f.date!);
+      final ft = f.time == null ? null : parseHm(f.time!);
+      if (fd != null) {
+        if (x.date == null) {
+          date = fd;
+          user.add('date');
+        } else if (x.date != fd) {
+          conflicts.add(
+            Conflict(x.mat, S.date, F.dayCaps(fd), F.dayCaps(x.date!)),
+          );
+        }
+      }
+      if (ft != null) {
+        if (x.time == null) {
+          time = ft;
+          user.add('time');
+        } else if (x.time != ft) {
+          conflicts.add(Conflict(x.mat, S.heure, F.hm(ft), F.hm(x.time!)));
+        }
+      }
+      if (f.room != null) {
+        if (x.room == null) {
+          room = f.room;
+          user.add('room');
+        } else if (x.room != f.room) {
+          conflicts.add(Conflict(x.mat, S.salle, f.room!, x.room!));
+        }
+      }
+    }
+    filled += user.length;
+    exams.add(
+      user.isEmpty
+          ? x
+          : Exam(
+              id: x.id,
+              mat: x.mat,
+              court: x.court,
+              djName: x.djName,
+              date: date,
+              time: time,
+              room: room,
+              tombe: x.tombe,
+              captureRef: x.captureRef,
+              groups: x.groups,
+              userFields: user,
+            ),
+    );
+  }
+  for (final e in p.exams) {
+    if (e.fills != null) continue;
+    exams.add(
+      Exam(
+        id: 'p:${e.id}',
+        mat: e.mat,
+        djName: e.mat,
+        date: e.date == null ? null : Day.parse(e.date!),
+        time: e.time == null ? null : parseHm(e.time!),
+        room: e.room,
+        userFields: {
+          if (e.date != null) 'date',
+          if (e.time != null) 'time',
+          if (e.room != null) 'room',
+        },
+        source: 'user',
+      ),
+    );
+  }
+
+  return Merged(
+    own: own,
+    edtSource: src,
+    ownDays: src == EdtSource.profile
+        ? {for (final e in p.timetable) e.weekday}
+        : const {},
+    userOcc: userOcc,
+    exams: exams,
+    conflicts: conflicts,
+    filled: filled,
+  );
+}
+
+/// "Outil · …" label of the exams Campy cites.
+String examTool(List<Exam> cited) {
+  final student = cited.any((e) => e.fromStudent);
+  final verified = cited.any((e) => e.source == 'verified');
+  if (student && !verified) return Tpl.toolTesExamens;
+  if (student && verified) return Tpl.toolMixte;
+  return S.toolExamens;
+}

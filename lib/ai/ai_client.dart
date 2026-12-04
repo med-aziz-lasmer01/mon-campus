@@ -31,6 +31,8 @@ class AskContext {
     required this.exams,
     required this.nearest,
     required this.group,
+    required this.edtTool,
+    required this.examTool,
     required this.slots,
     required this.classesToday,
     required this.todayComplete,
@@ -50,6 +52,9 @@ class AskContext {
   final List<Exam> exams; // upcoming, data order
   final Exam? nearest;
   final String group;
+
+  /// Tool chip texts: the student's own data, verified data, or both (§5.4).
+  final String edtTool, examTool;
   final List<Slot> slots;
   final List<TimetableEntry> classesToday;
   final bool todayComplete;

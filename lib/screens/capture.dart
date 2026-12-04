@@ -22,7 +22,7 @@ class CaptureScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = app.capFor, isN = m == app.revPage.matiere, c = app.cap;
+    final m = app.capFor, isN = m == app.revPage?.matiere, c = app.cap;
     final head = <Widget>[
       if (isN) Trail(trail: app.chat.trail, hit: app.renderTrailHit),
       TopH(
@@ -30,7 +30,7 @@ class CaptureScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const H1(S.capture),
-            Text(Tpl.capSub(m, app.pagesOf(m)), style: T.sub()),
+            Tx(Tpl.capSub(m, app.pagesOf(m)), style: T.sub()),
           ],
         ),
         right: TextBtn(S.retour, onTap: app.back),
@@ -188,7 +188,9 @@ class CaptureScreen extends StatelessWidget {
     final rec = app.pageRecognised;
     final h2 = T.title(20, h: 1.1);
     final ref = T.mono(12, w: FontWeight.w600, c: K.muted);
-    final known = [for (final l in app.lu) l != null];
+    final known = p == null
+        ? const <bool>[]
+        : [for (final l in app.lu) l != null];
     Widget card(String label, List<Widget> kids, {bool busy = false}) =>
         Semantics(
           container: true,
@@ -207,7 +209,7 @@ class CaptureScreen extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(m, style: h2),
+            Tx(m, style: h2),
             Text(S.lecture, style: ref),
           ],
         ),
@@ -243,7 +245,7 @@ class CaptureScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 4,
                   children: [
-                    Tx(Tpl.ln(p.lignes[k].n), style: ref),
+                    Tx(Tpl.ln(p!.lignes[k].n), style: ref),
                     Row(
                       spacing: 8,
                       children: [
@@ -265,7 +267,7 @@ class CaptureScreen extends StatelessWidget {
                 ),
           ],
         ),
-        Text(Tpl.luRef(n, p.schemas), style: ref),
+        Text(Tpl.luRef(n, p!.schemas), style: ref),
         Btn(
           S.commencer,
           wide: true,
@@ -316,13 +318,13 @@ class CaptureScreen extends StatelessWidget {
     }
     // res
     final chp = isN && rec && app.reading != null
-        ? '${Tpl.chap(p.chap)} · ${Tpl.page(p.p)}'
+        ? '${Tpl.chap(p!.chap)} · ${Tpl.page(p.p)}'
         : AC('ch. · p.');
     return card(S.pageReconnue, [
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(m, style: h2),
+          Tx(m, style: h2),
           Tx(chp, style: ref),
         ],
       ),

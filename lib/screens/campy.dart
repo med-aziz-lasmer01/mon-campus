@@ -210,8 +210,53 @@ class _CampyScreenState extends State<CampyScreen> {
   }
 
   // ------------------------------------------------------------ first screen
+  /// No revision page for this student yet: the card counts their pages
+  /// and offers a capture instead of a quiz.
+  Widget _firstSansPage() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      for (final q in S.chips)
+        Press(
+          onTap: () => app.ask(q),
+          shadow: 0,
+          minHeight: 56,
+          align: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Text(q, style: T.body(16, w: FontWeight.w600)),
+        ),
+      const SizedBox(height: 8),
+      Semantics(
+        container: true,
+        label: L.revision,
+        child: NoteCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Tx(
+                '${L.revision.toUpperCase()} · ${AC(L.acPageRevision)}',
+                style: T.label(),
+              ),
+              Text(F.pages(app.capturedPages), style: T.title(20, h: 1.2)),
+              Btn(
+                S.capturerPage,
+                kind: BtnKind.hot,
+                wide: true,
+                minHeight: 56,
+                fontSize: 16,
+                onTap: app.cam,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+
   Widget _first() {
     final p = app.revPage;
+    if (p == null) return _firstSansPage();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -332,7 +377,7 @@ class _CampyScreenState extends State<CampyScreen> {
         child: Tx(
           Tpl.fold(
             st.bark ? S.twoMin : 'Q$k',
-            app.revPage.lignes[k - 1].n,
+            app.revPage!.lignes[k - 1].n,
             res,
             open,
           ),
@@ -432,7 +477,7 @@ class _CampyScreenState extends State<CampyScreen> {
   }
 
   Widget _qCard(int r, int k) {
-    final q = app.quizItems[k - 1], st = chat.qsOf(r, k)!, p = app.revPage;
+    final q = app.quizItems[k - 1], st = chat.qsOf(r, k)!, p = app.revPage!;
     final hide =
         (st.phase == Phase.masked || st.phase == Phase.gm) &&
         r == chat.round &&
@@ -714,7 +759,7 @@ class _CampyScreenState extends State<CampyScreen> {
 
   // ------------------------------------------------------------ source sheet
   Widget _srcSheet(int r, int k) {
-    final p = app.revPage;
+    final p = app.revPage!;
     final line = app.lu[k - 1];
     return SheetBox(
       label: L.source(p.matiere, p.p),
@@ -884,7 +929,7 @@ class _VerdictCardState extends State<_VerdictCard> {
     final q = app.quizItems[k - 1], st = chat.qsOf(r, k)!, ok = st.fok == true;
     final live = r == chat.round && k == chat.qk && !chat.quizDone;
     final corr = st.corrections;
-    final p = app.revPage;
+    final p = app.revPage!;
     Widget sum(String t, bool open, VoidCallback f) => Semantics(
       expanded: open,
       child: Press(

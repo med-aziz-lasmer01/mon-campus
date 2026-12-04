@@ -234,6 +234,35 @@ abstract final class Tpl {
       'lu : $n ligne${n > 1 ? 's' : ''} · $schemas schéma${schemas > 1 ? 's' : ''} gardé${schemas > 1 ? 's' : ''} en image';
   static String ln(int? n) => 'l.${V(n, 'ligne')}';
 
+  // Inscription
+  static String edtVerifie(String g, int n) =>
+      'Emploi du temps vérifié · $g · $n cours';
+  static String coursSaisis(int n) => '$n cours saisis';
+  static String resumeId(String p, String g) => '$p · $g';
+  static String resumeN(int n, int m) =>
+      '$n cours · $m examen${m > 1 ? 's' : ''}';
+  static String champs(int k) =>
+      '$k champ${k > 1 ? 's' : ''} complété${k > 1 ? 's' : ''}';
+  static String conflit(String x, String y) =>
+      'Ta saisie : $x · donnée vérifiée : $y';
+  static String ignorees(int n, String why) =>
+      '$n entrée${n > 1 ? 's' : ''} ignorée${n > 1 ? 's' : ''} : $why';
+
+  /// "Architecture des systèmes · salle ⟦⟧" (bare À CONFIRMER).
+  static String aCompleter(String mat, String field) => '$mat · $field ${AC()}';
+  static String complete(String mat, String field, String v) =>
+      '$mat · $field $v · saisi par toi';
+  static String heroSansPage(int min) => '`$min min` · ${AC('page à réviser')}';
+  static String sheetCours(String jour, String slot) => '$jour · $slot';
+
+  // Profile-sourced labels
+  static const toolTonEdt = 'ton emploi du temps';
+  static const toolTesExamens = 'tes examens';
+  static const toolMixte = 'tes examens + calendrier vérifié';
+  static const occUser = 'occupée selon ton emploi du temps';
+  static const sheetOccUser = 'Occupée · selon ton emploi du temps';
+  static const occBodyUser = 'Occupée selon ton emploi du temps.';
+
   // Notifications
   static String rappelTitre(String mat) => 'Examen · $mat';
   static String rappelCorps(String tag, String when) => '$tag · $when';
@@ -275,5 +304,7 @@ abstract final class L {
   static const acExamens = 'examens';
   static const acEdt = 'emploi du temps';
   static const acSalle = 'salle';
+  static const acMatiere = 'matière';
+  static const acPageRevision = 'page à réviser';
   static const acDateLimite = 'date limite';
 }

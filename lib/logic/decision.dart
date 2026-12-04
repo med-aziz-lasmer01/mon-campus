@@ -4,22 +4,35 @@ import 'status.dart';
 
 /// The student's day, computed from the timetable and the clock.
 class StudentDay {
-  StudentDay(this.campus, this.group);
+  /// [own]: the student's classes (§5.1); defaults to the group's verified
+  /// entries. [ownDays]: weekdays the student described themself.
+  StudentDay(
+    this.campus,
+    this.group, {
+    List<TimetableEntry>? own,
+    this.ownDays = const {},
+  }) : own =
+           own ??
+           [
+             for (final e in campus.timetable)
+               if (e.group == group) e,
+           ];
   final CampusData campus;
   final String group;
+  final List<TimetableEntry> own;
+  final Set<int> ownDays;
 
   List<Slot> get slots => campus.slots;
 
   List<TimetableEntry> classes(Day d) =>
-      campus.timetable
-          .where((e) => e.group == group && e.weekday == d.weekday)
-          .toList()
+      own.where((e) => e.weekday == d.weekday).toList()
         ..sort((a, b) => a.slot.compareTo(b.slot));
 
-  /// The group's schedule for [d] is known to be complete.
+  /// The student's schedule for [d] is known to be complete.
   bool complete(Day d) =>
       campus.timetablesComplete[d.weekday] == true ||
-      (campus.groupDaysComplete[group]?.contains(d.weekday) ?? false);
+      (campus.groupDaysComplete[group]?.contains(d.weekday) ?? false) ||
+      ownDays.contains(d.weekday);
 
   /// Class in progress at [t] (now inside its slot), if any.
   TimetableEntry? inProgress(Wall t) {
@@ -116,7 +129,7 @@ class DecisionEngine {
     }
     final ranked = _rank(status, ff);
     final unreported = _rank(
-      StatusEngine(campus, checkins: status.checkins),
+      StatusEngine(campus, checkins: status.checkins, userOcc: status.userOcc),
       ff,
     );
     final first = unreported.isEmpty ? null : unreported.first;

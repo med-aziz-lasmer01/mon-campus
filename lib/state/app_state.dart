@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import '../ai/ai_client.dart';
 import '../data/campus_repository.dart';
 import '../data/models.dart';
+import '../data/models/profile.dart';
 import '../data/photo_source.dart';
+import '../data/profile_repository.dart';
 import '../data/sync.dart';
 import '../data/user_repository.dart';
 import '../l10n/strings_fr.dart';
@@ -14,11 +16,15 @@ import '../l10n/templates.dart';
 import '../logic/chat_engine.dart';
 import '../logic/clock.dart';
 import '../logic/countdown.dart';
+import '../logic/data_merge.dart';
 import '../logic/dayline.dart';
 import '../logic/decision.dart';
+import '../logic/profile_validator.dart';
 import '../logic/slots.dart';
 import '../logic/status.dart';
 import '../notifications/reminders.dart';
+
+part 'onboarding.dart';
 
 class ToastMsg {
   const ToastMsg(this.msg, [this.action]);
@@ -31,6 +37,7 @@ class AppState extends ChangeNotifier {
   AppState({
     required this.campusRepo,
     required this.user,
+    required this.profiles,
     required this.ai,
     required this.clock,
     this.reminders = const NoReminders(),
@@ -41,6 +48,7 @@ class AppState extends ChangeNotifier {
 
   final CampusRepository campusRepo;
   final UserRepository user;
+  final ProfileRepository profiles;
   final AiClient ai;
   final Clock clock;
   final Reminders reminders;
@@ -53,27 +61,82 @@ class AppState extends ChangeNotifier {
   late ChatEngine chat;
   bool ready = false;
 
+  /// Registration form (screen 10) while it is open.
+  ObState? ob;
+
+  /// Whether [chat] was built with the seeded quiz (owner profile).
+  bool _chatSeed = false;
+
   // ----------------------------------------------------------- derived data
   CampusData get campus => campusRepo.data;
   Wall get now => Wall.of(clock.now());
   Day get today => now.day;
-  Profile get profile => user.profile;
-  StatusEngine get st =>
-      StatusEngine(campus, reports: user.reports, checkins: user.checkins);
-  StudentDay get sday => StudentDay(campus, profile.group);
+
+  /// The registered student (null before registration).
+  StudentProfile? get sp => profiles.profile;
+
+  /// Prénom + groupe. Only read on screens shown after registration.
+  Profile get profile => sp == null
+      ? Profile(acText(S.prenom), acText(S.groupe))
+      : Profile(sp!.prenom, sp!.groupe);
+
+  CampusData? _mergedFor;
+  StudentProfile? _mergedProfile;
+  Merged _merged = Merged.empty;
+
+  /// §5.1: what the app uses for this student (recomputed when the campus
+  /// data or the profile changes).
+  Merged get merged {
+    if (!identical(_mergedFor, campus) || !identical(_mergedProfile, sp)) {
+      _mergedFor = campus;
+      _mergedProfile = sp;
+      _merged = merge(campus, sp);
+    }
+    return _merged;
+  }
+
+  StatusEngine get st => StatusEngine(
+    campus,
+    reports: user.reports,
+    checkins: user.checkins,
+    userOcc: merged.userOcc,
+  );
+  StudentDay get sday => StudentDay(
+    campus,
+    profile.group,
+    own: merged.own,
+    ownDays: merged.ownDays,
+  );
   Decision? get decision => DecisionEngine(campus, sday, st).decide(now);
   bool get planB => decision?.isPlanB ?? false;
   String? get decRoom => decision?.room;
   Counts get counts => st.counts(now);
-  NotePage get revPage => user.student.page(user.student.revisionPage);
-  List<QuizItem> get quizItems => ai.quiz(revPage.id);
+
+  /// The seeded notes (p.19, quiz, page counts) belong to their owner: they
+  /// load only for the matching profile.
+  bool get ownsSeed => sp != null && profile.matches(user.student.owner);
+  NotePage? get revPage =>
+      ownsSeed ? user.student.page(user.student.revisionPage) : null;
+  List<QuizItem> get quizItems {
+    final p = revPage;
+    return p == null ? const [] : ai.quiz(p.id);
+  }
+
   int get revisionMinutes => campus.settings.revisionMinutes;
-  List<String?> get lu => user.lu[revPage.id]!;
+  List<String?> get lu => user.lu[revPage!.id]!;
   int get luCount => lu.where((t) => t != null && t.trim().isNotEmpty).length;
   Survey? get survey => st.surveyFor(now);
-  List<Exam> get upcomingExams => upcoming(campus.exams, today);
-  Exam? get nearestExam => nearest(campus.exams, today);
-  int pagesOf(String m) => user.pageCounts[m] ?? 0;
+  List<Exam> get exams => merged.exams;
+  List<Exam> get upcomingExams => upcoming(exams, today);
+  Exam? get nearestExam => nearest(exams, today);
+
+  /// Seeded pages (owner only) + pages captured on this device.
+  int pagesOf(String m) =>
+      (ownsSeed ? user.student.pageCounts[m] ?? 0 : 0) +
+      (user.pageCounts[m] ?? 0);
+
+  /// Pages captured on this device, all subjects.
+  int get capturedPages => user.pageCounts.values.fold(0, (a, b) => a + b);
   List<Announcement> get annsSorted => [...campus.announcements]
     ..sort(
       (a, b) => (b.at.day.compareTo(a.at.day) != 0
@@ -96,6 +159,8 @@ class AppState extends ChangeNotifier {
         }
         if (planB && n == decRoom) return Tpl.planBTrust(svt);
         return Tpl.libreReleve(svt);
+      case RoomStatus.occ when s.occByUser(n, t):
+        return Tpl.occUser;
       case RoomStatus.me:
         return Tpl.meTrust(F.hm(s.checkinFor(n, t)!.min));
       case RoomStatus.rep:
@@ -122,6 +187,10 @@ class AppState extends ChangeNotifier {
       exams: upcomingExams,
       nearest: nearestExam,
       group: profile.group,
+      edtTool: merged.edtSource == EdtSource.profile
+          ? Tpl.toolTonEdt
+          : Tpl.edtGroupe(profile.group),
+      examTool: examTool(upcomingExams),
       slots: campus.slots,
       classesToday: sday.classes(today),
       todayComplete: sday.complete(today),
@@ -173,6 +242,15 @@ class AppState extends ChangeNotifier {
   // Capture
   String cap = 'shoot'; // shoot | res | reading | lu
   late String capFor;
+
+  /// The subject a capture is for when there is no revision page: the
+  /// nearest exam, else the class in progress / next, else À CONFIRMER.
+  String get _capSubject =>
+      revPage?.matiere ??
+      nearestExam?.mat ??
+      sday.inProgress(now)?.mat ??
+      sday.nextClass(now)?.e.mat ??
+      AC(L.acMatiere);
   PageReading? reading;
   String? photoPath;
   bool capBusy = false;
@@ -184,8 +262,20 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     await campusRepo.load();
     await user.load();
+    await profiles.load(campus);
+    _chatSeed = ownsSeed;
     chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
-    capFor = revPage.matiere;
+    capFor = _capSubject;
+    if (profiles.onboarded) {
+      screen = _homeScreen;
+      unawaited(profiles.clearDraft());
+    } else {
+      final d = await profiles.loadDraft();
+      if (d != null) {
+        ob = ObState(d);
+        screen = 10;
+      }
+    }
     ready = true;
     _tick = Timer.periodic(const Duration(seconds: 15), (_) {
       final m = now.min;
@@ -229,7 +319,7 @@ class AppState extends ChangeNotifier {
 
   /// Reschedule reminders and announce unseen announcements.
   Future<void> _dataChanged() async {
-    await reminders.rescheduleExams(campus.exams, user.toggles, clock.now());
+    await reminders.rescheduleExams(exams, user.toggles, clock.now());
     for (final a in annsSorted.reversed) {
       if (!user.notifiedIds.contains(a.id)) {
         if (user.notif && !user.readIds.contains(a.id)) {
@@ -353,6 +443,12 @@ class AppState extends ChangeNotifier {
 
   void abda() {
     final r = decRoom;
+    if (revPage == null) {
+      // No revision page yet: capture one first.
+      cam();
+      if (r != null) showToast(Tpl.direction(r, revisionMinutes));
+      return;
+    }
     if (r == null) return show(5);
     _startQuiz();
     showToast(Tpl.direction(r, revisionMinutes), (S.jySuis, 'here:$r'));
@@ -364,6 +460,7 @@ class AppState extends ChangeNotifier {
   void commencer() => _startQuiz();
 
   void _startQuiz({bool bark = false}) {
+    if (quizItems.isEmpty) return cam();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
     chat.startQuiz(bark: bark);
@@ -384,9 +481,10 @@ class AppState extends ChangeNotifier {
   void cam() {
     backTo = screen;
     cap = 'shoot';
-    capFor = revPage.matiere;
+    capFor = _capSubject;
     chat.cam();
-    user.lu[revPage.id] = [for (final l in revPage.lignes) l.txt];
+    final p = revPage;
+    if (p != null) user.lu[p.id] = [for (final l in p.lignes) l.txt];
     edit = null;
     reading = null;
     show(8);
@@ -452,7 +550,7 @@ class AppState extends ChangeNotifier {
     final m = user.toggles.putIfAbsent(examId, () => Map.of(defaultToggles));
     m[tag] = !(m[tag] ?? defaultToggles[tag]!);
     user.save();
-    reminders.rescheduleExams(campus.exams, user.toggles, clock.now());
+    reminders.rescheduleExams(exams, user.toggles, clock.now());
     notifyListeners();
   }
 
@@ -507,8 +605,9 @@ class AppState extends ChangeNotifier {
         _render();
         buzz();
         final s = chat.qsOf(chat.round, k)!;
+        final page = revPage!;
         user.attempts.add(
-          Attempt(day: today, pageId: revPage.id, k: k, juste: s.fok!),
+          Attempt(day: today, pageId: page.id, k: k, juste: s.fok!),
         );
         user.save();
         if (s.fok == false) {
@@ -516,8 +615,8 @@ class AppState extends ChangeNotifier {
           reminders.revision(
             id: user.attempts.length,
             at: at,
-            title: Tpl.revisionTitre(revPage.matiere, revPage.p),
-            body: Tpl.revisionCorps(k, revPage.lignes[k - 1].n),
+            title: Tpl.revisionTitre(page.matiere, page.p),
+            body: Tpl.revisionCorps(k, page.lignes[k - 1].n),
           );
         }
         return;
@@ -617,7 +716,7 @@ class AppState extends ChangeNotifier {
 
   void back() => show(backTo);
 
-  NotePage? get _expected => capFor == revPage.matiere ? revPage : null;
+  NotePage? get _expected => capFor == revPage?.matiere ? revPage : null;
 
   Future<void> shoot() async {
     if (capBusy) return;
@@ -661,16 +760,17 @@ class AppState extends ChangeNotifier {
 
   void capok() {
     final m = capFor;
-    user.pageCounts[m] = pagesOf(m) + 1;
+    user.pageCounts[m] = (user.pageCounts[m] ?? 0) + 1;
     final path = photoPath;
     if (path != null) user.storePhoto(path, m);
     user.save();
-    if (m == revPage.matiere) {
+    final page = revPage;
+    if (page != null && m == page.matiere) {
       chat.setTrail('classee');
       renderTrailHit = chat.trailHit;
       chat.trailHit = null;
       cap = 'reading';
-      user.lu[revPage.id] = [for (final l in revPage.lignes) l.txt];
+      user.lu[page.id] = [for (final l in page.lignes) l.txt];
       edit = null;
       _render();
       Timer(Duration(milliseconds: _rm ? 0 : 1200), () {

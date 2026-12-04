@@ -26,10 +26,11 @@ Future<List<String>> mlkitOcr(String imagePath) async {
 
 /// "Algorithmes II · MAR. 8 DÉC · 08:30 · AMPHI · J-6"
 String examFact(Exam e, Day today, {bool salleWord = false}) {
-  if (e.date == null) return '${e.mat} · ${Tpl.dateAC}';
+  final tag = e.fromStudent ? ' · ${S.saisiParToi}' : '';
+  if (e.date == null) return '${e.mat} · ${Tpl.dateAC}$tag';
   final room = e.room ?? (salleWord ? 'salle ${AC('salle')}' : AC('salle'));
   final roomTxt = e.room != null && salleWord ? e.room! : room;
-  return '${e.mat} · ${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · $roomTxt · J-${e.date!.diff(today)}';
+  return '${e.mat} · ${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · $roomTxt · J-${e.date!.diff(today)}$tag';
 }
 
 class LocalAiClient implements AiClient {
@@ -51,7 +52,7 @@ class LocalAiClient implements AiClient {
         return Answer(
           key: key,
           dj: dj,
-          tool: S.toolExamens,
+          tool: c.examTool,
           facts: [
             for (final e in c.exams)
               examFact(e, c.today, salleWord: e != c.nearest),
@@ -66,7 +67,12 @@ class LocalAiClient implements AiClient {
             c.nowMin >= c.slots[last.slot].start;
         final facts = <String>[
           for (final k in c.classesToday)
-            Tpl.coursFact(k.type, k.mat, F.slot(c.slots[k.slot]), k.room),
+            Tpl.coursFact(
+              k.type,
+              k.mat,
+              F.slot(c.slots[k.slot]),
+              V(k.room, L.acSalle),
+            ),
         ];
         if (c.classesToday.isEmpty && !c.todayComplete) {
           facts.add(AC(L.acEdt));
@@ -83,7 +89,7 @@ class LocalAiClient implements AiClient {
               F.hm(c.slots[nx.e.slot].start),
               nx.e.type,
               nx.e.mat,
-              nx.e.room,
+              V(nx.e.room, L.acSalle),
             ),
           );
         } else {
@@ -94,7 +100,7 @@ class LocalAiClient implements AiClient {
           dj: done
               ? Tpl.cours(F.hm(c.slots[last.slot].end))
               : AC('phrase cours'),
-          tool: Tpl.edtGroupe(c.group),
+          tool: c.edtTool,
           facts: facts,
         );
       case 'salles':
