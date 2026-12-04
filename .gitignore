@@ -58,3 +58,7 @@ build/
 
 # Supabase config (keys) — never committed
 supabase.env.json
+
+# JVM crash logs
+hs_err_pid*.log
+replay_pid*.log
