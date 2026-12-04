@@ -230,6 +230,7 @@ A conversation in the student's language. Campus facts come only from the app's 
 - **Guard** (`lib/ai/llm_guard.dart`): digits in any script; rooms, times, dates and months in Derja, French, English and Arabic; a room offered as free must be free in the cited facts; a student's `roomText` is never offered as free; `general` may name no room, time or date.
 - **Rejected** → one retry → the router. Offline, error, quota (80 per 24 h) → the router, then « Ma na3rafch ».
 - QUIZ and EKTEB never call a model.
+- **Overload:** both functions retry once on a Gemini 503 inside their time limit. `campy-chat` also orders a Derja reply when the last message holds Derja words (the model otherwise answers Derja + French in French).
 - **Server:** `campy-chat` and `doc-extract` read `GEMINI_API_KEY` and `GEMINI_MODEL` (Supabase secrets only). `campy-ask` stays deployed, unused. If a function logs `gemini 404`, the model named in `GEMINI_MODEL` is no longer served: set a current one.
 
   ```bash
@@ -343,7 +344,9 @@ flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env
                              version 1.1.0+3 → versionCode 2003 (arm64)
 ```
 
-Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », the router chip, « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked. **Gemini was not verified:** both functions got `404 model no longer available` for the configured `GEMINI_MODEL`.
+Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
+
+With `GEMINI_MODEL=gemini-3.5-flash-lite` (emulator): each of the five Campy messages worked at least once (router chip, Derja general, French campus, English campus, refusal), and a **generated test image** (not the official timetable) was read correctly into the week grid, saved and shown in Cours. Google often answered `503 high demand`: 4 of 10 chat calls ended on the router fallback even with one retry.
 
 Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one import button, review grid, source sheet), and every screen touched by the colour rules (flat cards, outlined free rooms, orange frame on the next exam, no mock lock screen in Infos, one reason line on Accueil, ink avatar).
 
@@ -431,14 +434,14 @@ Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one imp
 
 ## 8. Three-minute video script
 
-Filmed on the real phone, in real time, release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x. Start from a fresh install. **Before filming: set a served `GEMINI_MODEL` and try the three typed questions.**
+Filmed on the real phone, in real time, release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x. Start from a fresh install. **Just before filming, try the three typed questions: Gemini is often overloaded, and a busy call shows « Ma na3rafch » (retake).**
 
 | Time | Shot |
 |---|---|
 | 0:00 | Fresh install → « Aziz » → SI2-Gr1 → « Importer (photos ou PDF) » → the real timetable photo → week grid → C'est noté |
 | 0:30 | The decision (from the real survey; with none, from a live relevé, shown « relevé par toi ») |
 | 0:50 | Salles: a room → « Libre maintenant » → « Relevé · HH:MM » (a second phone only after signing in is checked on it) |
-| 1:20 | Campy: chip « Wyn n3adi taw ? » (router), then typed: « fasserli kifeh el commutateur yab3ath el trame », « quel est mon prochain examen ? », « where can I study now? » — **not yet verified live** |
+| 1:20 | Campy: chip « Wyn n3adi taw ? » (router), then typed: « fasserli kifeh el commutateur yab3ath el trame », « quel est mon prochain examen ? », « where can I study now? » (each verified once on the emulator, 4 Dec) |
 | 1:50 | Photo of p.19 → quiz → Chouf → Ekteb « Pas tout à fait » → J+2 |
 | 2:35 | The announcement switch and badge (a new announcement only if it is real and sourced) |
 | 2:50 | Mes données: « Cloud · Connecté (anonyme) » |

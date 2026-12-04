@@ -93,6 +93,17 @@ const AUTO = {
   required: ["doc_type", "group_detected", "unreadable", "entries", "exams"],
 } as const;
 
+/// One more try when Google says it is overloaded (503), inside the same
+/// time limit.
+async function gemini(url: string, init: RequestInit): Promise<Response> {
+  const signal = AbortSignal.timeout(30000);
+  const res = await fetch(url, { ...init, signal });
+  if (res.status !== 503) return res;
+  console.error("gemini 503, one more try");
+  await new Promise((r) => setTimeout(r, 1200));
+  return await fetch(url, { ...init, signal });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("method", 405);
 
@@ -168,11 +179,10 @@ Deno.serve(async (req) => {
     `Si le document n'est ni l'un ni l'autre : doc_type = other, entries et exams vides.`;
   try {
     const data64 = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
-    const res = await fetch(
+    const res = await gemini(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        signal: AbortSignal.timeout(30000),
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{
