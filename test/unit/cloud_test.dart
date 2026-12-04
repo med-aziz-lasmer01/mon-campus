@@ -96,6 +96,19 @@ class FakeCloud implements CloudRepository {
 Future<void> idle() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 void main() {
+  test('two sign-ins at once → one attempt (one anonymous account)', () async {
+    final flight = SingleFlight<int>();
+    var calls = 0;
+    Future<int> signUp() async {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return ++calls;
+    }
+
+    final both = await Future.wait([flight.run(signUp), flight.run(signUp)]);
+    expect(both, [1, 1]);
+    expect(await flight.run(signUp), 2, reason: 'a later call tries again');
+  });
+
   test('no config → NoCloud: the app behaves as before', () async {
     expect(SupabaseCloudRepository.configured, isFalse);
     final app = await makeApp();

@@ -16,6 +16,14 @@ enum CloudLink {
   refused,
 }
 
+/// Concurrent callers share the running attempt: two sign-ins at the same
+/// time would each create an anonymous account on the server.
+class SingleFlight<T> {
+  Future<T>? _running;
+  Future<T> run(Future<T> Function() op) =>
+      _running ??= op().whenComplete(() => _running = null);
+}
+
 /// Transport to the backend. Every row belongs to the signed-in student
 /// (Row Level Security on the server).
 abstract class CloudRepository {

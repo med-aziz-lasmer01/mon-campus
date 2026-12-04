@@ -28,9 +28,12 @@ class SupabaseCloudRepository implements CloudRepository {
   CloudLink get link =>
       client.auth.currentUser != null ? CloudLink.connected : _link;
 
+  final _signingIn = SingleFlight<bool>();
+
   @override
-  @override
-  Future<bool> signIn() async {
+  Future<bool> signIn() => _signingIn.run(_signIn);
+
+  Future<bool> _signIn() async {
     if (client.auth.currentUser != null) return true;
     try {
       await client.auth.signInAnonymously();
