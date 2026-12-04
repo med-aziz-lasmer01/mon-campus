@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_client.dart';
@@ -57,6 +58,8 @@ class AppState extends ChangeNotifier {
     this.photos,
     this.reduceMotion = false,
     this.cloud = const NoCloud(),
+    this.syncPeriod = const Duration(minutes: 2),
+    this.syncDebounce = const Duration(seconds: 30),
     this.llm = const NoLlm(),
     this.docs = const NoDocExtractor(),
     this.docSource,
@@ -73,6 +76,56 @@ class AppState extends ChangeNotifier {
 
   /// How long Campy waits for the model before "Ma na3rafch".
   Duration llmTimeout = const Duration(seconds: 9);
+
+  /// Foreground campus sync (new announcements while the app is open).
+  final Duration syncPeriod, syncDebounce;
+  Timer? _syncTimer;
+  DateTime? _syncAt;
+  bool _syncBusy = false, foreground = true;
+
+  void _startSyncTimer() {
+    _syncTimer?.cancel();
+    if (sync?.enabled != true || !foreground) return;
+    _syncTimer = Timer.periodic(syncPeriod, (_) => unawaited(runSync()));
+  }
+
+  /// One campus sync: new data → reminders + announcement notifications.
+  Future<bool> runSync() async {
+    final s = sync;
+    if (s == null || !s.enabled || _syncBusy || !foreground) return false;
+    _syncBusy = true;
+    _syncAt = DateTime.now();
+    try {
+      final ok = await s.run();
+      if (ok) {
+        await _dataChanged();
+        notifyListeners();
+      }
+      return ok;
+    } finally {
+      _syncBusy = false;
+    }
+  }
+
+  /// From the App's WidgetsBindingObserver.
+  void lifecycle(AppLifecycleState st) {
+    switch (st) {
+      case AppLifecycleState.resumed:
+        foreground = true;
+        final last = _syncAt;
+        if (last == null || DateTime.now().difference(last) >= syncDebounce) {
+          unawaited(runSync());
+        }
+        _startSyncTimer();
+      case AppLifecycleState.paused ||
+          AppLifecycleState.hidden ||
+          AppLifecycleState.detached:
+        foreground = false;
+        _syncTimer?.cancel();
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
 
   /// Private cloud copy (NoCloud = off). Every save stays local first.
   final CloudRepository cloud;
@@ -366,6 +419,7 @@ class AppState extends ChangeNotifier {
     }
     final lost = await _resumeCapture();
     ready = true;
+    _startSyncTimer();
     _tick = Timer.periodic(const Duration(seconds: 15), (_) {
       final m = now.min;
       if (m != _lastMin) {
@@ -498,6 +552,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     outbox.dispose();
+    _syncTimer?.cancel();
     _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();

@@ -8,6 +8,7 @@ import 'package:mon_campus/data/cloud_repository.dart';
 import 'package:mon_campus/data/file_campus_repository.dart';
 import 'package:mon_campus/data/local_user_repository.dart';
 import 'package:mon_campus/data/photo_source.dart';
+import 'package:mon_campus/data/sync.dart';
 import 'package:mon_campus/data/profile_repository.dart';
 import 'package:mon_campus/notifications/reminders.dart';
 import 'package:mon_campus/state/app_state.dart';
@@ -56,6 +57,9 @@ Future<AppState> makeApp({
   LlmClient llm = const NoLlm(),
   DocExtractor docs = const NoDocExtractor(),
   DocSource? docSource,
+  CampusSync Function(FileCampusRepository repo)? sync,
+  Duration syncPeriod = const Duration(minutes: 2),
+  Duration syncDebounce = const Duration(seconds: 30),
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final campus = FileCampusRepository(
@@ -77,6 +81,9 @@ Future<AppState> makeApp({
     llm: llm,
     docs: docs,
     docSource: docSource,
+    sync: sync?.call(campus),
+    syncPeriod: syncPeriod,
+    syncDebounce: syncDebounce,
     photos: photos ?? FakePhotos(),
   );
   await app.init();
