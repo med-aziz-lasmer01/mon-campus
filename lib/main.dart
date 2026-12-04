@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'ai/local_ai_client.dart';
 import 'app.dart';
 import 'data/file_campus_repository.dart';
+import 'data/local_profile_repository.dart';
 import 'data/local_user_repository.dart';
 import 'data/photo_source.dart';
 import 'data/sync.dart';
@@ -23,6 +24,7 @@ void main() {
     App(
       campus: campus,
       user: user,
+      profiles: LocalProfileRepository(),
       ai: LocalAiClient(() => user.student),
       clock: clock,
       reminders: LocalReminders(clock.location),

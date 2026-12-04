@@ -58,7 +58,6 @@ class LocalUserRepository extends UserRepository {
     final j = jsonDecode(await _bundled());
     if (j is! Map<String, dynamic>) throw SchemaError('student: objet attendu');
     _student = StudentData.fromJson(j);
-    _counts.addAll(_student.pageCounts);
     for (final p in _student.pages) {
       _lu[p.id] = [for (final l in p.lignes) l.txt];
     }
@@ -87,7 +86,7 @@ class LocalUserRepository extends UserRepository {
       _notif = s['notif'] as bool;
       _read.addAll((s['read'] as List).cast<String>());
       _notified.addAll((s['notified'] as List).cast<String>());
-      (s['counts'] as Map<String, dynamic>).forEach(
+      ((s['captured'] as Map<String, dynamic>?) ?? const {}).forEach(
         (k, v) => _counts[k] = v as int,
       );
       (s['lu'] as Map<String, dynamic>).forEach((k, v) {
@@ -111,7 +110,7 @@ class LocalUserRepository extends UserRepository {
         'notif': _notif,
         'read': _read.toList(),
         'notified': _notified.toList(),
-        'counts': _counts,
+        'captured': _counts,
         'lu': _lu,
       }),
     );

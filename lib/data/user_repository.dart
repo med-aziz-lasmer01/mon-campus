@@ -31,8 +31,9 @@ abstract class UserRepository {
   Future<void> load();
   Future<void> save();
 
+  /// The seeded notes and their owner. Who the student is comes from the
+  /// ProfileRepository (registration), never from here.
   StudentData get student;
-  Profile get profile => student.profile;
   List<NotePage> get pages => student.pages;
   List<QuizItem> quiz(String pageId) => student.quiz[pageId] ?? const [];
 
@@ -46,6 +47,8 @@ abstract class UserRepository {
   set notif(bool v);
   Set<String> get readIds;
   Set<String> get notifiedIds;
+
+  /// Pages captured on this device, per subject (seeded counts excluded).
   Map<String, int> get pageCounts;
 
   /// pageId → lines as read/corrected by the student ("Mal lu ?").
