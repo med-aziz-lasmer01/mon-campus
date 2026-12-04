@@ -5,7 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const QUOTA_PER_DAY = 10;
+const QUOTA_PER_DAY = 30;
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 // the 12 group ids of campus.json (anything else is refused)
@@ -93,15 +93,60 @@ const AUTO = {
   required: ["doc_type", "group_detected", "unreadable", "entries", "exams"],
 } as const;
 
-/// One more try when Google says it is overloaded (503), inside the same
-/// time limit.
-async function gemini(url: string, init: RequestInit): Promise<Response> {
-  const signal = AbortSignal.timeout(30000);
-  const res = await fetch(url, { ...init, signal });
-  if (res.status !== 503) return res;
-  console.error("gemini 503, one more try");
-  await new Promise((r) => setTimeout(r, 1200));
-  return await fetch(url, { ...init, signal });
+// The free Gemini allowance is counted per model (20 requests a day for
+// gemini-3.5-flash): on a quota, overload or retired-model error the next
+// model is tried. Overload is retried once with a backoff first.
+const FALLBACKS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+];
+const TOTAL_MS = 70000, EACH_MS = 35000;
+
+type Generated = { res: Response } | { error: "quota" | "busy" | "llm" };
+
+async function generate(key: string, first: string, body: string): Promise<Generated> {
+  const models = [...new Set([first, ...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS)])];
+  const end = Date.now() + TOTAL_MS;
+  let quota = false, busy = false;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const left = end - Date.now();
+      if (left < 2000) return { error: busy ? "busy" : quota ? "quota" : "llm" };
+      let res: Response;
+      try {
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(Math.min(left, EACH_MS)),
+            headers: { "content-type": "application/json", "x-goog-api-key": key },
+            body,
+          },
+        );
+      } catch (e) {
+        console.error("gemini", model, String(e));
+        busy = true;
+        break;
+      }
+      if (res.ok) {
+        console.log("gemini ok", model);
+        return { res };
+      }
+      // status and Google's message only: never the content or the key
+      console.error("gemini", res.status, model, (await res.text()).replace(/\s+/g, " ").slice(0, 300));
+      if (res.status === 429) {
+        quota = true;
+        break;
+      }
+      if (res.status !== 503 && res.status !== 500) break;
+      busy = true;
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+  return { error: busy ? "busy" : quota ? "quota" : "llm" };
 }
 
 Deno.serve(async (req) => {
@@ -138,7 +183,7 @@ Deno.serve(async (req) => {
     return fail("input", 400);
   }
 
-  // rate limit: 10 document reads per owner over 24 h ('auto' counts as a
+  // rate limit: 30 document reads per owner over 24 h ('auto' counts as a
   // timetable read: ai_calls.kind keeps its three values)
   const callKind = kind === "exams" ? "exams" : "timetable";
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -179,12 +224,10 @@ Deno.serve(async (req) => {
     `Si le document n'est ni l'un ni l'autre : doc_type = other, entries et exams vides.`;
   try {
     const data64 = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
-    const res = await gemini(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
+    const g = await generate(
+        key,
+        model,
+        JSON.stringify({
           contents: [{
             role: "user",
             parts: [{ text: instruction }, { inline_data: { mime_type: mime, data: data64 } }],
@@ -197,17 +240,28 @@ Deno.serve(async (req) => {
               : SCHEMAS[kind as "timetable" | "exams"],
           },
         }),
-      },
     );
-    if (!res.ok) {
-      // status and Google's message only: never the document or the key
-      console.error("gemini", res.status, (await res.text()).slice(0, 400));
-      return fail("llm");
+    if ("error" in g) {
+      return g.error === "quota"
+        ? json({ unreadable: true, error: "quota" }, 429)
+        : fail(g.error);
     }
+    const res = g.res;
     const out = await res.json();
     const text = out?.candidates?.[0]?.content?.parts?.[0]?.text;
     const parsed = JSON.parse(text ?? "");
     if (!parsed || typeof parsed !== "object") return fail("llm");
+    // what was read, never the content
+    console.log(
+      "doc",
+      JSON.stringify({
+        doc_type: parsed.doc_type,
+        group: parsed.group_detected ?? null,
+        unreadable: parsed.unreadable,
+        entries: parsed.entries?.length ?? 0,
+        exams: parsed.exams?.length ?? 0,
+      }),
+    );
     return json(parsed);
   } catch (e) {
     console.error("gemini", String(e));

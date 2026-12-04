@@ -481,8 +481,12 @@ extension Onboarding on AppState {
         if (f.usable) f,
     ];
     if (good.isEmpty) {
+      // a service problem is never reported as an unreadable document
+      const service = {'llm', 'busy', 'timeout', 'network', 'auth', 'off'};
       o.docMsg = read.any((f) => f.error == 'quota')
           ? S.docQuota
+          : read.any((f) => service.contains(f.error))
+          ? S.docOccupe
           : S.docIllisible;
       return _render();
     }

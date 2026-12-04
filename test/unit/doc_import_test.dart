@@ -237,6 +237,7 @@ void main() {
     ('doc_type other', doc(type: 'other'), S.docIllisible),
     ('unreadable', {'unreadable': true, 'error': 'scan'}, S.docIllisible),
     ('quota', {'unreadable': true, 'error': 'quota'}, S.docQuota),
+    ('overload', {'unreadable': true, 'error': 'busy'}, S.docOccupe),
   ]) {
     test('$name → message, nothing added, the manual form stays', () async {
       final app = await atCours(FakeDocs([reply]));
@@ -268,6 +269,13 @@ void main() {
     app.obMismatch(true);
     expect(app.ob!.review!.entries, hasLength(1));
     app.dispose();
+  });
+
+  test('"SI2-Gr1 ( TP1+TP2)" is the group SI2-Gr1', () {
+    expect(sameGroup('SI2-Gr1 ( TP1+TP2)', 'SI2-Gr1'), isTrue);
+    expect(sameGroup('SI2-Gr1 TP1', 'SI2-Gr1'), isTrue);
+    expect(sameGroup('SI1-Gr2 ( TP1+TP2)', 'SI2-Gr1'), isFalse);
+    expect(sameGroup('TIC1-Grp3', 'TIC1-Gr2'), isFalse);
   });
 
   test('same group written differently → no question', () async {

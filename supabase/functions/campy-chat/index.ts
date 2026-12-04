@@ -83,15 +83,60 @@ function parseInput(b: unknown): Input | null {
   return { messages: turns, group, now, facts: out, retry: retry === true };
 }
 
-/// One more try when Google says it is overloaded (503), inside the same
-/// time limit.
-async function gemini(url: string, init: RequestInit): Promise<Response> {
-  const signal = AbortSignal.timeout(12000);
-  const res = await fetch(url, { ...init, signal });
-  if (res.status !== 503) return res;
-  console.error("gemini 503, one more try");
-  await new Promise((r) => setTimeout(r, 1200));
-  return await fetch(url, { ...init, signal });
+// The free Gemini allowance is counted per model (20 requests a day for
+// gemini-3.5-flash): on a quota, overload or retired-model error the next
+// model is tried. Overload is retried once with a backoff first.
+const FALLBACKS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+];
+const TOTAL_MS = 22000, EACH_MS = 11000;
+
+type Generated = { res: Response } | { error: "quota" | "busy" | "llm" };
+
+async function generate(key: string, first: string, body: string): Promise<Generated> {
+  const models = [...new Set([first, ...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS)])];
+  const end = Date.now() + TOTAL_MS;
+  let quota = false, busy = false;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const left = end - Date.now();
+      if (left < 2000) return { error: busy ? "busy" : quota ? "quota" : "llm" };
+      let res: Response;
+      try {
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(Math.min(left, EACH_MS)),
+            headers: { "content-type": "application/json", "x-goog-api-key": key },
+            body,
+          },
+        );
+      } catch (e) {
+        console.error("gemini", model, String(e));
+        busy = true;
+        break;
+      }
+      if (res.ok) {
+        console.log("gemini ok", model);
+        return { res };
+      }
+      // status and Google's message only: never the content or the key
+      console.error("gemini", res.status, model, (await res.text()).replace(/\s+/g, " ").slice(0, 300));
+      if (res.status === 429) {
+        quota = true;
+        break;
+      }
+      if (res.status !== 503 && res.status !== 500) break;
+      busy = true;
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+  return { error: busy ? "busy" : quota ? "quota" : "llm" };
 }
 
 Deno.serve(async (req) => {
@@ -151,12 +196,10 @@ Deno.serve(async (req) => {
     parts: [{ text: m.text }],
   }));
   try {
-    const res = await gemini(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
+    const g = await generate(
+        key,
+        model,
+        JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents,
           generationConfig: {
@@ -183,13 +226,15 @@ Deno.serve(async (req) => {
             },
           },
         }),
-      },
     );
-    if (!res.ok) {
-      // status and Google's message only: never the conversation or the key
-      console.error("gemini", res.status, (await res.text()).slice(0, 400));
-      return json(FAIL);
+    if ("error" in g) {
+      // said to the student as such, never as a silent "I don't know"
+      return json(
+        { kind: "refuse", text: "", error: g.error },
+        g.error === "quota" ? 429 : g.error === "busy" ? 503 : 200,
+      );
     }
+    const res = g.res;
     const data = await res.json();
     const out = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "");
     if (

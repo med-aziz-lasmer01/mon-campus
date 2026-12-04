@@ -110,6 +110,13 @@ abstract final class S {
   static const campyIaGeneral = 'Campy IA · réponse générale';
   static const captureUnePage = 'Capture une page';
   static const legIci = 'ICI · ta décision';
+  static const campyLimite =
+      "Campy IA : limite d'utilisation atteinte pour aujourd'hui. Réessaie plus tard.";
+  static const campyOccupe =
+      'Campy IA ne répond pas pour le moment. Réessaie dans un instant.';
+  static const campyHorsLigne = 'Pas de connexion : Campy IA est indisponible.';
+  static const docOccupe =
+      'La lecture ne répond pas pour le moment — réessaie dans un instant';
   static const nouvelleConversation = 'Nouvelle conversation';
   static const chips = [
     'Wa9tech el devoir ?',

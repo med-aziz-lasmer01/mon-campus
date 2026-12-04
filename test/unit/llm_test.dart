@@ -17,6 +17,8 @@ class FakeLlm implements LlmClient {
   FakeLlm(this.reply, {this.active = true});
   FutureOr<LlmReply> Function(String q) reply;
   @override
+  bool get configured => true;
+  @override
   bool active;
   int calls = 0;
   List<Fact> facts = const [];
@@ -193,7 +195,7 @@ void main() {
       app.dispose();
     });
 
-    test('offline → router, the model is not called', () async {
+    test('offline → the model is not called; the student is told', () async {
       final (app, llm) = await appWith(
         (_) => rep('general', 'x'),
         active: false,
@@ -201,29 +203,44 @@ void main() {
       app.ask(offTopic);
       await idle();
       expect(llm.calls, 0);
-      expect(routerDj(app), S.fallback);
+      expect(lastAns(app).answer!.dj, S.campyHorsLigne);
+      // a question the router knows is simply answered
+      app.ask('wyn n3adi taw');
+      await idle();
+      expect(routerDj(app), 'Ey ! Salle 7 fergha lin lekher nhar.');
       app.dispose();
     });
 
-    for (final why in ['quota', 'llm', 'network']) {
-      test('$why error → router, no retry', () async {
+    for (final (why, notice) in [
+      ('quota', S.campyLimite),
+      ('busy', S.campyOccupe),
+      ('llm', S.campyOccupe),
+      ('network', S.campyHorsLigne),
+    ]) {
+      test('$why error → clear message, never "Ma na3rafch"', () async {
         final (app, llm) = await appWith((_) => LlmReply.fail(why));
-        app.ask('wyn n3adi taw');
+        app.ask(offTopic);
         await idle();
         expect(llm.calls, 1);
-        expect(routerDj(app), 'Ey ! Salle 7 fergha lin lekher nhar.');
+        expect(lastAns(app).answer!.dj, notice);
+        app.ask('wyn n3adi taw');
+        await idle();
+        expect(
+          lastAns(app).answer!.dj,
+          '$notice\n\nEy ! Salle 7 fergha lin lekher nhar.',
+        );
         app.dispose();
       });
     }
 
-    test('timeout → router', () async {
+    test('timeout → the student is told', () async {
       final never = Completer<LlmReply>();
       final (app, _) = await appWith((_) => never.future);
       app.llmTimeout = const Duration(milliseconds: 30);
       app.ask(offTopic);
       expect(app.chat.thinking, isTrue);
       await idle();
-      expect(routerDj(app), S.fallback);
+      expect(lastAns(app).answer!.dj, S.campyOccupe);
       expect(app.chat.thinking, isFalse);
       app.dispose();
     });

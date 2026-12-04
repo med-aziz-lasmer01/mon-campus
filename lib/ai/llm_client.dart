@@ -45,7 +45,8 @@ class LlmReply {
   /// none | go_room | open_screen.
   final String actionType, actionValue;
 
-  /// 'llm' | 'quota' | 'auth' | 'network' | 'timeout' — no usable answer.
+  /// 'quota' | 'busy' | 'llm' | 'auth' | 'network' | 'timeout' — no usable
+  /// answer (the student is told, never a silent "I don't know").
   final String? error;
 
   static LlmReply fail(String why) =>
@@ -76,6 +77,9 @@ class LlmReply {
 }
 
 abstract class LlmClient {
+  /// Built with the cloud config (a model exists at all).
+  bool get configured;
+
   /// Cloud config present, device online and anonymous session open.
   bool get active;
 
@@ -94,6 +98,8 @@ abstract class LlmClient {
 /// Default (no cloud config, tests): Campy is the router only.
 class NoLlm implements LlmClient {
   const NoLlm();
+  @override
+  bool get configured => false;
   @override
   bool get active => false;
   @override

@@ -112,8 +112,16 @@ class DocFile {
 
 String _key(String s) => norm(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-/// Same group, whatever the spacing or the case.
-bool sameGroup(String a, String b) => _key(a) == _key(b);
+/// Same group, whatever the spacing, the case or a sub-group note such as
+/// "( TP1+TP2)" in the document's header.
+bool sameGroup(String a, String b) {
+  String bare(String s) => _key(
+    s
+        .replaceAll(RegExp(r'\([^)]*\)?'), ' ')
+        .replaceAll(RegExp(r'\bTP\s*\d.*$', caseSensitive: false), ' '),
+  );
+  return bare(a) == bare(b);
+}
 
 /// Normalised exact match to one of the 26 rooms, else null.
 String? matchRoom(Object? s, List<String> rooms) {

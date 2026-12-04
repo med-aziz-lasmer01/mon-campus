@@ -68,13 +68,13 @@ class AppState extends ChangeNotifier {
   /// Reads a timetable / exam list in the student's document (server-side).
   final DocExtractor docs;
   final DocSource? docSource;
-  Duration docTimeout = const Duration(seconds: 45);
+  Duration docTimeout = const Duration(seconds: 80);
 
   /// Campy IA (server-side model) for typed questions. NoLlm = router only.
   final LlmClient llm;
 
-  /// How long Campy waits for one reply (the function times out at 12 s).
-  Duration llmTimeout = const Duration(seconds: 15);
+  /// How long Campy waits for one reply (the function gives up at 22 s).
+  Duration llmTimeout = const Duration(seconds: 26);
 
   /// Foreground campus sync (new announcements while the app is open).
   final Duration syncPeriod, syncDebounce;
@@ -879,13 +879,45 @@ class AppState extends ChangeNotifier {
     _logAsk(q, a, llm: llm);
   }
 
+  /// The model could not answer: said clearly. A question the router knows
+  /// still gets its deterministic answer under the notice.
+  void _unavailable(String q, String why) {
+    final notice = switch (why) {
+      'quota' => S.campyLimite,
+      'offline' || 'network' => S.campyHorsLigne,
+      _ => S.campyOccupe,
+    };
+    final r = ai.route(q, askContext);
+    final known = r.key != 'none';
+    // offline, a known question needs no notice
+    if (known && why == 'offline') return _routerReply(q, llm: false);
+    final shown = Answer(
+      key: known ? r.key : 'indisponible',
+      dj: known ? '$notice\n\n${r.dj}' : notice,
+      tool: r.tool,
+      facts: r.facts,
+      act: r.act,
+    );
+    chat.askEnd(q, answer: shown, said: known ? _plain(r.dj) : null);
+    _render();
+    _logAsk(q, shown, llm: why != 'offline');
+  }
+
   /// campy-chat when reachable; every reply is checked by the guard; a refused
-  /// reply is asked again once; anything else falls back to the router.
+  /// reply is asked again once, then the router.
   Future<void> _answerAsk(String q, {bool chip = false}) async {
     final epoch = _askEpoch;
+    // a lost session is opened again, silently
+    if (!chip && llm.configured && !llm.active && cloud.uid == null) {
+      await cloud.signIn();
+      if (epoch != _askEpoch) return;
+    }
     if (chip || !llm.active) {
       Timer(Duration(milliseconds: _rm ? 0 : 900), () {
-        if (epoch == _askEpoch) _routerReply(q, llm: false);
+        if (epoch != _askEpoch) return;
+        chip || !llm.configured
+            ? _routerReply(q, llm: false)
+            : _unavailable(q, 'offline');
       });
       return;
     }
@@ -922,7 +954,8 @@ class AppState extends ChangeNotifier {
     }
     if (epoch != _askEpoch) return;
     if (!g.accepted) {
-      _routerReply(q, llm: true);
+      final why = reply.error;
+      why == null ? _routerReply(q, llm: true) : _unavailable(q, why);
       return;
     }
     final shown = _shown(q, reply, g);
