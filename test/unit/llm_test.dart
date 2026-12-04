@@ -226,6 +226,53 @@ void main() {
     expect(guardReply(rep('meteo', 'x', ['ann:n']), pack).intent, 'none');
   });
 
+  group('guard checks meaning, not only words', () {
+    late AppState app;
+    setUp(() async => (app, _) = await appWith((_) => rep('none', '', [])));
+    tearDown(() => app.dispose());
+    GuardResult g(String dj, List<String> ids) => guardReply(
+      rep('salles', dj, ids),
+      app.factPack,
+      rooms: app.campus.roomIds,
+      decisionRoom: app.decRoom,
+    );
+
+    test('"Salle 4 fergha" citing the réservée fact → rejected', () {
+      expect(
+        app.factPack.firstWhere((f) => f.id == 'salle:Salle 4').status,
+        'soon',
+      );
+      expect(g('Salle 4 fergha.', ['salle:Salle 4']).accepted, isFalse);
+    });
+    test('"Salle 4 réservée, emchi l Salle 7" → accepted', () {
+      expect(
+        g('Salle 4 réservée, emchi l Salle 7.', [
+          'salle:Salle 4',
+          'salle:Salle 7',
+        ]).accepted,
+        isTrue,
+      );
+    });
+    test('"info 9" (not one of the 26) → rejected', () {
+      expect(g('Emchi l info 9.', ['salle:Info 5']).reason, 'salle inconnue');
+    });
+    test('"salla 7" citing salle:Salle 7 (free) → accepted', () {
+      expect(g('Emchi l salla 7, fergha.', ['salle:Salle 7']).accepted, isTrue);
+    });
+    test('an occupied room named as free → rejected; negated → accepted', () {
+      expect(g('Salle 1 fergha.', ['salle:Salle 1']).accepted, isFalse);
+      expect(g('Salle 1 mouch fergha.', ['salle:Salle 1']).accepted, isTrue);
+    });
+    test('spellings normalise to the 26 ids', () {
+      final r = roomsIn(
+        's7, INFO3, labo telecom2, Amphi, lp3',
+        app.campus.roomIds,
+      );
+      expect(r.ids, {'Salle 7', 'Info 3', 'Labo Telecom2', 'Amphi', 'LP3'});
+      expect(r.unknown, isEmpty);
+    });
+  });
+
   test('each turn → campy_messages with {llm, accepted, fact_ids}', () async {
     final cloud = FakeCloud()..up = true;
     final (app, _) = await appWith(

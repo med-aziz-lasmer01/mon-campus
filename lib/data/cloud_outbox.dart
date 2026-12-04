@@ -48,6 +48,7 @@ class CloudOutbox extends ChangeNotifier {
   void _notify() {
     if (!_dead) notifyListeners();
   }
+
   int get pending => _queue.length;
 
   Future<void> load() async {

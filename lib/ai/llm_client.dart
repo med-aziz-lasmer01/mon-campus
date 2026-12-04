@@ -4,8 +4,12 @@
 /// One campus fact sent to the model, with a stable id ("ex:algo",
 /// "salle:Salle 7", "dec:now", …). A null field is written "[À CONFIRMER]".
 class Fact {
-  const Fact(this.id, this.tool, this.text);
+  const Fact(this.id, this.tool, this.text, {this.status});
   final String id, tool, text;
+
+  /// For room facts: the room's status (ok, me, soon, occ, rep, nv). Used by
+  /// the guard only; never sent.
+  final String? status;
   Map<String, dynamic> toJson() => {'id': id, 'tool': tool, 'text': text};
 }
 

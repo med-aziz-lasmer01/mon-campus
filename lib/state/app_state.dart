@@ -794,7 +794,13 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       reply = LlmReply.fail('timeout');
     }
-    final g = guardReply(reply, pack, subjects: _subjects);
+    final g = guardReply(
+      reply,
+      pack,
+      subjects: _subjects,
+      rooms: campus.roomIds,
+      decisionRoom: decRoom,
+    );
     final ctx = askContext;
     final Answer shown;
     if (g.accepted) {
@@ -888,7 +894,14 @@ class AppState extends ChangeNotifier {
     }
     for (final r in [...known, ...unknown]) {
       if (out.length >= 40) break;
-      out.add(Fact('salle:$r', 'salles', _nul('$r · ${trustTxt(r)}')));
+      out.add(
+        Fact(
+          'salle:$r',
+          'salles',
+          _nul('$r · ${trustTxt(r)}'),
+          status: s.status(r, t).name,
+        ),
+      );
     }
     return out;
   }
