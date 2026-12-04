@@ -18,7 +18,8 @@ void main() {
   test('Sat 10:00 with no data → no decision room', () async {
     final app = await makeApp(clock: sat());
     expect(app.decRoom, isNull);
-    expect(app.counts.nv, 26);
+    // Amphi: Cr Proba et statistique (SI2-Gr1, Sat slot 1)
+    expect([app.counts.occ, app.counts.nv], [1, 25]);
     app.dispose();
   });
 
@@ -32,7 +33,7 @@ void main() {
       expect(app.trustTxt('Salle 7'), 'relevé par toi · 10:00');
       // never extended beyond the current slot
       expect(F.hm(app.st.freeUntil('Salle 7', app.now)!), '10:00');
-      expect([app.counts.libres, app.counts.nv], [1, 25]);
+      expect([app.counts.libres, app.counts.nv], [1, 24]);
       // Campy uses the same StatusEngine
       final a = (app.ai as LocalAiClient).route(
         'wyn n3adi taw',

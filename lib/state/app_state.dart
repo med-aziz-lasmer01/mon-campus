@@ -935,13 +935,12 @@ class AppState extends ChangeNotifier {
     );
     final c = counts;
     out.add(Fact('salles:counts', 'salles', Tpl.counts(c.libres, c.occ, c.nv)));
-    for (final e
-        in [...merged.own]..sort(
-          (a, b) => a.weekday != b.weekday
-              ? a.weekday.compareTo(b.weekday)
-              : a.slot.compareTo(b.slot),
-        )) {
-      if (e.weekday < 1 || e.weekday > 6) continue;
+    // one fact per slot (a split slot names both rooms / subjects)
+    final week = [
+      for (var wd = 1; wd <= 6; wd++)
+        ...sday.classes(today.add((wd - today.weekday) % 7)),
+    ];
+    for (final e in week) {
       out.add(
         Fact(
           'cours:wd${e.weekday}s${e.slot}',

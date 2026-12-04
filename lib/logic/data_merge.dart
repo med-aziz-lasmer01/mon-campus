@@ -71,19 +71,29 @@ TimetableEntry entryOf(ProfileEntry e, String groupe) => TimetableEntry(
 );
 
 /// Verified timetable entries of [groupe], as importable profile entries.
-List<ProfileEntry> importable(CampusData c, String groupe) => [
-  for (final e in c.timetable)
-    if (e.group == groupe && formDays.contains(e.weekday))
-      ProfileEntry(
-        weekday: e.weekday,
-        slot: e.slot,
-        type: e.type,
-        mat: e.mat,
-        court: e.court,
-        room: e.room,
-        source: 'imported',
-      ),
-];
+/// A slot split between sub-groups: same subject → imported without a room
+/// (the student picks theirs); different subjects → not imported.
+List<ProfileEntry> importable(CampusData c, String groupe) {
+  final bySlot = <(int, int), List<TimetableEntry>>{};
+  for (final e in c.timetable) {
+    if (e.group == groupe && formDays.contains(e.weekday)) {
+      (bySlot[(e.weekday, e.slot)] ??= []).add(e);
+    }
+  }
+  return [
+    for (final es in bySlot.values)
+      if (es.map((e) => (e.type, e.mat)).toSet().length == 1)
+        ProfileEntry(
+          weekday: es.first.weekday,
+          slot: es.first.slot,
+          type: es.first.type,
+          mat: es.first.mat,
+          court: es.first.court,
+          room: es.length == 1 ? es.first.room : null,
+          source: 'imported',
+        ),
+  ];
+}
 
 Merged merge(CampusData c, StudentProfile? p) {
   if (p == null) return Merged.empty;

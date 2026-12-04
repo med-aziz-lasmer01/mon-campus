@@ -196,11 +196,11 @@ void main() {
       final app = await register(
         'Aziz',
         'SI2-Gr1',
-        clock: FixedClock(DateTime(2026, 12, 4, 10, 0)),
+        clock: FixedClock(DateTime(2026, 12, 6, 10, 0)),
       );
-      // Fri 4 Dec: nothing; next real entries: Wed 9 Dec (Thu 3 is past)
+      // Sun 6 Dec: nothing; next real entries: Mon 7 Dec
       expect(app.sday.classes(app.today), isEmpty);
-      expect(F.dayCaps(app.sday.nextDayWithClasses(app.today)!), 'MER. 9 DÉC');
+      expect(F.dayCaps(app.sday.nextDayWithClasses(app.today)!), 'LUN. 7 DÉC');
       app.dispose();
     },
   );

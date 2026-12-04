@@ -24,9 +24,17 @@ class StudentDay {
 
   List<Slot> get slots => campus.slots;
 
-  List<TimetableEntry> classes(Day d) =>
-      own.where((e) => e.weekday == d.weekday).toList()
-        ..sort((a, b) => a.slot.compareTo(b.slot));
+  /// One entry per slot. A slot split between sub-groups (two rooms, or two
+  /// subjects) is shown as one entry naming both ("Info 3 / Info 4"): the
+  /// app does not know the student's sub-group, so it never picks one.
+  List<TimetableEntry> classes(Day d) {
+    final bySlot = <int, List<TimetableEntry>>{};
+    for (final e in own.where((e) => e.weekday == d.weekday)) {
+      (bySlot[e.slot] ??= []).add(e);
+    }
+    final out = [for (final es in bySlot.values) mergeSlot(es)];
+    return out..sort((a, b) => a.slot.compareTo(b.slot));
+  }
 
   /// The student's schedule for [d] is known to be complete.
   bool complete(Day d) =>
@@ -91,6 +99,23 @@ class StudentDay {
     }
     return null;
   }
+}
+
+/// Entries of the same slot as one: distinct values joined with " / ".
+TimetableEntry mergeSlot(List<TimetableEntry> es) {
+  if (es.length == 1) return es.first;
+  String join(Iterable<String> xs) => xs.toSet().join(' / ');
+  final rooms = [for (final e in es) ?e.room];
+  return TimetableEntry(
+    group: es.first.group,
+    weekday: es.first.weekday,
+    slot: es.first.slot,
+    type: join(es.map((e) => e.type)),
+    mat: join(es.map((e) => e.mat)),
+    court: join(es.map((e) => e.label)),
+    room: rooms.length == es.length ? join(rooms) : null,
+    source: es.first.source,
+  );
 }
 
 class Decision {

@@ -51,9 +51,9 @@ void main() {
       campus,
       day,
       StatusEngine(campus),
-    ).decide(at(10, 0, 4))!;
+    ).decide(at(10, 0, 6))!; // Sunday
     expect(d.room, isNull);
-    expect(day.nextClass(at(10, 0, 4)), isNull);
+    expect(day.nextClass(at(10, 0, 6)), isNull);
   });
   test('dayline + next class + J-N', () {
     expect(

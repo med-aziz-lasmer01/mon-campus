@@ -254,7 +254,7 @@ void main() {
       );
     });
     test('"info 9" (not one of the 26) → rejected', () {
-      expect(g('Emchi l info 9.', ['salle:Info 5']).reason, 'salle inconnue');
+      expect(g('Emchi l info 9.', ['salle:Salle 7']).reason, 'salle inconnue');
     });
     test('"salla 7" citing salle:Salle 7 (free) → accepted', () {
       expect(g('Emchi l salla 7, fergha.', ['salle:Salle 7']).accepted, isTrue);

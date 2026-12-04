@@ -207,7 +207,9 @@ void main() {
       expect(docs.calls, 0);
       expect(app.importables, isNotEmpty, reason: 'SI2-Gr1 has verified data');
       app.obImport();
-      expect(app.draft.timetable, hasLength(3));
+      // 27 verified entries; split slots of one subject come without a room,
+      // Thu slots 1 and 3 (two subjects) are not imported
+      expect(app.draft.timetable, hasLength(20));
       app.dispose();
       final off = await makeApp(profiles: MemProfiles());
       expect(off.canImportDoc, isFalse, reason: 'NoDocExtractor by default');

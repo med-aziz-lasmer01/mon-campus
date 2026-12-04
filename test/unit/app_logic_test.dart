@@ -75,7 +75,8 @@ void main() {
 
   test('a day without timetable → placeholders, never a guess', () async {
     app.dispose();
-    app = await makeApp(clock: FixedClock(DateTime(2026, 12, 4, 10, 0)));
+    // Sunday: no timetable for any group
+    app = await makeApp(clock: FixedClock(DateTime(2026, 12, 6, 10, 0)));
     expect(app.decRoom, isNull);
     expect(app.sday.nextClass(app.now), isNull);
     expect(dj(app, S.chips[1]), AC('phrase cours'));
