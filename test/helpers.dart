@@ -5,6 +5,7 @@ import 'package:mon_campus/data/file_campus_repository.dart';
 import 'package:mon_campus/data/local_user_repository.dart';
 import 'package:mon_campus/data/photo_source.dart';
 import 'package:mon_campus/data/profile_repository.dart';
+import 'package:mon_campus/notifications/reminders.dart';
 import 'package:mon_campus/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +47,7 @@ Future<AppState> makeApp({
   PhotoSource? photos,
   ProfileRepository? profiles,
   Map<String, Object> prefs = const {},
+  Reminders reminders = const NoReminders(),
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final campus = FileCampusRepository(
@@ -62,6 +64,7 @@ Future<AppState> makeApp({
     profiles: profiles ?? MemProfiles(azizSkipped()),
     ai: ai,
     clock: clock ?? refClock(),
+    reminders: reminders,
     photos: photos ?? FakePhotos(),
   );
   await app.init();

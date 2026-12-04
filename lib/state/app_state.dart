@@ -385,19 +385,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Reschedule reminders and announce unseen announcements.
+  /// Reschedule reminders and announce unseen announcements. On the very
+  /// first launch the current announcements are only marked as seen.
   Future<void> _dataChanged() async {
     await reminders.rescheduleExams(exams, user.toggles, clock.now());
-    for (final a in annsSorted.reversed) {
-      if (!user.notifiedIds.contains(a.id)) {
-        if (user.notif && !user.readIds.contains(a.id)) {
-          await reminders.announce(a);
+    if (user.firstLaunch) {
+      user.notifiedIds.addAll([for (final a in campus.announcements) a.id]);
+      user.firstLaunch = false;
+    } else {
+      for (final a in annsSorted.reversed) {
+        if (!user.notifiedIds.contains(a.id)) {
+          if (user.notif && !user.readIds.contains(a.id)) {
+            await reminders.announce(a);
+          }
+          user.notifiedIds.add(a.id);
         }
-        user.notifiedIds.add(a.id);
       }
     }
     await user.save();
   }
+
+  /// After a load or a sync of the campus data (tests call it directly).
+  @visibleForTesting
+  Future<void> dataChanged() => _dataChanged();
 
   @override
   void dispose() {

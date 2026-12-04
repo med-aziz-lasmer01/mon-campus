@@ -52,6 +52,8 @@ class LocalUserRepository extends UserRepository {
   @override
   Set<String> get notifiedIds => _notified;
   @override
+  bool firstLaunch = true;
+  @override
   Map<String, int> get pageCounts => _counts;
   @override
   Map<String, List<String?>> get lu => _lu;
@@ -66,6 +68,7 @@ class LocalUserRepository extends UserRepository {
     }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
+    firstLaunch = raw == null;
     if (raw == null) return;
     try {
       final s = jsonDecode(raw) as Map<String, dynamic>;

@@ -272,6 +272,7 @@ abstract final class Tpl {
 
   // Notifications
   static String rappelTitre(String mat) => 'Examen · $mat';
+  static String nouvelleAnnonce(String t) => 'Nouvelle annonce : $t';
   static String rappelCorps(String tag, String when) => '$tag · $when';
   static String revisionTitre(String mat, int? p) =>
       'Révision J+2 · $mat · p.${V(p, 'p.')}';
@@ -312,6 +313,7 @@ abstract final class L {
   static const acEdt = 'emploi du temps';
   static const acSalle = 'salle';
   static const acMatiere = 'matière';
+  static const acContenu = 'contenu';
   static const acReleveConflit = "relevé contredit l'emploi";
   static const acPageRevision = 'page à réviser';
   static const acDateLimite = 'date limite';

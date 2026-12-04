@@ -163,7 +163,8 @@ class LocalReminders implements Reminders {
     if (!_ready) return;
     await _p.show(
       id: 5000 + a.id.hashCode % 1000,
-      title: a.title,
+      title: Tpl.nouvelleAnnonce(a.title),
+      body: a.body ?? acText(L.acContenu),
       notificationDetails: _details,
     );
   }

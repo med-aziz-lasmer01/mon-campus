@@ -49,7 +49,13 @@ abstract class UserRepository {
   bool get notif;
   set notif(bool v);
   Set<String> get readIds;
+
+  /// Announcement ids already seen (notified or present at first launch).
   Set<String> get notifiedIds;
+
+  /// No local state was found on load (first launch on this phone).
+  bool get firstLaunch;
+  set firstLaunch(bool v);
 
   /// Pages captured on this device, per subject (seeded counts excluded).
   Map<String, int> get pageCounts;
