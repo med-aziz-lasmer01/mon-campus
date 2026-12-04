@@ -201,6 +201,19 @@ class CloudOutbox extends ChangeNotifier {
     return out;
   }
 
+  /// Another account on this phone: nothing queued or remembered for the
+  /// previous one.
+  Future<void> reset() async {
+    _retry?.cancel();
+    _queue.clear();
+    journal.clear();
+    lastSync = null;
+    final p = await SharedPreferences.getInstance();
+    await p.remove(syncKey);
+    await _persist();
+    _notify();
+  }
+
   /// "Effacer mes données du cloud": rows and files on the server; the
   /// local data stays.
   Future<void> eraseCloud() async {

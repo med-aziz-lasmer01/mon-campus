@@ -9,7 +9,7 @@ import 'cloud_repository.dart';
 /// Supabase backend: anonymous auth (the session is persisted by
 /// supabase_flutter), tables with Row Level Security per student, private
 /// bucket `user-files`. URL and key come from --dart-define-from-file.
-class SupabaseCloudRepository implements CloudRepository {
+class SupabaseCloudRepository implements CloudRepository, CloudAccount {
   SupabaseCloudRepository(this.client);
   final SupabaseClient client;
 
@@ -49,6 +49,58 @@ class SupabaseCloudRepository implements CloudRepository {
       _link = CloudLink.offline; // no network: stay local, retry later
     }
     return client.auth.currentUser != null;
+  }
+
+  @override
+  String? get email {
+    final u = client.auth.currentUser;
+    final e = u?.email;
+    return u == null || u.isAnonymous || e == null || e.isEmpty ? null : e;
+  }
+
+  @override
+  Future<String?> signUp(String email, String password) => _auth(() async {
+    if (!await signIn()) return 'network';
+    final r = await client.auth.updateUser(
+      UserAttributes(email: email, password: password),
+    );
+    // with "Confirm email" on, the address stays pending
+    return r.user?.email == email.toLowerCase() ? null : 'confirm';
+  });
+
+  @override
+  Future<String?> logIn(String email, String password) => _auth(() async {
+    await client.auth.signInWithPassword(email: email, password: password);
+    return null;
+  });
+
+  @override
+  Future<void> logOut() async {
+    try {
+      // this phone only; the data stays in the cloud
+      await client.auth.signOut(scope: SignOutScope.local);
+    } catch (e) {
+      debugPrint('cloud: déconnexion ($e)');
+    }
+  }
+
+  Future<String?> _auth(Future<String?> Function() op) async {
+    try {
+      return await op();
+    } on AuthException catch (e) {
+      debugPrint('cloud: compte refusé (${e.statusCode} ${e.code})');
+      return switch (e.code) {
+        'email_exists' || 'user_already_exists' => 'taken',
+        'weak_password' => 'password',
+        'invalid_credentials' => 'bad',
+        'email_not_confirmed' => 'confirm',
+        'email_address_invalid' || 'validation_failed' => 'email',
+        _ => e.statusCode == null ? 'network' : 'other',
+      };
+    } catch (e) {
+      debugPrint('cloud: compte ($e)');
+      return 'network';
+    }
   }
 
   @override

@@ -30,7 +30,11 @@ class NoteField extends StatefulWidget {
     this.maxLength,
     this.capitalization = TextCapitalization.sentences,
     this.action = TextInputAction.done,
+    this.obscure = false,
+    this.keyboard,
   });
+  final bool obscure;
+  final TextInputType? keyboard;
   final String label, hint, value;
   final ValueChanged<String> onChanged;
   final String? error;
@@ -91,6 +95,10 @@ class _NoteFieldState extends State<NoteField> {
             onChanged: widget.onChanged,
             textCapitalization: widget.capitalization,
             textInputAction: widget.action,
+            obscureText: widget.obscure,
+            autocorrect: !widget.obscure && widget.keyboard == null,
+            enableSuggestions: !widget.obscure && widget.keyboard == null,
+            keyboardType: widget.keyboard,
             inputFormatters: [
               if (widget.maxLength != null)
                 LengthLimitingTextInputFormatter(widget.maxLength),

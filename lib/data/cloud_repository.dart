@@ -61,6 +61,20 @@ abstract class CloudRepository {
   Stream<bool> get online;
 }
 
+/// The optional e-mail account (backup and recovery). The app works without
+/// it. Every call returns null on success, else: 'email' | 'password' |
+/// 'taken' | 'bad' | 'confirm' | 'network' | 'other'.
+abstract class CloudAccount {
+  /// The account's e-mail; null while anonymous.
+  String? get email;
+
+  /// Attaches the e-mail and password to the current (anonymous) account, so
+  /// its data stays.
+  Future<String?> signUp(String email, String password);
+  Future<String?> logIn(String email, String password);
+  Future<void> logOut();
+}
+
 /// Cloud OFF (no config, and in tests): the app behaves exactly as without
 /// a backend.
 class NoCloud implements CloudRepository {

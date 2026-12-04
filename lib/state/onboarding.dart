@@ -88,6 +88,15 @@ class ExamDraft {
   bool shows(String f) => only == null || only == f;
 }
 
+/// The sheet "Créer un compte" / "Se connecter".
+class AccountDraft {
+  AccountDraft(this.create);
+  final bool create;
+  String mail = '', password = '';
+  String? error;
+  bool busy = false;
+}
+
 class ObState {
   ObState(this.draft, {this.editing = false});
   final ProfileDraft draft;
@@ -98,6 +107,8 @@ class ObState {
   CourseDraft? course;
   ExamDraft? exam;
   bool erase = false, eraseCloud = false;
+
+  AccountDraft? account;
 
   /// Document import: the source sheet, busy, last message, the "other
   /// group" question and the review grid.
@@ -113,6 +124,7 @@ class ObState {
       erase ||
       eraseCloud ||
       docSheet ||
+      account != null ||
       mismatch != null;
 }
 
@@ -265,6 +277,7 @@ extension Onboarding on AppState {
     o.eraseCloud = false;
     o.docSheet = false;
     o.mismatch = null;
+    o.account = null;
     _render();
   }
 
@@ -844,6 +857,9 @@ extension Onboarding on AppState {
   /// The link to the backend: never fails silently.
   String? get linkLine => switch (cloud.link) {
     CloudLink.off => null,
+    CloudLink.connected when accountEmail != null => Tpl.linkCompte(
+      accountEmail!,
+    ),
     CloudLink.connected => S.linkOk,
     CloudLink.refused => S.linkRefused,
     CloudLink.offline => S.linkOffline,
@@ -851,7 +867,7 @@ extension Onboarding on AppState {
 
   /// "Restaurer depuis le cloud": adds what is missing locally (by
   /// local_id); a newer local item is never overwritten.
-  Future<void> cloudRestore() async {
+  Future<void> cloudRestore({bool quiet = false}) async {
     if (!outbox.enabled) return;
     try {
       if (cloud.uid == null && !await cloud.signIn()) throw StateError('auth');
@@ -892,11 +908,162 @@ extension Onboarding on AppState {
         await outbox.missing(t);
       }
       await user.save();
-      showToast(S.restaure);
+      if (!quiet) showToast(S.restaure);
     } catch (e) {
       debugPrint('restore: $e');
       showToast(S.cloudInjoignable);
     }
+  }
+
+  // ------------------------------------------------------------ account
+  CloudAccount? get account =>
+      cloud is CloudAccount ? cloud as CloudAccount : null;
+  String? get accountEmail => account?.email;
+
+  void obAccount({required bool create}) {
+    ob!.account = AccountDraft(create);
+    _render();
+  }
+
+  void obAccountMail(String v) {
+    ob!.account!
+      ..mail = v
+      ..error = null;
+    _render();
+  }
+
+  void obAccountPassword(String v) {
+    ob!.account!
+      ..password = v
+      ..error = null;
+    _render();
+  }
+
+  Future<void> obAccountSubmit() async {
+    final o = ob;
+    final a = o?.account;
+    final acc = account;
+    if (o == null || a == null || acc == null || a.busy) return;
+    final mail = a.mail.trim().toLowerCase();
+    final why = !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)
+        ? 'email'
+        : a.password.length < 6
+        ? 'password'
+        : null;
+    if (why != null) {
+      a.error = _accountError(why);
+      return _render();
+    }
+    a.busy = true;
+    a.error = null;
+    _render();
+    // what this phone holds reaches the account it belongs to first
+    await outbox.flush();
+    final failed = a.create
+        ? await acc.signUp(mail, a.password)
+        : await acc.logIn(mail, a.password);
+    a.busy = false;
+    if (failed != null) {
+      a.error = _accountError(failed);
+      return _render();
+    }
+    o.account = null;
+    if (a.create) {
+      final p = sp;
+      if (p != null) _pushProfile(p);
+      showToast(S.compteCree);
+    } else {
+      await _recoverAccount();
+    }
+    _render();
+  }
+
+  static String _accountError(String code) => switch (code) {
+    'email' => S.errEmail,
+    'password' => S.errMotDePasse,
+    'taken' => S.errCompteExiste,
+    'bad' => S.errIdentifiants,
+    'confirm' => S.errConfirmation,
+    'network' => S.errReseau,
+    _ => S.errCompte,
+  };
+
+  void _pushProfile(StudentProfile p) => outbox.add(CloudTables.profiles, {
+    'prenom': p.prenom,
+    'groupe': p.groupe,
+    'data': p.toJson(),
+    'updated_at': p.updatedAt,
+  });
+
+  /// After "Se connecter": the account's data takes the phone's place.
+  Future<void> _recoverAccount() async {
+    try {
+      await outbox.reset();
+      for (final row in await cloud.rows(CloudTables.profiles)) {
+        final data = row['data'];
+        if (data is Map) {
+          await profiles.save(
+            PV.load(Map<String, dynamic>.from(data), campus).profile,
+          );
+        }
+      }
+      await history.clear();
+      history.restore(await cloud.rows(CloudTables.messages));
+      await history.save();
+      for (final row in await cloud.rows(CloudTables.ekteb)) {
+        final k = int.tryParse('${row['item']}'.replaceFirst('Q', ''));
+        final at = DateTime.tryParse('${row['created_at']}');
+        if (k == null || at == null) continue;
+        final attempt = Attempt(
+          day: Day(at.year, at.month, at.day),
+          pageId: '${row['page_id']}',
+          k: k,
+          juste: (row['score'] as num? ?? 0) >= 1,
+        );
+        if (!user.attempts.any(
+          (x) =>
+              x.day == attempt.day &&
+              x.pageId == attempt.pageId &&
+              x.k == attempt.k,
+        )) {
+          user.attempts.add(attempt);
+        }
+      }
+      final pages = <String, int>{};
+      for (final row in await cloud.rows(CloudTables.files)) {
+        final m = row['matiere'];
+        if (row['kind'] == 'photo_note' && m is String) {
+          pages[m] = (pages[m] ?? 0) + 1;
+        }
+      }
+      pages.forEach((m, n) {
+        if (n > (user.pageCounts[m] ?? 0)) user.pageCounts[m] = n;
+      });
+      await cloudRestore(quiet: true);
+      await user.save();
+      chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
+      _chatSeed = ownsSeed;
+      _restoreChat();
+      capFor = _capSubject;
+      final p = sp;
+      if (p != null) ob = ObState(ProfileDraft.of(p), editing: true);
+      await _dataChanged();
+      showToast(S.compteConnecte);
+    } catch (e) {
+      debugPrint('compte: $e');
+      showToast(S.cloudInjoignable);
+    }
+  }
+
+  Future<void> obLogOut() async {
+    final acc = account;
+    if (acc == null) return;
+    await outbox.flush();
+    if (outbox.pending > 0) return showToast(S.attendreSauvegarde);
+    await acc.logOut();
+    await outbox.reset();
+    showToast(S.compteDeconnecte);
+    _render();
   }
 
   void obEraseCloud() {

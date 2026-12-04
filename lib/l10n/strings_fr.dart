@@ -168,6 +168,29 @@ abstract final class S {
   static const releveLabel = 'Relevé de ce créneau';
   static const cloudOff = 'Cloud désactivé';
   static const linkOk = 'Cloud · Connecté (anonyme)';
+  static const compte = 'Compte (facultatif)';
+  static const compteAide =
+      'Pour retrouver tes données sur un autre téléphone.';
+  static const creerCompte = 'Créer un compte';
+  static const seConnecter = 'Se connecter';
+  static const seDeconnecter = 'Se déconnecter';
+  static const email = 'E-mail';
+  static const emailHint = 'toi@exemple.com';
+  static const motDePasse = 'Mot de passe';
+  static const motDePasseHint = '6 caractères au moins';
+  static const compteCree = 'Compte créé : tes données sont sauvegardées';
+  static const compteConnecte = 'Connecté : tes données sont de retour';
+  static const compteDeconnecte = 'Déconnecté. Tes données restent dans le cloud.';
+  static const errEmail = 'E-mail : adresse non valide';
+  static const errMotDePasse = 'Mot de passe : 6 caractères au moins';
+  static const errCompteExiste = 'Cet e-mail a déjà un compte : « Se connecter »';
+  static const errIdentifiants = 'E-mail ou mot de passe incorrect';
+  static const errConfirmation =
+      "Confirme l'e-mail reçu, puis « Se connecter »";
+  static const errReseau = 'Pas de réseau : réessaie';
+  static const errCompte = 'Le serveur a refusé : réessaie';
+  static const attendreSauvegarde =
+      'Tout n’est pas encore sauvegardé : reconnecte le réseau, puis réessaie';
   static const linkRefused = 'Cloud · Connexion refusée par le serveur';
   static const linkOffline = 'Cloud · Hors ligne';
   static const restaurer = 'Restaurer depuis le cloud';

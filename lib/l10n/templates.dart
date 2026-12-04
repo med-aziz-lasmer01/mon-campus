@@ -115,6 +115,7 @@ abstract final class Tpl {
   static String revisionPageCorps(String question) =>
       'Pas tout à fait la dernière fois : $question';
   static String pageEnvoyee(String mat) => 'Ma page · $mat';
+  static String linkCompte(String email) => 'Cloud · Connecté · $email';
   static String ligneProchain(Day d) =>
       'Ligne du jour · prochain jour de cours : ${F.dayCaps(d)}';
   static String merciSignale(String p, String room) =>

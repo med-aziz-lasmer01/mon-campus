@@ -42,6 +42,8 @@ class OnboardingScreen extends StatelessWidget {
         ? DocSheet(app)
         : o.mismatch != null
         ? MismatchSheet(app)
+        : o.account != null
+        ? AccountSheet(app)
         : null;
     return Scr(
       top: [

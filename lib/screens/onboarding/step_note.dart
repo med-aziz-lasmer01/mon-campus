@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_fr.dart';
@@ -59,6 +60,26 @@ List<Widget> stepNote(AppState app) {
             TextBtn(S.effacerCloud, onTap: app.obEraseCloud),
           ],
         ),
+      if (app.account != null) ...[
+        const Label(S.compte),
+        if (app.accountEmail == null) ...[
+          Text(S.compteAide, style: T.body(14, h: 1.4)),
+          Wrap(
+            spacing: 16,
+            children: [
+              TextBtn(
+                S.creerCompte,
+                onTap: () => app.obAccount(create: true),
+              ),
+              TextBtn(
+                S.seConnecter,
+                onTap: () => app.obAccount(create: false),
+              ),
+            ],
+          ),
+        ] else
+          Row(children: [TextBtn(S.seDeconnecter, onTap: app.obLogOut)]),
+      ],
       Row(
         spacing: 8,
         children: [
@@ -90,6 +111,52 @@ Widget footerNote(AppState app) => Column(
       Row(children: [TextBtn(S.effacerDonnees, onTap: app.obErase)]),
   ],
 );
+
+/// "Créer un compte" / "Se connecter": e-mail and password.
+class AccountSheet extends StatelessWidget {
+  const AccountSheet(this.app, {super.key});
+  final AppState app;
+  @override
+  Widget build(BuildContext context) {
+    final a = app.ob!.account!;
+    final title = a.create ? S.creerCompte : S.seConnecter;
+    return FormSheet(
+      label: title,
+      onDismiss: app.obCloseSheet,
+      footer: [
+        Btn(
+          title,
+          wide: true,
+          minHeight: 56,
+          enabled: !a.busy,
+          onTap: app.obAccountSubmit,
+        ),
+        Row(children: [TextBtn(S.annuler, onTap: app.obCloseSheet)]),
+      ],
+      children: [
+        Semantics(header: true, child: Text(title, style: T.title(20, h: 1.2))),
+        NoteField(
+          label: S.email,
+          hint: S.emailHint,
+          value: a.mail,
+          onChanged: app.obAccountMail,
+          capitalization: TextCapitalization.none,
+          keyboard: TextInputType.emailAddress,
+          action: TextInputAction.next,
+        ),
+        NoteField(
+          label: S.motDePasse,
+          hint: S.motDePasseHint,
+          value: a.password,
+          onChanged: app.obAccountPassword,
+          capitalization: TextCapitalization.none,
+          obscure: true,
+          error: a.error,
+        ),
+      ],
+    );
+  }
+}
 
 /// "Effacer mes données" confirmation.
 class EraseSheet extends StatelessWidget {
