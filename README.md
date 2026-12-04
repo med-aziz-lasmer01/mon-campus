@@ -301,6 +301,18 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
   - **`minSdk = 23`.** Flutter 3.50 rewrites it to 24 at build time.
 - Data: **SI2-Gr1 week NOT transcribed (official PDF missing).** `campus.json` is unchanged; a test locks the reference values.
 
+## Last round (4 Dec 2026, night) — what changed
+
+- **Import:** the reader is no longer told to read only the profile's group; the app compares headers itself. A level (« SI2 ») covers its groups; « (TP1+TP2) » is ignored. A student with no group gets it from the document.
+- **Phone, low memory:** Android killed the app while the file picker was open (`exit-info`: LOW_MEMORY), losing the file. Own picker in `MainActivity` (replaces `file_picker`); the pick is resumed after the restart.
+- **Salles:** a room with no booking in the known timetables is green, labelled « libre selon les emplois du temps connus, non vérifiée sur place » (only some groups' timetables are known). The latest relevé wins.
+- **Ligne du jour:** outside teaching hours it shows the next teaching day, labelled.
+- **Toi:** prénom and group optional (« Plus tard »; « Bonjour. »).
+- **Campy:** conversations saved, « Historique » list; « + » takes an image or a PDF; no memorisation methods (the revision of the student's own page instead).
+- **Capture:** a page that is not the stored one is read by `doc-extract` and quizzed in Campy; a wrong answer is reminded at J+2.
+- **Account (optional):** « Mes données » → « Créer un compte » / « Se connecter ». Needs Supabase « Confirm email » **off** (Dashboard → Authentication).
+- **Not covered:** a new campus announcement is only noticed while the app is open (no background check).
+
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
 The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". SI2-Gr1's full week is now in `campus.json`, so every course shows its room; but one group's timetable proves no room free, so **the home decision still needs a survey or a relevé for the slot you film.**
@@ -340,10 +352,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +262: All tests passed!   (4 Dec 2026, phone fixes)
+flutter test               → +268: All tests passed!   (4 Dec 2026, last round)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (33.5 MB, the one to submit)
-                             version 1.2.0+4 → versionCode 2004 (arm64)
+                             version 1.3.0+5 → versionCode 2005 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
@@ -356,7 +368,7 @@ Phone fixes (4 Dec, evening): the design is back to its state before the final r
 
 **Final round**
 
-- Campy has no chips. The quiz is reached by Capture and « 2 min bark »; a quiz is finished before asking Campy something else.
+- Campy has no chips. The quiz is reached by Capture, « 2 min bark » or by asking how to revise; a quiz is finished before asking Campy something else.
 - A word that is only a context word (taw, where…) still routes alone, because the existing router rows require it.
 - A plain mention of a taken room is accepted when a cited course or exam fact names it (« your TP is in … »).
 - A course that starts on a slot but ends elsewhere keeps its real hours.
