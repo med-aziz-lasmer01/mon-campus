@@ -16,7 +16,7 @@
         android:name="android.hardware.camera"
         android:required="false"/>
     <application
-        android:label="MON CAMPUS"
+        android:label="Mon Campus"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">

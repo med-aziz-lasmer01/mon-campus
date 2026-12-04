@@ -729,11 +729,7 @@ class AppState extends ChangeNotifier {
   void _restoreChat() {
     final c = history.current;
     if (c == null) return;
-    chat.restoreAsk(
-      [for (final l in c.lines) _msgOf(l)],
-      c.photo,
-      c.photoAt,
-    );
+    chat.restoreAsk([for (final l in c.lines) _msgOf(l)], c.photo, c.photoAt);
   }
 
   void openHistory() {
@@ -999,8 +995,7 @@ class AppState extends ChangeNotifier {
       chat.photoStart(questions);
     } else {
       chat.say(
-        _serviceNotice(json) ??
-            (pdf ? S.docCoursIllisible : S.imageIllisible),
+        _serviceNotice(json) ?? (pdf ? S.docCoursIllisible : S.imageIllisible),
       );
     }
     _render();
@@ -1302,6 +1297,22 @@ class AppState extends ChangeNotifier {
         ),
       );
     }
+    // today and tomorrow, named as such: a weekday abbreviation in the week
+    // list is not enough for the model to find "ghodwa"
+    for (final (id, label, day) in [
+      ('aujourdhui', "Aujourd'hui", t.day),
+      ('demain', 'Demain', t.day.add(1)),
+    ]) {
+      final list = sday.classes(day);
+      if (list.isEmpty && !sday.complete(day)) continue;
+      var text =
+          '$label (${F.dayLong(day)}) : ${list.isEmpty ? 'aucun cours' : [for (final e in list) '${Tpl.when(e, campus.slots)} ${e.type} ${e.mat} ${e.where ?? '[À CONFIRMER]'}'].join(' ; ')}';
+      if (text.length > 380) {
+        text = text.substring(0, text.lastIndexOf(' ; ', 380));
+      }
+      final own = list.any(merged.own.contains);
+      out.add(Fact('${own ? 'moi:' : ''}cours:$id', 'cours', text));
+    }
     for (final e in upcomingExams) {
       out.add(
         Fact(
@@ -1398,7 +1409,10 @@ class AppState extends ChangeNotifier {
         _render();
         buzz();
         if (r == 'photo:ko') {
-          _scheduleRevision(_revising.isEmpty ? _capSubject : _revising, asked!);
+          _scheduleRevision(
+            _revising.isEmpty ? _capSubject : _revising,
+            asked!,
+          );
         }
         final n = chat.askMsgs.toList();
         _logLines([
