@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
 import '../widgets/motion.dart';
+import '../widgets/room_picker.dart';
 import '../widgets/rough.dart';
 
 /// Screen 5 · Salles (s6 + room sheet).
@@ -32,100 +33,78 @@ class SallesScreen extends StatelessWidget {
         _ => (K.paper, K.ink),
       };
       final idx = i++;
-      final label = n.replaceFirst('Labo ', 'Labo\n');
-      final tileW = Press(
+      final tileW = RoomTile(
+        id: n,
         onTap: () => app.pick(n),
         label:
             '$n, ${_lab(s)}${booking != null ? ' ${F.hm(app.campus.slots[booking.slot].start)}' : ''}',
         selected: isSel,
-        excludeSemantics: true,
         color: bg,
+        fg: fg,
         border: s == RoomStatus.soon
             ? K.green
             : (s == RoomStatus.nv ? K.slate : K.ink),
         dashed: s == RoomStatus.nv,
         shadow: s == RoomStatus.nv ? 0 : (isSel ? 6 : 3),
-        padding: EdgeInsets.zero,
-        minHeight: 0,
-        minWidth: 0,
         decorationImage: s == RoomStatus.occ
             ? HatchPainter(color: K.inkA(.14), period: 9, radius: K.r10)
             : s == RoomStatus.rep
             ? HatchPainter(color: K.inkA(.22), period: 6, radius: K.r10)
             : null,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Center(
-              child: Padding(
+        badges: [
+          if (isSel)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Container(
                 padding: const EdgeInsets.all(4),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: T.mono(14, w: FontWeight.w600, c: fg, h: 1.15),
-                  ),
+                decoration: BoxDecoration(
+                  color: K.paper,
+                  border: Border.all(color: K.ink, width: 1.5),
+                  borderRadius: BorderRadius.circular(K.r6),
+                ),
+                child: Text(S.ici, style: T.title(12, h: 1)),
+              ),
+            ),
+          if (booking != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: K.orange,
+                  border: Border.all(color: K.ink, width: 1.5),
+                  borderRadius: BorderRadius.circular(K.r6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Ico.clock(),
+                    Text(
+                      F.hm(app.campus.slots[booking.slot].start),
+                      style: T.mono(12, w: FontWeight.w700, h: 1),
+                    ),
+                  ],
                 ),
               ),
             ),
-            if (isSel)
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: K.paper,
-                    border: Border.all(color: K.ink, width: 1.5),
-                    borderRadius: BorderRadius.circular(K.r6),
-                  ),
-                  child: Text(S.ici, style: T.title(12, h: 1)),
+          if (s == RoomStatus.me)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: K.paper,
+                  border: Border.all(color: K.ink, width: 1.5),
+                  borderRadius: BorderRadius.circular(K.r6),
                 ),
+                child: Text(S.toi, style: T.mono(12, w: FontWeight.w700, h: 1)),
               ),
-            if (booking != null)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: K.orange,
-                    border: Border.all(color: K.ink, width: 1.5),
-                    borderRadius: BorderRadius.circular(K.r6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Ico.clock(),
-                      Text(
-                        F.hm(app.campus.slots[booking.slot].start),
-                        style: T.mono(12, w: FontWeight.w700, h: 1),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (s == RoomStatus.me)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: K.paper,
-                    border: Border.all(color: K.ink, width: 1.5),
-                    borderRadius: BorderRadius.circular(K.r6),
-                  ),
-                  child: Text(
-                    S.toi,
-                    style: T.mono(12, w: FontWeight.w700, h: 1),
-                  ),
-                ),
-              ),
-          ],
-        ),
+            ),
+        ],
       );
       return Enter(
         delay: Duration(milliseconds: idx * 25),
@@ -137,43 +116,7 @@ class SallesScreen extends StatelessWidget {
     }
 
     final groups = app.campus.roomGroups;
-    final grid = <Widget>[
-      for (final g in groups)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              spacing: 8,
-              children: [
-                Text(
-                  g.key,
-                  style: T.mono(12, w: FontWeight.w600, c: K.muted, ls: .96),
-                ),
-                Expanded(child: Container(height: 1.5, color: K.inkA(.2))),
-              ],
-            ),
-            const SizedBox(height: 16),
-            for (var r = 0; r < g.value.length; r += 4)
-              Padding(
-                padding: EdgeInsets.only(
-                  bottom: r + 4 < g.value.length ? 8 : 0,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    for (var k = r; k < r + 4; k++)
-                      Expanded(
-                        child: k < g.value.length
-                            ? tile(g.value[k])
-                            : const SizedBox.shrink(),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-    ];
+    final grid = <Widget>[for (final g in groups) roomGroup(g, tile)];
 
     Widget leg(RoomStatus s, String l) => Row(
       spacing: 8,
@@ -357,6 +300,10 @@ class RoomSheet extends StatelessWidget {
         final at = F.hm(slots[b.slot].start);
         return (Tpl.sheetSoon(at), Tpl.soonBody(at, '${b.mat}, ${b.group}'));
       }(),
+      RoomStatus.occ when st.occByUser(n, t) => (
+        Tpl.sheetOccUser,
+        Tpl.occBodyUser,
+      ),
       RoomStatus.occ =>
         sv != null && sv.occupied.contains(n)
             ? (Tpl.sheetOcc(svt), Tpl.occBody(svt))

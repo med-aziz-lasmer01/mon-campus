@@ -12,12 +12,17 @@ import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
 import '../widgets/motion.dart';
 import '../widgets/paper.dart';
+import '../widgets/slot_row.dart';
 import '../widgets/stamp.dart';
 
 /// Screen 4 · Cours (s4).
 class CoursScreen extends StatelessWidget {
   const CoursScreen(this.app, {super.key});
   final AppState app;
+
+  /// " · saisi par toi" after a value entered by the student.
+  static String _tag(Exam e, Set<String> fields) =>
+      e.userFields.any(fields.contains) ? ' · ${S.saisiParToi}' : '';
 
   Widget _togs(Exam e) => Wrap(
     spacing: 8,
@@ -71,9 +76,11 @@ class CoursScreen extends StatelessWidget {
                         e.date == null
                             ? Tx('date ${AC('date')}', style: m)
                             : Tx(
-                                '${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · J-${e.date!.diff(today)}',
+                                '${F.dayCaps(e.date!)} · ${V(e.time == null ? null : F.hm(e.time!), 'heure')} · J-${e.date!.diff(today)}${_tag(e, const {'date', 'time'})}',
                                 style: m,
                               ),
+                        if (e.room != null)
+                          Text('${e.room}${_tag(e, const {'room'})}', style: m),
                       ],
                     ),
                   ),
@@ -101,12 +108,19 @@ class CoursScreen extends StatelessWidget {
       overlay: [ToastView(app)],
       body: Body(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const H1(S.cours),
-              Text(Tpl.coursSub(today, app.profile.group), style: T.sub()),
-            ],
+          TopH(
+            left: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const H1(S.cours),
+                Text(Tpl.coursSub(today, app.profile.group), style: T.sub()),
+              ],
+            ),
+            right: TextBtn(
+              S.modifier,
+              label: S.mesDonnees,
+              onTap: app.mesDonnees,
+            ),
           ),
           Semantics(
             label: S.examens,
@@ -141,7 +155,7 @@ class CoursScreen extends StatelessWidget {
                                   children: [
                                     Text(first.mat, style: T.title(16, h: 1.2)),
                                     Tx(
-                                      '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.room, 'salle')}',
+                                      '${F.dayCaps(first.date!)} · ${V(first.time == null ? null : F.hm(first.time!), 'heure')} · ${V(first.room, 'salle')}${_tag(first, const {'date', 'time', 'room'})}',
                                       style: m,
                                     ),
                                   ],
@@ -261,57 +275,12 @@ class CoursScreen extends StatelessWidget {
               delay: Duration(milliseconds: 120 + i * 40),
               curve: Curves.easeOut,
               fx: Kf.cardIn,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 68),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: K.paper,
-                  border: Border.all(color: K.ink, width: 2),
-                  borderRadius: BorderRadius.circular(K.r10),
-                ),
-                child: Row(
-                  spacing: 16,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: K.ink, width: 2),
-                        borderRadius: BorderRadius.circular(K.r6),
-                      ),
-                      child: Text(
-                        k.type,
-                        style: T.mono(14, w: FontWeight.w700),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            k.mat,
-                            style: T.body(16, w: FontWeight.w600, h: 1.3),
-                          ),
-                          Wrap(
-                            spacing: 8,
-                            alignment: WrapAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${F.slot(slots[k.slot])}${cur == k ? ' · ${S.maintenant}' : ''}',
-                                style: T.mono(14, c: K.muted),
-                              ),
-                              Text(
-                                k.room,
-                                style: T.mono(14, w: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              child: CourseCard(
+                type: k.type,
+                mat: k.mat,
+                slot:
+                    '${F.slot(slots[k.slot])}${cur == k ? ' · ${S.maintenant}' : ''}',
+                room: V(k.room, L.acSalle),
               ),
             ),
           if (classes.isEmpty && !complete) const TbcBox(L.acEdt),
@@ -336,7 +305,7 @@ class CoursScreen extends StatelessWidget {
                     '${F.hm(slots[next.e.slot].start)}**',
                     next.e.type,
                     next.e.mat,
-                    next.e.room,
+                    V(next.e.room, L.acSalle),
                   ),
                   style: T.mono(14, c: K.muted),
                   bold: T.mono(14, w: FontWeight.w600),

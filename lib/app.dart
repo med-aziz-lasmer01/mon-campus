@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'ai/ai_client.dart';
 import 'data/campus_repository.dart';
 import 'data/photo_source.dart';
+import 'data/profile_repository.dart';
 import 'data/sync.dart';
 import 'data/user_repository.dart';
 import 'logic/clock.dart';
@@ -21,6 +22,7 @@ class App extends StatefulWidget {
     super.key,
     required this.campus,
     required this.user,
+    required this.profiles,
     required this.ai,
     required this.clock,
     this.reminders = const NoReminders(),
@@ -30,6 +32,7 @@ class App extends StatefulWidget {
   });
   final CampusRepository campus;
   final UserRepository user;
+  final ProfileRepository profiles;
   final AiClient ai;
   final Clock clock;
   final Reminders reminders;
@@ -49,6 +52,7 @@ class _AppState extends State<App> {
       (AppState(
         campusRepo: widget.campus,
         user: widget.user,
+        profiles: widget.profiles,
         ai: widget.ai,
         clock: widget.clock,
         reminders: widget.reminders,
@@ -76,6 +80,10 @@ class _AppState extends State<App> {
         title: 'MON CAMPUS',
         debugShowCheckedModeBanner: false,
         color: K.paper,
+        // French dates in the exam date picker; no other Material UI is shown
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: ThemeData(
           useMaterial3: true,
           fontFamily: 'Inter',

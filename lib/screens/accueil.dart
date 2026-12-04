@@ -51,50 +51,59 @@ class AccueilScreen extends StatelessWidget {
               pen: (S.tagline1.length, S.tagline1.length + S.taglineU.length),
             ),
           ),
-          Btn(S.cestParti, wide: true, onTap: () => app.goTo('now')),
-          Center(
-            child: Transform.rotate(
-              angle: K.paperAngle,
-              child: SizedBox(
-                width: 270,
-                child: ExcludeSemantics(
-                  child: NoteCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 16,
-                      children: [
-                        Label(
-                          Tpl.des(
-                            d == null ? acText('heure') : F.hm(d.freeFrom.min),
+          Btn(
+            S.cestParti,
+            wide: true,
+            onTap: app.sp == null ? app.startOnboarding : () => app.goTo('now'),
+          ),
+          // The preview needs a profile: hidden until the student registers.
+          if (app.sp != null)
+            Center(
+              child: Transform.rotate(
+                angle: K.paperAngle,
+                child: SizedBox(
+                  width: 270,
+                  child: ExcludeSemantics(
+                    child: NoteCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 16,
+                        children: [
+                          Label(
+                            Tpl.des(
+                              d == null
+                                  ? acText('heure')
+                                  : F.hm(d.freeFrom.min),
+                            ),
                           ),
-                        ),
-                        Stamp(
-                          fontSize: 28,
-                          child: room == null
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: 8,
-                                  children: [
-                                    Text(S.vaEn.toUpperCase()),
-                                    const TbcBox(L.acSalle),
-                                  ],
-                                )
-                              : FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '${S.vaEn} $room'.toUpperCase(),
-                                    maxLines: 1,
+                          Stamp(
+                            fontSize: 28,
+                            child: room == null
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 8,
+                                    children: [
+                                      Text(S.vaEn.toUpperCase()),
+                                      const TbcBox(L.acSalle),
+                                    ],
+                                  )
+                                : FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${S.vaEn} $room'.toUpperCase(),
+                                      maxLines: 1,
+                                    ),
                                   ),
-                                ),
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           const Spacer(),
           Center(
             child: Text(S.foot, style: T.mono(12, c: K.muted)),

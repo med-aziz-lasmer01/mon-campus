@@ -11,23 +11,31 @@ import 'motion.dart';
 import 'rough.dart';
 
 /// Trail PHOTO · CLASSÉE · QUIZ · EKTEB (4 stamps, always visible).
+/// With [labels] + [index]: the same stamps for another sequence
+/// (registration: TOI · COURS · EXAMENS · C'EST NOTÉ).
 class Trail extends StatelessWidget {
   const Trail({
     super.key,
-    required this.trail,
+    this.trail = '',
     this.hit,
     this.gap = 8,
     this.tight = false,
+    this.labels = S.trail,
+    this.index,
+    this.semantics = S.trailLabel,
   });
   final String trail;
   final int? hit;
   final double gap;
   final bool tight;
+  final List<String> labels;
+  final int? index;
+  final String semantics;
   @override
   Widget build(BuildContext context) {
-    final k = trailOrder.indexOf(trail);
+    final k = index ?? trailOrder.indexOf(trail);
     return Semantics(
-      label: S.trailLabel,
+      label: semantics,
       container: true,
       child: Row(
         spacing: gap,
@@ -54,7 +62,7 @@ class Trail extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          '${i < k ? '✓ ' : ''}${S.trail[i]}'.toUpperCase(),
+          '${i < k ? '✓ ' : ''}${labels[i]}'.toUpperCase(),
           maxLines: 1,
           style: T.mono(
             12,
@@ -77,7 +85,7 @@ class Trail extends StatelessWidget {
       );
     }
     return Semantics(
-      label: S.trail[i],
+      label: labels[i],
       selected: i == k,
       child: ExcludeSemantics(child: s),
     );

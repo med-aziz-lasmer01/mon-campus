@@ -7,6 +7,7 @@ import 'screens/capture.dart';
 import 'screens/cours.dart';
 import 'screens/home.dart';
 import 'screens/infos.dart';
+import 'screens/onboarding/onboarding.dart';
 import 'screens/salles.dart';
 import 'state/app_state.dart';
 import 'theme/tokens.dart';
@@ -26,6 +27,7 @@ class ScreenRouter extends StatelessWidget {
     6 => InfosScreen(app),
     7 => CampyScreen(app),
     8 => CaptureScreen(app),
+    10 => OnboardingScreen(app),
     _ => HomeScreen(app, HomeVariant.horsLigne),
   };
 
@@ -38,7 +40,14 @@ class ScreenRouter extends StatelessWidget {
       canPop: app.screen == 1 || const {2, 3, 9}.contains(app.screen),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        app.screen == 8 ? app.back() : app.goTo('now');
+        switch (app.screen) {
+          case 8:
+            app.back();
+          case 10:
+            app.obBack();
+          default:
+            app.goTo('now');
+        }
       },
       child: Motion(
         play: app.animate,

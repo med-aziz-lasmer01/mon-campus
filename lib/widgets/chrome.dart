@@ -323,9 +323,17 @@ class ToastView extends StatelessWidget {
 
 /// `.sheet` — paper sheet with grab handle.
 class SheetBox extends StatelessWidget {
-  const SheetBox({super.key, required this.child, this.label});
+  const SheetBox({
+    super.key,
+    required this.child,
+    this.label,
+    this.flexible = false,
+  });
   final Widget child;
   final String? label;
+
+  /// The content may shrink (it scrolls inside) when space is short.
+  final bool flexible;
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
@@ -357,16 +365,20 @@ class SheetBox extends StatelessWidget {
               ),
             ),
           ),
-          Enter(
-            always: true,
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            fx: Kf.sheetSwap,
-            child: child,
-          ),
+          if (flexible) Flexible(child: _enter) else _enter,
         ],
       ),
     ),
+  );
+}
+
+extension on SheetBox {
+  Widget get _enter => Enter(
+    always: true,
+    duration: const Duration(milliseconds: 160),
+    curve: Curves.easeOut,
+    fx: Kf.sheetSwap,
+    child: child,
   );
 }
 
