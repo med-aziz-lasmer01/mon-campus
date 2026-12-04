@@ -325,11 +325,14 @@ class _CampyScreenState extends State<CampyScreen> {
         ),
       ),
     ),
-    AnsItem(:final text, :final custom, :final fresh) => _ans(
-      text,
-      custom,
-      fresh,
-    ),
+    AnsItem(
+      :final text,
+      :final custom,
+      :final fresh,
+      :final key,
+      :final answer,
+    ) =>
+      _ans(text, custom, fresh, key: key, frozen: answer),
     QItem(:final r, :final k) => _qCard(r, k),
     ReplyItem(:final r, :final k) => _reply(r, k),
     VerdictItem(:final r, :final k) => _VerdictCard(
@@ -387,7 +390,13 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
-  Widget _ans(String? q, Custom? custom, bool fresh) {
+  Widget _ans(
+    String? q,
+    Custom? custom,
+    bool fresh, {
+    String? key,
+    Answer? frozen,
+  }) {
     Widget body;
     if (custom != null) {
       body = Column(
@@ -404,12 +413,17 @@ class _CampyScreenState extends State<CampyScreen> {
         ],
       );
     } else {
-      final Answer a = app.ai.route(q!, app.askContext);
+      final Answer a =
+          frozen ??
+          (key != null
+              ? app.ai.answer(key, app.askContext)
+              : app.ai.route(q!, app.askContext));
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
           Tx(a.dj, style: T.body(16, w: FontWeight.w500, h: 1.45)),
+          if (a.ai) Text(S.campyIa, style: T.label(c: K.muted)),
           if (a.facts.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

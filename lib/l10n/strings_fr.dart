@@ -107,6 +107,7 @@ abstract final class S {
   static const fermer = 'Fermer';
   static const hedhiSo2la = 'Hedhi so2la ? Wa9f el quiz bech nja3wbek.';
   static const barkFetet = '2 min fetet.';
+  static const campyIa = 'Campy IA · vérifié sur les données';
   static const fallback =
       'Ma na3rafch. Je réponds seulement avec les données du campus.';
   static const raccourcis = 'Raccourcis';

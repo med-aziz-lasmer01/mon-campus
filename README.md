@@ -197,6 +197,35 @@ Everything else stays [À CONFIRMER] exactly as before: Algo II « Tombe souvent
 
   Without that file (or with an empty URL / key) the cloud is OFF (`NoCloud`) and the app behaves exactly as before.
 
+## Campy IA
+
+Campy = deterministic router + tools; Gemini (server-side, key never in the app) only for questions the router doesn't recognise; every AI reply checked against the campus facts; offline = router only.
+
+- **Flow** (`lib/state/app_state.dart` · `_answerAsk`):
+  1. `route(q)` hits → the existing deterministic answer; the model is not called.
+  2. Otherwise, when the cloud config is present, the device is online and the anonymous session exists, the app sends `{q, group, facts}` to the Edge Function `campy-ask`. The facts are at most 40, with stable ids (`dec:now`, `cal:now`, `salles:counts`, `salle:Salle 7`, `cours:wd3s0`, `ex:algo`, `ann:a1`), built from the same engines as the screens; a null field is written `[À CONFIRMER]`. Never the name, photos, notes, profile or Campy history.
+  3. The reply is checked by `lib/ai/llm_guard.dart`. The intent must be known and every `fact_id` must exist in the pack. Every time, number, date, room name and subject name in the sentence must appear in the cited facts. Otherwise the reply is rejected.
+  4. **Accepted:** the existing answer card shows the model's sentence. The facts listed are the app's own text for the cited ids, never the model's. The card has the tool chip and the action button of that intent, plus « Campy IA · vérifié sur les données ». **Rejected with a valid intent:** the deterministic answer for that intent. **Otherwise** (none, error, quota, timeout of 9 s, offline): « Ma na3rafch. Je réponds seulement avec les données du campus. »
+- QUIZ and EKTEB never call the model; grading stays deterministic.
+- Each turn goes to `campy_messages` through the outbox, with `meta: {llm, accepted, fact_ids}`.
+- **Server** (`supabase/`):
+  - `migrations/20261205000000_ai_calls.sql`: the `ai_calls` table, RLS (owner select + insert), index `(owner, created_at)`.
+  - `functions/campy-ask/index.ts`:
+    - requires the user JWT (401 otherwise);
+    - allows 40 `campy` calls per owner per 24 h (otherwise 429 `{"error":"quota"}`);
+    - calls Gemini `generateContent` with temperature 0.2, an 8 s timeout and a JSON schema `{intent, dj, fact_ids}`;
+    - returns `{"intent":"none","dj":"","fact_ids":[],"error":"llm"}` on any model error.
+  - `GEMINI_API_KEY` and `GEMINI_MODEL` are Supabase secrets only.
+- **Deploy** (once, from a machine logged in to Supabase):
+
+  ```bash
+  npx supabase login
+  npx supabase link --project-ref <project-ref>
+  npx supabase migration list            # check the init migration is recorded remotely
+  npx supabase db push
+  npx supabase functions deploy campy-ask
+  ```
+
 ## Demo
 
 Before the demo, on the phone: Settings › Developer options › Window/Transition/Animator scale = 1x, battery saver OFF. With animations disabled by the system, the app intentionally shows no motion.

@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_client.dart';
+import '../ai/llm_client.dart';
+import '../ai/local_ai_client.dart' show examFact;
+import '../ai/llm_guard.dart';
+import '../ai/route.dart' as router;
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
 import '../data/cloud_repository.dart';
@@ -49,7 +53,15 @@ class AppState extends ChangeNotifier {
     this.photos,
     this.reduceMotion = false,
     this.cloud = const NoCloud(),
+    this.llm = const NoLlm(),
   });
+
+  /// Campy IA (server-side model), only for questions the router does not
+  /// recognise. NoLlm = router only.
+  final LlmClient llm;
+
+  /// How long Campy waits for the model before "Ma na3rafch".
+  Duration llmTimeout = const Duration(seconds: 9);
 
   /// Private cloud copy (NoCloud = off). Every save stays local first.
   final CloudRepository cloud;
@@ -689,11 +701,130 @@ class AppState extends ChangeNotifier {
   void _askCampy(String q) {
     chat.askBegin(q);
     _render();
-    Timer(Duration(milliseconds: _rm ? 0 : 900), () {
+    _answerAsk(q);
+  }
+
+  /// Router first; the model only when the router returns 'none' and it is
+  /// reachable; every model reply is checked by the guard.
+  Future<void> _answerAsk(String q) async {
+    if (router.route(q) != 'none' || !llm.active) {
+      Timer(Duration(milliseconds: _rm ? 0 : 900), () {
+        chat.askEnd(q);
+        _render();
+        _logAsk(q, ai.route(q, askContext), llm: false);
+      });
+      return;
+    }
+    final pack = factPack;
+    LlmReply? reply;
+    try {
+      reply = await llm.ask(q, profile.group, pack).timeout(llmTimeout);
+    } catch (_) {
+      reply = LlmReply.fail('timeout');
+    }
+    final g = guardReply(reply, pack, subjects: _subjects);
+    final ctx = askContext;
+    final Answer shown;
+    if (g.accepted) {
+      final det = ai.answer(g.intent, ctx);
+      shown = Answer(
+        key: g.intent,
+        dj: reply.dj.trim(),
+        tool: det.tool,
+        facts: [for (final f in g.cited) f.text], // the app's own text
+        act: det.act,
+        ai: true,
+      );
+      chat.askEnd(q, answer: shown);
+    } else if (g.intent != 'none') {
+      shown = ai.answer(g.intent, ctx);
+      chat.askEnd(q, key: g.intent);
+    } else {
+      shown = ai.route(q, ctx);
       chat.askEnd(q);
-      _render();
-      _logAsk(q);
-    });
+    }
+    _render();
+    _logAsk(
+      q,
+      shown,
+      llm: true,
+      accepted: g.accepted,
+      factIds: reply.factIds,
+    );
+  }
+
+  /// Every subject name the app knows (the guard rejects an unknown one).
+  Iterable<String> get _subjects => {
+    for (final e in campus.timetable) ...[e.mat, ?e.court],
+    for (final e in merged.own) ...[e.mat, ?e.court],
+    for (final e in exams) ...[e.mat, ?e.court, ?e.djName],
+  };
+
+  static String _nul(String s) =>
+      s.replaceAll(RegExp(r'⟦[^⟧]*⟧'), '[À CONFIRMER]');
+
+  /// What Campy IA may cite: the same engines the screens use. Only campus
+  /// data and the student's timetable / exams — never the name, photos,
+  /// notes or history. At most 40 facts.
+  List<Fact> get factPack {
+    final t = now, d = decision, out = <Fact>[];
+    out.add(
+      Fact(
+        'cal:now',
+        'cours',
+        "Aujourd'hui : ${F.dayLong(t.day)} · ${F.hm(t.min)}",
+      ),
+    );
+    out.add(
+      Fact(
+        'dec:now',
+        'salles',
+        d?.room == null
+            ? 'Ta décision · [À CONFIRMER]'
+            : _nul(
+                'Ta décision · Va en ${d!.room} · dès ${F.hm(d.freeFrom.min)} · ${trustTxt(d.room!)}',
+              ),
+      ),
+    );
+    final c = counts;
+    out.add(Fact('salles:counts', 'salles', Tpl.counts(c.libres, c.occ, c.nv)));
+    for (final e
+        in [...merged.own]..sort(
+          (a, b) => a.weekday != b.weekday
+              ? a.weekday.compareTo(b.weekday)
+              : a.slot.compareTo(b.slot),
+        )) {
+      if (e.weekday < 1 || e.weekday > 6) continue;
+      out.add(
+        Fact(
+          'cours:wd${e.weekday}s${e.slot}',
+          'cours',
+          '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${F.slot(campus.slots[e.slot])} · ${e.room ?? '[À CONFIRMER]'}',
+        ),
+      );
+    }
+    for (final e in upcomingExams) {
+      out.add(Fact('ex:${e.id}', 'examens', _nul(examFact(e, today))));
+    }
+    for (final a in annsSorted) {
+      out.add(
+        Fact(
+          'ann:${a.id}',
+          'annonces',
+          '${a.kind} · ${a.title}${a.hasDeadline ? ' · date limite ${a.deadline ?? '[À CONFIRMER]'}' : ''}',
+        ),
+      );
+    }
+    final s = st;
+    final known = <String>[], unknown = <String>[];
+    for (final r in campus.roomIds) {
+      (s.status(r, t) == RoomStatus.nv ? unknown : known).add(r);
+    }
+    for (final r in [...known, ...unknown]) {
+      if (out.length >= 40) break;
+      out.add(Fact('salle:$r', 'salles', _nul('$r · ${trustTxt(r)}')));
+    }
+    return out;
   }
 
   /// À CONFIRMER markers as the text the student saw.
@@ -708,12 +839,19 @@ class AppState extends ChangeNotifier {
         'meta': meta ?? const {},
       });
 
-  /// Campy question + answer → campy_messages (tool = routed key).
-  void _logAsk(String q) {
+  /// Campy question + answer → campy_messages (tool = answered key).
+  void _logAsk(
+    String q,
+    Answer a, {
+    required bool llm,
+    bool accepted = false,
+    List<String> factIds = const [],
+  }) {
     if (!outbox.enabled) return;
-    final a = ai.route(q, askContext);
-    _logMsg(a.key, 'student', q);
+    final meta = {'llm': llm, 'accepted': accepted, 'fact_ids': factIds};
+    _logMsg(a.key, 'student', q, meta);
     _logMsg(a.key, 'campy', _plain(a.dj), {
+      ...meta,
       'tool': ?a.tool,
       'facts': [for (final f in a.facts) _plain(f)],
     });
@@ -726,11 +864,7 @@ class AppState extends ChangeNotifier {
     switch (r) {
       case 'ask':
         _render();
-        Timer(Duration(milliseconds: _rm ? 0 : 900), () {
-          chat.askEnd(v.trim());
-          _render();
-          _logAsk(v.trim());
-        });
+        _answerAsk(v.trim());
         return;
       case 'chouf':
         _render();

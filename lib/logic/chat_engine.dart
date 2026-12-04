@@ -33,11 +33,27 @@ class Custom {
 }
 
 class Msg {
-  const Msg(this.t, {this.r, this.k, this.q, this.text, this.custom});
+  const Msg(
+    this.t, {
+    this.r,
+    this.k,
+    this.q,
+    this.text,
+    this.custom,
+    this.key,
+    this.answer,
+  });
   final String t; // user | ans | q | reply | verdict | end
   final int? r, k, q;
   final String? text;
   final Custom? custom;
+
+  /// ASK answered for this tool key instead of route(text) (a rejected AI
+  /// reply falls back to the deterministic answer of its intent).
+  final String? key;
+
+  /// A frozen answer (an AI reply accepted by the guard).
+  final Answer? answer;
 }
 
 /// One rendered row of the thread.
@@ -57,11 +73,20 @@ class UserItem extends Item {
 }
 
 class AnsItem extends Item {
-  const AnsItem(this.index, {this.text, this.custom, this.fresh = false});
+  const AnsItem(
+    this.index, {
+    this.text,
+    this.custom,
+    this.fresh = false,
+    this.key,
+    this.answer,
+  });
   final int index;
   final String? text; // ASK question that produced it (answer recomputed live)
   final Custom? custom;
   final bool fresh;
+  final String? key;
+  final Answer? answer;
 }
 
 class QItem extends Item {
@@ -163,9 +188,9 @@ class ChatEngine {
     thinking = true;
   }
 
-  void askEnd(String q) {
+  void askEnd(String q, {String? key, Answer? answer}) {
     thinking = false;
-    thread.add(Msg('ans', text: q));
+    thread.add(Msg('ans', text: q, key: key, answer: answer));
     fresh = thread.length - 1;
   }
 
@@ -346,7 +371,14 @@ class ChatEngine {
           out.add(UserItem(m.text!));
         case 'ans':
           out.add(
-            AnsItem(i, text: m.text, custom: m.custom, fresh: i == fresh),
+            AnsItem(
+              i,
+              text: m.text,
+              custom: m.custom,
+              fresh: i == fresh,
+              key: m.key,
+              answer: m.answer,
+            ),
           );
         case 'q':
           out.add(QItem(m.r!, k!));

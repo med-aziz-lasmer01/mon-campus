@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'ai/ai_client.dart';
+import 'ai/llm_client.dart';
 import 'data/campus_repository.dart';
 import 'data/cloud_repository.dart';
 import 'data/photo_source.dart';
@@ -31,8 +32,10 @@ class App extends StatefulWidget {
     this.photos,
     this.state,
     this.cloud = const NoCloud(),
+    this.llm = const NoLlm(),
   });
   final CloudRepository cloud;
+  final LlmClient llm;
   final CampusRepository campus;
   final UserRepository user;
   final ProfileRepository profiles;
@@ -62,6 +65,7 @@ class _AppState extends State<App> {
         sync: widget.sync,
         photos: widget.photos,
         cloud: widget.cloud,
+        llm: widget.llm,
       )..init());
 
   @override

@@ -42,6 +42,7 @@ class LocalAiClient implements AiClient {
   @override
   Answer route(String text, AskContext c) => answer(r.route(text), c);
 
+  @override
   Answer answer(String key, AskContext c) {
     switch (key) {
       case 'examens':

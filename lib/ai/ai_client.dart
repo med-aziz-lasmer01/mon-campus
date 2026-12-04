@@ -12,6 +12,7 @@ class Answer {
     this.facts = const [],
     this.act,
     this.chips = false,
+    this.ai = false,
   });
   final String key;
   final String dj;
@@ -21,6 +22,9 @@ class Answer {
   /// (button label, action) — action is 'go4', 'go6' or 'go:{room}'.
   final (String, String)? act;
   final bool chips;
+
+  /// Campy IA: the sentence came from the model and passed the guard.
+  final bool ai;
 }
 
 /// Everything Campy may cite, computed by the app from Clock + data.
@@ -86,6 +90,9 @@ class PageReading {
 abstract class AiClient {
   /// §6.4 — keyword router + sentence templates, each under its condition.
   Answer route(String text, AskContext ctx);
+
+  /// The deterministic answer of a tool key (examens, cours, salles, …).
+  Answer answer(String key, AskContext ctx);
 
   /// On-device OCR of a photographed page, matched to the stored page.
   Future<PageReading> readPage(String imagePath, NotePage? expected);

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/ai/local_ai_client.dart';
 import 'package:mon_campus/data/cloud_repository.dart';
 import 'package:mon_campus/data/file_campus_repository.dart';
@@ -50,6 +51,7 @@ Future<AppState> makeApp({
   Map<String, Object> prefs = const {},
   Reminders reminders = const NoReminders(),
   CloudRepository cloud = const NoCloud(),
+  LlmClient llm = const NoLlm(),
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final campus = FileCampusRepository(
@@ -68,6 +70,7 @@ Future<AppState> makeApp({
     clock: clock ?? refClock(),
     reminders: reminders,
     cloud: cloud,
+    llm: llm,
     photos: photos ?? FakePhotos(),
   );
   await app.init();
