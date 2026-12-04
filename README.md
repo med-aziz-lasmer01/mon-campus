@@ -230,6 +230,7 @@ A conversation in the student's language. Campus facts come only from the app's 
 - **Guard** (`lib/ai/llm_guard.dart`): digits in any script; rooms, times, dates and months in Derja, French, English and Arabic; a room offered as free must be free in the cited facts; a student's `roomText` is never offered as free; `general` may name no room, time or date.
 - **Rejected** → one retry → the router. Offline, error, quota (80 per 24 h) → the router, then « Ma na3rafch ».
 - QUIZ and EKTEB never call a model.
+- **Plain text:** `campy-chat` removes fact ids and Markdown markers the model may write into the sentence.
 - **Overload:** both functions retry once on a Gemini 503 inside their time limit. `campy-chat` also orders a Derja reply when the last message holds Derja words (the model otherwise answers Derja + French in French).
 - **Server:** `campy-chat` and `doc-extract` read `GEMINI_API_KEY` and `GEMINI_MODEL` (Supabase secrets only). `campy-ask` stays deployed, unused. If a function logs `gemini 404`, the model named in `GEMINI_MODEL` is no longer served: set a current one.
 
@@ -346,7 +347,7 @@ flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
 
-With `GEMINI_MODEL=gemini-3.5-flash-lite` (emulator): each of the five Campy messages worked at least once (router chip, Derja general, French campus, English campus, refusal), and a **generated test image** (not the official timetable) was read correctly into the week grid, saved and shown in Cours. Google often answered `503 high demand`: 4 of 10 chat calls ended on the router fallback even with one retry.
+Gemini, on the emulator with `GEMINI_MODEL=gemini-3.5-flash`: 8 of 8 Campy messages (Derja general, French campus, English campus, refusal, twice each) were answered in the right language, 3 to 10 s each, with no overload; a **generated test image** (not the official timetable) was read into the week grid in 7 s. `gemini-3.5-flash-lite` was tried first and dropped: 4 of 10 chat calls ended on the fallback (`503 high demand`).
 
 Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one import button, review grid, source sheet), and every screen touched by the colour rules (flat cards, outlined free rooms, orange frame on the next exam, no mock lock screen in Infos, one reason line on Accueil, ink avatar).
 
@@ -434,7 +435,7 @@ Final-round goldens: Campy (chips, subtitle, Inter facts), registration (one imp
 
 ## 8. Three-minute video script
 
-Filmed on the real phone, in real time, release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x. Start from a fresh install. **Just before filming, try the three typed questions: Gemini is often overloaded, and a busy call shows « Ma na3rafch » (retake).**
+Filmed on the real phone, in real time, release APK built with `--dart-define-from-file=supabase.env.json`, animations at 1x. Start from a fresh install. **Just before filming, try the three typed questions: a failed model call shows the router answer or « Ma na3rafch » (retake).**
 
 | Time | Shot |
 |---|---|

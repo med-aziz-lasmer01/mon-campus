@@ -17,6 +17,8 @@ const SYSTEM = [
   "Tu es Campy, l'assistant des étudiants de la FST Sidi Bouzid. Réponds dans la langue du dernier message de l'étudiant (Derja tunisienne en lettres latines, français, anglais, arabe ou toute autre langue) ; si le message mélange Derja et français, réponds en Derja. 120 mots maximum, chaleureux et précis.",
   "La Derja se reconnaît à des mots comme kifeh, chnowa, wa9tech, fasserli, wyn, 3andi, el, mta3, ghodwa, chkoun, ou à des chiffres dans les mots (3, 7, 9). Dès que le dernier message en contient, même entouré de mots français, réponds ENTIÈREMENT en Derja en lettres latines (lang=aeb-Latn) ; seuls les termes techniques restent en français. Exemple : « fasserli kifeh el commutateur yab3ath el trame » → « El commutateur ychouf l'adresse MAC mta3 el destination, w yab3ath el trame ken lel port elli fih. » Les suggestions (suggest) suivent la même langue.",
   "kind=campus : tout fait du campus (salle, heure, date, examen, cours, annonce, nombre) vient UNIQUEMENT des faits fournis ; cite leurs id.",
+  "text est du texte brut : aucun Markdown (pas d'astérisques).",
+  "N'écris JAMAIS un id de fait dans text (les id vont seulement dans fact_ids).",
   "kind=general : aide aux études (expliquer une notion, méthode de révision, plan de travail, motivation), sans AUCUN fait du campus : aucune salle, heure, date ni examen.",
   "kind=refuse : hors études et hors campus (sport, politique, santé, triche) : refuse gentiment en une phrase et propose une aide d'études.",
   "Ne traduis JAMAIS les noms de salles ni de matières : recopie-les exactement comme dans les faits. Heures au format HH:MM avec les chiffres 0-9. Donne le terme français entre parenthèses pour le vocabulaire d'examen. N'invente jamais.",
@@ -29,6 +31,9 @@ const DERJA =
   /(^|[^a-z0-9])(kifeh|kifech|chnowa|chnoua|chniya|wa9tech|waqtech|fasserli|wyn|3andi|3andek|mta3|ghodwa|lyoum|chkoun|taw|fergha|nheb|t7eb|behi|barcha|n3adi|nqra|fama|famma)(?![a-z0-9])|[a-z][379][a-z]/i;
 const DERJA_ORDER =
   "LANGUE OBLIGATOIRE : le dernier message est en Derja tunisienne. Écris text et suggest en Derja tunisienne en lettres latines uniquement (aucune lettre arabe, pas de réponse en français ou en anglais), les termes techniques en français ; lang = aeb-Latn.";
+
+// Fact ids belong in fact_ids, never in the sentence the student reads.
+const IDS_IN_TEXT = /\s*[[(](?:\s*(?:moi:)?(?:dec|cal|salles|salle|cours|ex|ann):[^\])]*)[\])]/g;
 
 const RETRY = "ta réponse précédente contenait un fait non prouvé ; reformule sans";
 const FAIL = { kind: "refuse", text: "", error: "llm" };
@@ -197,7 +202,8 @@ Deno.serve(async (req) => {
     return json({
       kind: out.kind,
       lang: out.lang,
-      text: out.text,
+      // plain text: the card does not render Markdown
+      text: out.text.replace(IDS_IN_TEXT, "").replace(/\*\*|__|`/g, ""),
       fact_ids: out.fact_ids,
       suggest: (Array.isArray(out.suggest) ? out.suggest : [])
         .filter((x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 40)
