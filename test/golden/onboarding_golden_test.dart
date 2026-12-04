@@ -3,6 +3,7 @@ import 'package:mon_campus/app.dart';
 
 import '../fixtures/onboarding_states.dart';
 import '../fixtures/profiles.dart';
+import '../widget/contrast.dart';
 import '../widget/harness.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
       obEntry(app, v);
       await t.pump();
       await settle(t);
+      checkContrast(t, v);
       await expectLater(
         find.byType(App),
         matchesGoldenFile('goldens/inscription/$v.png'),

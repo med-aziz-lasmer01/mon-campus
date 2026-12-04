@@ -108,6 +108,8 @@ abstract final class S {
   static const barkFetet = '2 min fetet.';
   static const campyIa = 'Campy IA · données du campus';
   static const campyIaGeneral = 'Campy IA · réponse générale';
+  static const captureUnePage = 'Capture une page';
+  static const legIci = 'ICI · ta décision';
   static const nouvelleConversation = 'Nouvelle conversation';
   static const chips = [
     'Wa9tech el devoir ?',

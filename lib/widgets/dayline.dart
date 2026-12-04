@@ -145,10 +145,10 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
                                         height: 12,
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          color: K.orange,
+                                          color: K.paper,
                                           border: Border.all(
-                                            color: K.ink,
-                                            width: 1.5,
+                                            color: K.orange,
+                                            width: 2.5,
                                           ),
                                           boxShadow:
                                               _pulse.value > 0 &&
@@ -214,7 +214,14 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
               child: FractionallySizedBox(
                 widthFactor: fill,
                 heightFactor: 1,
-                child: Container(color: K.green),
+                // the free break: a green frame (full green is kept for
+                // the decision)
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: K.paper,
+                    border: Border.all(color: K.green, width: 2),
+                  ),
+                ),
               ),
             ),
             if (s.label != null)
@@ -226,7 +233,7 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
                     child: Text(
                       s.label!,
                       maxLines: 1,
-                      style: T.mono(14, w: FontWeight.w700, c: K.white),
+                      style: T.mono(14, w: FontWeight.w700),
                     ),
                   ),
                 ),

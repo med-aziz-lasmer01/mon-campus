@@ -65,6 +65,7 @@ class AccueilScreen extends StatelessWidget {
                   width: 270,
                   child: ExcludeSemantics(
                     child: NoteCard(
+                      shadow: true,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 16,

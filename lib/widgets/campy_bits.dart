@@ -245,7 +245,6 @@ class _ThinkState extends State<Think> with SingleTickerProviderStateMixin {
           color: K.paper,
           border: Border.all(color: K.ink, width: 2),
           borderRadius: BorderRadius.circular(K.r10),
-          boxShadow: K.shadow,
         ),
         child: AnimatedBuilder(
           animation: _c,
@@ -300,7 +299,7 @@ class CampyAvatar extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: K.green,
+        color: K.ink,
         border: Border.all(color: K.ink, width: 2),
         borderRadius: BorderRadius.circular(K.r10),
       ),
@@ -311,7 +310,7 @@ class CampyAvatar extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 child: Text(
                   'MC',
-                  style: T.title(size * .42, c: K.stampWhite, h: 1),
+                  style: T.title(size * .42, c: K.paper, h: 1),
                 ),
               ),
             ),

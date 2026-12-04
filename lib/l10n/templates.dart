@@ -259,7 +259,7 @@ abstract final class Tpl {
   static String capSub(String m, int n) => '$m · ${F.pages(n)}';
   static String luRef(int n, int schemas) =>
       'lu : $n ligne${n > 1 ? 's' : ''} · $schemas schéma${schemas > 1 ? 's' : ''} gardé${schemas > 1 ? 's' : ''} en image';
-  static String ln(int? n) => 'l.${V(n, 'ligne')}';
+  static String ln(int? n) => 'ligne ${V(n, 'ligne')}';
 
   // Inscription
   static String edtVerifie(String g, int n) =>
@@ -306,6 +306,7 @@ abstract final class Tpl {
       'Occupée · relevé par un étudiant · $t';
   static String releveOcc(String t) => 'occupée · relevé par toi · $t';
   static String sheetReleve(String t) => 'Relevé par toi · $t';
+  static String releveStamp(String t) => 'Relevé · $t';
   static String sheetReleveOcc(String t) => 'Occupée · relevé par toi · $t';
   static String releveToast(String room, String state, String t) =>
       '$room · $state · relevé par toi · $t';

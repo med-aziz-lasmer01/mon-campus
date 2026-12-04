@@ -40,6 +40,7 @@ class HomeScreen extends StatelessWidget {
         : app.st.releveFor(room, d.freeFrom);
 
     final hero = NoteCard(
+      shadow: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -102,48 +103,22 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
+          // one reason line; the rest is one tap away (Abda, room detail)
+          Tx(
+            [
               if (b)
-                Tx(
-                  svt != null ? Tpl.planBReleve(svt) : Tpl.planBEdt,
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
-                )
+                svt != null ? Tpl.planBReleve(svt) : Tpl.planBEdt
               else if (page == null)
-                Tx(
-                  Tpl.heroSansPage(app.revisionMinutes),
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
-                )
-              else ...[
-                Tx(
-                  Tpl.why(
-                    app.revisionMinutes,
-                    page.matiere,
-                    Tpl.chap(page.chap),
-                  ),
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
+                Tpl.heroSansPage(app.revisionMinutes)
+              else
+                Tpl.why(
+                  app.revisionMinutes,
+                  page.matiere,
+                  Tpl.chap(page.chap),
                 ),
-                Tx(
-                  app.chat.trail == 'fini'
-                      ? Tpl.rate(app.chat.missed.length, page.p)
-                      : Tpl.whyQuestions(app.quizItems.length, page.p),
-                  style: T.body(14, w: FontWeight.w500, h: 1.4),
-                ),
-              ],
-              if (rel != null)
-                Text(
-                  Tpl.releveParToi(F.hm(rel.min)),
-                  style: T.mono(14, w: FontWeight.w600),
-                ),
-              if (d?.avoided != null)
-                Tx(
-                  Tpl.evitee(d!.avoided!.room, F.hm(d.avoided!.at)),
-                  style: T.body(14, h: 1.45, c: K.muted),
-                  bold: T.mono(14, w: FontWeight.w600, c: K.ink),
-                ),
-            ],
+              if (rel != null) Tpl.releveParToi(F.hm(rel.min)),
+            ].join(' · '),
+            style: T.body(16, w: FontWeight.w500, h: 1.4),
           ),
           if (d != null) DayLine(app.dayLine(room)),
           Column(
@@ -194,6 +169,7 @@ class HomeScreen extends StatelessWidget {
             _Slip(
               children: [
                 const Stamp(
+                  kind: StampKind.paper,
                   text: S.signale,
                   fontSize: 16,
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -251,7 +227,12 @@ class HomeScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ex == null
-                            ? Tx(AC('examen'), style: T.body(14))
+                            // ink on the orange chip, placeholder included
+                            ? Text(
+                                acText('examen'),
+                                textAlign: TextAlign.center,
+                                style: T.body(14),
+                              )
                             : FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Tx(
@@ -264,8 +245,11 @@ class HomeScreen extends StatelessWidget {
                               ),
                         if (ex != null)
                           Text(
-                            F.pages(app.pagesOf(ex.mat)),
-                            style: T.mono(12, w: FontWeight.w600, h: 1.2),
+                            app.pagesOf(ex.mat) == 0
+                                ? S.captureUnePage
+                                : F.pages(app.pagesOf(ex.mat)),
+                            textAlign: TextAlign.center,
+                            style: T.body(14, w: FontWeight.w600, h: 1.2),
                           ),
                       ],
                     ),
@@ -323,7 +307,6 @@ class _Slip extends StatelessWidget {
             color: K.paper,
             border: Border.all(color: K.ink, width: 2),
             borderRadius: BorderRadius.circular(K.r10),
-            boxShadow: K.shadow,
           ),
           child: Row(spacing: 8, children: children),
         ),

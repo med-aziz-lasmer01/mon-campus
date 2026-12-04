@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/app.dart';
 
 import '../fixtures/presets.dart';
+import '../widget/contrast.dart';
 import '../widget/harness.dart';
 
 String _name((int, String, String) e) =>
@@ -15,6 +16,8 @@ void main() {
         showEntry(app, e);
         await t.pump();
         await settle(t);
+        // every golden state: text contrast >= 4.5:1
+        checkContrast(t, '$set ${_name(e)}');
         await expectLater(
           find.byType(App),
           matchesGoldenFile('goldens/$set/${_name(e)}.png'),

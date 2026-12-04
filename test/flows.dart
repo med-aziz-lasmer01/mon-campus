@@ -112,7 +112,8 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
     findsOneWidget,
   );
 
-  // 7 · Terminer → Fini → Retour à l'accueil: slip, greeting, camera, hero line
+  // 7 · Terminer → Fini → Retour à l'accueil: slip, greeting, camera; the
+  // missed questions one tap away (the room detail)
   await tapText(t, S.terminer.toUpperCase());
   await t.pump(const Duration(milliseconds: 500));
   expect(find.text(S.fini.toUpperCase()), findsOneWidget);
@@ -121,6 +122,8 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   expect(find.text(S.boucle.toUpperCase()), findsOneWidget);
   expect(find.text('Bonjour, Aziz.'), findsOneWidget);
   expect(find.bySemanticsLabel(S.camLabel), findsOneWidget);
+  await t.tap(inNav(S.navSalles));
+  await t.pump(const Duration(seconds: 2));
   expect(rt("t'as raté 2 questions · tirées de ta page 19"), findsOneWidget);
 
   // 8 · Back to Campy → Rivezli: no error, new Q1, old folds intact

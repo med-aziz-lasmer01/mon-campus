@@ -217,7 +217,6 @@ class _NavBtnState extends State<_NavBtn> {
                   width: 2,
                 ),
                 borderRadius: BorderRadius.circular(K.r10),
-                boxShadow: c && !_down ? K.shadow2 : null,
               ),
               child: Stack(
                 clipBehavior: Clip.none,
@@ -233,8 +232,8 @@ class _NavBtnState extends State<_NavBtn> {
                         height: 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: K.orange,
-                          border: Border.all(color: K.ink, width: 1.5),
+                          color: K.paper,
+                          border: Border.all(color: K.orange, width: 2),
                         ),
                       ),
                     ),

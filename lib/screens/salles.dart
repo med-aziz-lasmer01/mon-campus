@@ -30,10 +30,10 @@ class SallesScreen extends StatelessWidget {
       final s = st.status(n, t);
       final isSel = n == sel;
       final booking = s == RoomStatus.soon ? st.bookingNext(n, t) : null;
-      final (bg, fg) = switch (s) {
-        RoomStatus.ok || RoomStatus.me => (K.green, K.white),
-        _ => (K.paper, K.ink),
-      };
+      // full green only for the recommended room (the decision)
+      final free = s == RoomStatus.ok || s == RoomStatus.me;
+      final rec = free && n == app.decRoom;
+      final (bg, fg) = rec ? (K.green, K.stampWhite) : (K.paper, K.ink);
       final idx = i++;
       final tileW = RoomTile(
         id: n,
@@ -43,18 +43,18 @@ class SallesScreen extends StatelessWidget {
         selected: isSel,
         color: bg,
         fg: fg,
-        border: s == RoomStatus.soon
-            ? K.green
+        border: free || s == RoomStatus.soon
+            ? (isSel ? K.ink : K.green)
             : (s == RoomStatus.nv ? K.slate : K.ink),
         dashed: s == RoomStatus.nv,
-        shadow: s == RoomStatus.nv ? 0 : (isSel ? 6 : 3),
+        bw: isSel ? 4 : (free || s == RoomStatus.soon ? 2 : 1.5),
         decorationImage: s == RoomStatus.occ
             ? HatchPainter(color: K.inkA(.14), period: 9, radius: K.r10)
             : s == RoomStatus.rep
             ? HatchPainter(color: K.inkA(.22), period: 6, radius: K.r10)
             : null,
         badges: [
-          if (isSel)
+          if (rec)
             Positioned(
               top: 8,
               left: 8,
@@ -75,8 +75,8 @@ class SallesScreen extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: K.orange,
-                  border: Border.all(color: K.ink, width: 1.5),
+                  color: K.paper,
+                  border: Border.all(color: K.orange, width: 2),
                   borderRadius: BorderRadius.circular(K.r6),
                 ),
                 child: Row(
@@ -125,7 +125,7 @@ class SallesScreen extends StatelessWidget {
       children: [
         TrustBadge(s, size: 18),
         Expanded(
-          child: Text(l, style: T.body(12, w: FontWeight.w500)),
+          child: Text(l, style: T.body(14, w: FontWeight.w500)),
         ),
       ],
     );
@@ -137,6 +137,23 @@ class SallesScreen extends StatelessWidget {
       child: Column(
         spacing: 8,
         children: [
+          Row(
+            spacing: 8,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: K.green,
+                  border: Border.all(color: K.ink, width: 2),
+                  borderRadius: BorderRadius.circular(K.r6),
+                ),
+              ),
+              Expanded(
+                child: Text(S.legIci, style: T.body(14, w: FontWeight.w500)),
+              ),
+            ],
+          ),
           Row(
             spacing: 8,
             children: [
@@ -213,7 +230,16 @@ class SallesScreen extends StatelessWidget {
     return Scr(
       top: [head],
       nav: Nav(app, '5'),
-      bottom: [if (sel != null) RoomSheet(app, sel)],
+      // the sheet never hides the grid: the next row stays partly visible
+      bottom: [
+        if (sel != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .42,
+            ),
+            child: SingleChildScrollView(child: RoomSheet(app, sel)),
+          ),
+      ],
       overlay: [ToastView(app, bottom: 88)],
       body: Body(
         gap: 24,
@@ -257,7 +283,7 @@ class SurveyChip extends StatelessWidget {
           height: 6,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: K.green,
+            color: K.ink,
           ),
         ),
         Flexible(
@@ -377,24 +403,22 @@ class RoomSheet extends StatelessWidget {
                 children: [
                   for (final free in const [true, false])
                     Expanded(
-                      child: Press(
-                        onTap: () => app.releve(n, free),
-                        label: '${free ? S.libreMaintenant : S.occupee}, $n',
+                      child: Semantics(
                         selected: rel != null && rel.free == free,
-                        excludeSemantics: true,
-                        noBorder: true,
-                        shadow: 0,
-                        color: null,
-                        minHeight: 56,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Stamp(
-                            text: free ? S.libreMaintenant : S.occupee,
-                            kind: free ? StampKind.green : StampKind.ink,
-                            fontSize: 16,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                        child: Btn(
+                          free ? S.libreMaintenant : S.occupee,
+                          kind: BtnKind.sec,
+                          raised: true,
+                          wide: true,
+                          label: '${free ? S.libreMaintenant : S.occupee}, $n',
+                          onTap: () => app.releve(n, free),
+                          child: ExcludeSemantics(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                free ? S.libreMaintenant : S.occupee,
+                                style: T.body(14, w: FontWeight.w700),
+                              ),
                             ),
                           ),
                         ),
@@ -403,6 +427,37 @@ class RoomSheet extends StatelessWidget {
                 ],
               ),
             ),
+          if (rel != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Stamp(
+                key: ValueKey('releve-$n-${rel.min}-${rel.free}'),
+                text: Tpl.releveStamp(relT),
+                kind: StampKind.paper,
+                fontSize: 14,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                hit: true,
+              ),
+            ),
+          // one tap away from the decision card
+          if (n == app.decRoom) ...[
+            if (app.decision?.avoided case final a?)
+              Tx(
+                Tpl.evitee(a.room, F.hm(a.at)),
+                style: T.body(14, h: 1.45, c: K.muted),
+                bold: T.mono(14, w: FontWeight.w600, c: K.ink),
+              ),
+            if (app.revPage case final page?)
+              Tx(
+                app.chat.trail == 'fini'
+                    ? Tpl.rate(app.chat.missed.length, page.p)
+                    : Tpl.whyQuestions(app.quizItems.length, page.p),
+                style: T.body(14, h: 1.4),
+              ),
+          ],
         ],
       ),
     );

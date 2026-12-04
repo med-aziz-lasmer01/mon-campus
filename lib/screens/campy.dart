@@ -240,6 +240,7 @@ class _CampyScreenState extends State<CampyScreen> {
         container: true,
         label: L.revision,
         child: NoteCard(
+          shadow: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
@@ -251,7 +252,7 @@ class _CampyScreenState extends State<CampyScreen> {
               Text(F.pages(app.capturedPages), style: T.title(20, h: 1.2)),
               Btn(
                 S.capturerPage,
-                kind: BtnKind.hot,
+                
                 wide: true,
                 minHeight: 56,
                 fontSize: 16,
@@ -275,6 +276,7 @@ class _CampyScreenState extends State<CampyScreen> {
           container: true,
           label: L.revision,
           child: NoteCard(
+            shadow: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -289,7 +291,7 @@ class _CampyScreenState extends State<CampyScreen> {
                 ),
                 Btn(
                   S.rivezli,
-                  kind: BtnKind.hot,
+                  
                   wide: true,
                   minHeight: 56,
                   fontSize: 16,
@@ -342,6 +344,7 @@ class _CampyScreenState extends State<CampyScreen> {
       k: k,
     ),
     EndItem() => NoteCard(
+      shadow: true,
       child: Semantics(
         liveRegion: true,
         child: Column(
@@ -539,6 +542,8 @@ class _CampyScreenState extends State<CampyScreen> {
       container: true,
       label: L.question(k),
       child: NoteCard(
+        // the live question is the screen's primary card
+        shadow: r == chat.round && k == chat.qk && !chat.quizDone,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
@@ -686,7 +691,6 @@ class _CampyScreenState extends State<CampyScreen> {
         : [
             if (chat.chipRow == 'ask')
               ChipBtn(
-                or: true,
                 fontSize: 14,
                 text: chat.paused ? Tpl.rja3(chat.prog) : S.rivezli,
                 onTap: chat.paused ? app.kammel : app.raja3ni,
@@ -988,7 +992,7 @@ class VerdictMark extends StatelessWidget {
           ),
           Text(
             (ok ? S.juste : S.pasToutAFait).toUpperCase(),
-            style: T.mono(14, w: FontWeight.w700, ls: .56),
+            style: T.body(14, w: FontWeight.w700),
           ),
         ],
       ),
@@ -1112,7 +1116,7 @@ class _VerdictCardState extends State<_VerdictCard> {
                 if (!ok) ...[
                   Text(
                     S.manque,
-                    style: T.mono(12, w: FontWeight.w600, ls: .48),
+                    style: T.body(14, w: FontWeight.w600),
                   ),
                   for (final m in st.missing)
                     Container(
@@ -1142,7 +1146,6 @@ class _VerdictCardState extends State<_VerdictCard> {
                     color: K.paper,
                     border: Border.all(color: K.ink, width: 2),
                     borderRadius: BorderRadius.circular(K.r10),
-                    boxShadow: K.shadow,
                   ),
                   child: Row(
                     spacing: 8,

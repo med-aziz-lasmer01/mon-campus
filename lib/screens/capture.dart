@@ -201,6 +201,7 @@ class CaptureScreen extends StatelessWidget {
           container: true,
           label: label,
           child: NoteCard(
+            shadow: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
