@@ -76,6 +76,8 @@ abstract final class S {
   static const notification = 'Notification';
 
   // Campy
+  static const erreurDonnees =
+      "Données du campus illisibles. Réinstalle la dernière version de l'application.";
   static const campy = 'Campy';
   static const campySub = 'tes notes + les données du campus';
   static const rivezli = 'Rivezli';

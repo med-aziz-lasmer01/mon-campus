@@ -60,10 +60,13 @@ Future<AppState> makeApp({
   CampusSync Function(FileCampusRepository repo)? sync,
   Duration syncPeriod = const Duration(minutes: 2),
   Duration syncDebounce = const Duration(seconds: 30),
+  Future<String> Function()? campusJson,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final campus = FileCampusRepository(
-    bundled: () async => File('assets/data/campus.json').readAsString(),
+    bundled:
+        campusJson ??
+        () async => File('assets/data/campus.json').readAsString(),
   );
   final user = LocalUserRepository(
     bundled: () async => File('assets/data/student.json').readAsString(),

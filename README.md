@@ -19,6 +19,16 @@ flutter test                                  # unit + widget + golden + flow te
 flutter build apk --release                   # → build/app/outputs/flutter-apk/app-release.apk
 ```
 
+Install on the phone (keeps the student's data; the new versionCode must be ≥ the installed one):
+
+```bash
+flutter clean   # if the previous build looks wrong (see « Blank screen » below)
+flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
+adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+```
+
+Before installing, check that the APK holds its assets (20 files under `assets/flutter_assets/`, including `assets/data/campus.json`). Never uninstall to work around a version error: that deletes the profile.
+
 Optional sync of `campus.json` from a URL. The URL is never committed:
 
 ```bash
@@ -296,6 +306,9 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
   - Remote row counts (read-only query): `auth.users` 0 (anonymous 0), `ai_calls` 0, `files` 0, `releves` 0, `campy_messages` 0, `profiles` 0.
   - **Not run (needs the phone):** fresh install → Cloud · Connecté; the 4 Campy questions; the gallery import of the official timetable (form pre-filled + saved); a relevé row; « Don't keep activities » → Capture. Result: **NOT DONE**. The document import is therefore **not proven live** and must not be shipped as working until a real timetable image fills the form and saves.
 
+- **Blank screen (found on the phone, 4 Dec 2026 15:20, fixed):** the first fix-round-2 APK was built with an empty `flutter_assets` (directories, no files — the build folder lives in OneDrive), so `campus.json` could not load and `AppState.init` never finished. Fix: `flutter clean` + rebuild; the APK must contain 20 `flutter_assets` files incl. `assets/data/campus.json` (checked for the 3 APKs). A start-up failure now shows « Données du campus illisibles. Réinstalle la dernière version de l'application. » instead of a blank page (`test/widget/startup_error_test.dart`). Version bumped to `1.0.1+2` (arm64 versionCode 2002 > 2001) so it installs over the broken build with `adb install -r`, keeping the student's data; checked on the phone (versionCode 2002, the registration draft was kept, the keyboard keeps « SUIVANT » visible). The old universal `app-release.apk` (versionCode 1) cannot be installed over it: Android refuses downgrades.
+- R8 was stripping ML Kit's component registrars (on-device OCR could not start in release): `-keep class com.google.mlkit.** { *; }` added to `proguard-rules.pro`; the warnings are gone from logcat.
+
 **Fix round 1 (4 Dec 2026)**
 
 - Built:
@@ -364,10 +377,11 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +217: All tests passed!   (4 Dec 2026, fix round 2; 128 → 141 → 152 → 174 → 217)
+flutter test               → +218: All tests passed!   (4 Dec 2026, fix round 2; 128 → 141 → 152 → 174 → 218)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
-                           → app-arm64-v8a-release.apk (32.3 MB, the one to submit)
-                             app-armeabi-v7a-release.apk (26.3 MB) · app-x86_64-release.apk (34.1 MB)
+                           → app-arm64-v8a-release.apk (33.4 MB, the one to submit)
+                             app-armeabi-v7a-release.apk (27.4 MB) · app-x86_64-release.apk (35.2 MB)
+                             version 1.0.1+2 → versionCode 2002 (arm64), 1002 (armeabi-v7a), 3002 (x86_64)
                              signed CN=NEXORA, package tn.nexora.moncampus, minSdk 24
 ```
 

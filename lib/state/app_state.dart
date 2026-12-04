@@ -167,6 +167,10 @@ class AppState extends ChangeNotifier {
   late ChatEngine chat;
   bool ready = false;
 
+  /// Start-up failed (campus data missing or unreadable): shown on screen
+  /// instead of an endless blank page.
+  String? initError;
+
   /// Registration form (screen 10) while it is open.
   ObState? ob;
 
@@ -420,7 +424,14 @@ class AppState extends ChangeNotifier {
   int _lastMin = -1;
 
   Future<void> init() async {
-    await campusRepo.load();
+    try {
+      await campusRepo.load();
+    } catch (e) {
+      debugPrint('campus.json illisible: $e');
+      initError = S.erreurDonnees;
+      notifyListeners();
+      return;
+    }
     await user.load();
     await profiles.load(campus);
     if (outbox.enabled) await outbox.load();

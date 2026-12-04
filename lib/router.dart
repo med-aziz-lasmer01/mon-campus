@@ -10,6 +10,7 @@ import 'screens/infos.dart';
 import 'screens/onboarding/onboarding.dart';
 import 'screens/salles.dart';
 import 'state/app_state.dart';
+import 'theme/text.dart';
 import 'theme/tokens.dart';
 import 'widgets/motion.dart';
 
@@ -35,6 +36,21 @@ class ScreenRouter extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     app.reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (app.initError != null) {
+      return ColoredBox(
+        color: K.paper,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              app.initError!,
+              textAlign: TextAlign.center,
+              style: T.body(16, w: FontWeight.w600, h: 1.4),
+            ),
+          ),
+        ),
+      );
+    }
     if (!app.ready) return const ColoredBox(color: K.paper);
     return PopScope(
       canPop: app.screen == 1 || const {2, 3, 9}.contains(app.screen),
