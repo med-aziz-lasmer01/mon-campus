@@ -343,8 +343,71 @@ class HomeScreen extends StatelessWidget {
             child: TopH(left: H1(Tpl.bonjour(app.profile.name))),
           ),
           flipped,
+          _NextClass(app),
           _Chips(app),
         ],
+      ),
+    );
+  }
+}
+
+/// The next class of the student's week, and today's cancelled ones.
+class _NextClass extends StatelessWidget {
+  const _NextClass(this.app);
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final cancelled = [
+      for (final e in app.merged.cancelled)
+        if (e.weekday == app.today.weekday) e,
+    ];
+    // no week at all: the card above already says what to do
+    if (app.merged.own.isEmpty && cancelled.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final slots = app.campus.slots;
+    final next = app.nextListedClass;
+    final small = T.mono(14, w: FontWeight.w600, h: 1.4);
+    final alert = T.mono(12, w: FontWeight.w700, c: K.orangeText, h: 1.4);
+    return Press(
+      key: const ValueKey('next-class'),
+      onTap: () => app.show(4),
+      align: Alignment.centerLeft,
+      shadow: 0,
+      bw: 1.5,
+      padding: const EdgeInsets.all(12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            const Label(S.prochainCoursTitre),
+            if (next == null)
+              Text(S.aucunCoursPublie, style: small)
+            else ...[
+              Text(next.e.mat, style: T.title(16, h: 1.2)),
+              Text(
+                [
+                  next.day == app.today
+                      ? S.aujourdhui
+                      : F.dayCaps(next.day),
+                  Tpl.when(next.e, slots),
+                  ?next.e.where,
+                ].join(' · '),
+                style: small,
+              ),
+              if (next.e.statut == 'deplace')
+                Text(S.coursDeplace, style: alert),
+            ],
+            for (final e in cancelled)
+              Text(
+                '${S.coursAnnule} : ${e.mat} · ${Tpl.when(e, slots)}',
+                style: alert,
+              ),
+          ],
+        ),
       ),
     );
   }

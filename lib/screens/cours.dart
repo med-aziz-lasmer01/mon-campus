@@ -11,6 +11,7 @@ import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
 import '../widgets/exam_list.dart';
+import '../widgets/form_bits.dart' show Seg;
 import '../widgets/motion.dart';
 import '../widgets/slot_row.dart';
 
@@ -23,9 +24,16 @@ class CoursScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = app.today, now = app.now;
     final slots = app.campus.slots;
-    final nowSlot = slotAt(slots, now.min);
-    final classes = app.sday.classes(today);
-    final complete = app.sday.complete(today);
+    final wd = app.coursWeekday;
+    final day = app.dateOfWeekday(wd);
+    final isToday = day == today;
+    final nowSlot = isToday ? slotAt(slots, now.min) : null;
+    final classes = app.sday.classes(day);
+    final cancelled = [
+      for (final e in app.merged.cancelled)
+        if (e.weekday == wd) e,
+    ];
+    final complete = app.sday.complete(day);
     final cur = app.sday.inProgress(now);
     final later = app.sday.laterToday(now);
     final next = app.sday.nextClass(now);
@@ -55,7 +63,16 @@ class CoursScreen extends StatelessWidget {
           ExamList(app),
           Semantics(
             header: true,
-            child: Text(S.aujourdhui, style: T.title(20, h: 1.1)),
+            child: Text(
+              isToday ? S.aujourdhui : F.dayCaps(day),
+              style: T.title(20, h: 1.1),
+            ),
+          ),
+          Seg(
+            items: S.jours,
+            labels: S.joursFull,
+            active: wd - 1,
+            onTap: (i) => app.pickCoursDay(i + 1),
           ),
           Semantics(
             label: S.creneaux,
@@ -96,10 +113,19 @@ class CoursScreen extends StatelessWidget {
                 type: k.type,
                 mat: k.mat,
                 slot:
-                    '${Tpl.when(k, slots)}${cur == k ? ' · ${S.maintenant}' : ''}',
+                    '${Tpl.when(k, slots)}${isToday && cur == k ? ' · ${S.maintenant}' : ''}',
                 room: Tpl.courseRoom(k),
+                alert: k.statut == 'deplace' ? S.coursDeplace : null,
                 tag: k.source == 'document' ? S.importeDocument : null,
               ),
+            ),
+          for (final k in cancelled)
+            CourseCard(
+              type: k.type,
+              mat: k.mat,
+              slot: Tpl.when(k, slots),
+              room: Tpl.courseRoom(k),
+              alert: S.coursAnnule,
             ),
           if (classes.isEmpty && !complete) ...[
             if (app.merged.edtSource == EdtSource.none) ...[
@@ -107,13 +133,15 @@ class CoursScreen extends StatelessWidget {
               Btn(S.importerEdt, kind: BtnKind.sec, wide: true, onTap: app.setupEdt),
             ] else
               const TbcBox(L.acEdt),
-            if (app.sday.nextDayWithClasses(today) case final d?)
+            if (app.sday.nextDayWithClasses(day) case final d?)
               Text(
                 Tpl.prochainJour(F.dayCaps(d)),
                 style: T.mono(14, w: FontWeight.w600),
               ),
           ],
-          if (later.later.isEmpty && complete)
+          if (!isToday)
+            const SizedBox.shrink()
+          else if (later.later.isEmpty && complete)
             Tx(
               Tpl.plusDeCours(
                 '**${F.hm(cur != null ? cur.endMin(slots) : now.min)}**',
@@ -127,7 +155,7 @@ class CoursScreen extends StatelessWidget {
               style: T.mono(14),
             ),
           // no timetable yet: the button above says what to do, no placeholder
-          if (app.merged.edtSource == EdtSource.none)
+          if (!isToday || app.merged.edtSource == EdtSource.none)
             const SizedBox.shrink()
           else
           next == null

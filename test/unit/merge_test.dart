@@ -29,7 +29,7 @@ void main() {
   test('Aziz + Importer: every §9 reference assertion still holds', () async {
     final app = await register('Aziz', 'SI2-Gr1', import: true);
     expect(app.screen, 2);
-    expect(app.merged.edtSource, EdtSource.profile);
+    expect(app.merged.edtSource, EdtSource.verified);
     expect(app.sp!.timetable.every((e) => e.source == 'imported'), isTrue);
     final c = app.counts;
     expect([c.libres, c.occ, c.nv], [8, 6, 1]);
@@ -66,7 +66,7 @@ void main() {
       ask(app, 'Chnowa 3andi lyoum ?').dj,
       'Lyoum kmelt. Ba3d 11:40 ma 3andekch cours.',
     );
-    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.toolTonEdt);
+    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, 'emploi du temps SI2-Gr1');
     expect(
       ask(app, 'Fama salle fergha taw ?').dj,
       'Ey ! Salle 7 fergha lin lekher nhar.',
@@ -102,8 +102,8 @@ void main() {
       'Architecture des systèmes · MER. 16 DÉC · 10:00 · Salle B · J-14 · saisi par toi',
     );
     expect(f.contains('⟦'), isFalse);
-    // the week is the student's own import
-    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.toolTonEdt);
+    // the week is the one published for the class
+    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, 'emploi du temps SI2-Gr1');
     expect(app.draftMergedOf.filled, 1);
     app.dispose();
   });
@@ -187,33 +187,33 @@ void main() {
     },
   );
 
-  test('a student with no import has an empty timetable', () async {
-    // campus.json holds SI2-Gr1's week, but it is shared data: never theirs
-    final app = await register('Sana', 'TIC3');
-    final other = await register(
-      'Aziz',
-      'SI2-Gr1',
-      courses: const [
-        ProfileEntry(weekday: 1, slot: 0, type: 'Cr', mat: 'Algo'),
-      ],
-    );
-    expect(other.sday.classes(other.today), isNotNull);
-    for (final a in [app, other]) {
-      a.sp!.timetable.isEmpty
-          ? expect(a.merged.edtSource, EdtSource.none)
-          : expect(a.merged.edtSource, EdtSource.profile);
-    }
+  test('the class sees its published week; a class without one is empty', () async {
+    final none = await register('Sana', 'TIC3');
+    expect(none.merged.own, isEmpty);
+    expect(none.merged.edtSource, EdtSource.none);
     final fresh = await makeApp(
       profiles: MemProfiles(profileOf('Aziz', 'SI2-Gr1')),
     );
-    expect(fresh.merged.own, isEmpty);
-    expect(fresh.sday.classes(fresh.today), isEmpty);
-    expect(fresh.merged.edtSource, EdtSource.none);
-    // the rooms still use the campus bookings
-    expect(fresh.st.status('Salle 4', fresh.now).name, isNotEmpty);
-    app.dispose();
-    other.dispose();
+    expect(fresh.merged.own, isNotEmpty);
+    expect(fresh.merged.edtSource, EdtSource.verified);
+    // a personal course of a published subject or time adds nothing
+    final extra = await makeApp(
+      profiles: MemProfiles(
+        profileOf(
+          'Aziz',
+          'SI2-Gr1',
+          timetable: const [
+            ProfileEntry(weekday: 3, slot: 0, type: 'Cr', mat: 'Chant'),
+            ProfileEntry(weekday: 6, slot: 5, type: 'Cr', mat: 'Théâtre'),
+          ],
+        ),
+      ),
+    );
+    expect(extra.merged.own.length, fresh.merged.own.length + 1);
+    expect(extra.merged.own.last.mat, 'Théâtre');
+    none.dispose();
     fresh.dispose();
+    extra.dispose();
   });
 
   test(
@@ -233,7 +233,7 @@ void main() {
 
   test('"Plus tard" + "Plus tard": verified data of the group', () async {
     final app = await register('Aziz', 'SI2-Gr1', skipTimetable: true);
-    expect(app.merged.edtSource, EdtSource.profile);
+    expect(app.merged.edtSource, EdtSource.verified);
     expect(app.sp!.skipped, const Skipped(timetable: true));
     expect(app.decRoom, 'Salle 7');
     app.dispose();

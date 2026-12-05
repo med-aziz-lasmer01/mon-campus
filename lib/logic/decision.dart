@@ -131,6 +131,7 @@ TimetableEntry mergeSlot(List<TimetableEntry> es) {
     start: es.first.start,
     end: es.first.end,
     source: es.first.source,
+    statut: es.any((e) => e.statut == 'deplace') ? 'deplace' : es.first.statut,
   );
 }
 

@@ -16,6 +16,9 @@ class FakeCloud implements CloudRepository {
   final relevesLive = StreamController<void>.broadcast();
   @override
   Stream<void> get releveChanges => relevesLive.stream;
+  final campusLive = StreamController<void>.broadcast();
+  @override
+  Stream<void> get campusChanges => campusLive.stream;
   @override
   Future<void> deleteConversation(String id) async =>
       deletedConversations.add(id);

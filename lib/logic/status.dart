@@ -140,7 +140,7 @@ class StatusEngine {
 
   /// Verified occupancy: the official timetable or the survey of the slot.
   bool _verifiedOcc(String room, Wall t, int s) =>
-      entries(t.day.weekday, s).any((e) => e.room == room) ||
+      entries(t.day.weekday, s, t.day).any((e) => e.room == room) ||
       (surveyFor(t)?.occupied.contains(room) ?? false);
 
   bool _verifiedFree(String room, Wall t) =>
@@ -177,13 +177,37 @@ class StatusEngine {
     return best;
   }
 
-  Iterable<TimetableEntry> entries(int weekday, int slot) =>
-      campus.timetable.where((e) => e.weekday == weekday && e.slot == slot);
+  Iterable<TimetableEntry> entries(int weekday, int slot, [Day? day]) => [
+    ...campus.timetable.where((e) => e.weekday == weekday && e.slot == slot),
+    if (day != null) ..._examsAt(day, slot),
+  ];
+
+  /// The exams of [day] taking a room during [slot] (90 minutes assumed).
+  Iterable<TimetableEntry> _examsAt(Day day, int slot) sync* {
+    for (final x in campus.exams) {
+      final at = x.time, name = x.room?.toLowerCase();
+      if (x.date != day || at == null || name == null) continue;
+      if (at >= slots[slot].end || at + 90 <= slots[slot].start) continue;
+      final room = campus.roomIds
+          .where((r) => r.toLowerCase() == name)
+          .firstOrNull;
+      if (room == null) continue;
+      yield TimetableEntry(
+        group: x.groups?.firstOrNull ?? '',
+        weekday: day.weekday,
+        slot: slot,
+        type: 'DS',
+        mat: x.mat,
+        court: x.court,
+        room: room,
+      );
+    }
+  }
 
   TimetableEntry? bookingNext(String room, Wall t) {
     final s = slotAt(slots, t.min);
     if (s == null || s + 1 >= slots.length) return null;
-    for (final e in entries(t.day.weekday, s + 1)) {
+    for (final e in entries(t.day.weekday, s + 1, t.day)) {
       if (e.room == room) return e;
     }
     return null;
@@ -247,6 +271,15 @@ class StatusEngine {
     return RoomStatus.nv;
   }
 
+  /// What takes [room] on [day] during [slot]: sessions, exams of that date,
+  /// the student's own courses. Empty = free on the published data.
+  List<TimetableEntry> taking(String room, Day day, int slot) => [
+    ...entries(day.weekday, slot, day).where((e) => e.room == room),
+    ...userOcc.where(
+      (e) => e.room == room && e.weekday == day.weekday && e.slot == slot,
+    ),
+  ];
+
   bool _userAt(String room, int weekday, int slot) => userOcc.any(
     (e) => e.room == room && e.weekday == weekday && e.slot == slot,
   );
@@ -256,7 +289,7 @@ class StatusEngine {
     final s = slotAt(slots, t.min);
     if (s == null) return false;
     return _userAt(room, t.day.weekday, s) &&
-        !entries(t.day.weekday, s).any((e) => e.room == room) &&
+        !entries(t.day.weekday, s, t.day).any((e) => e.room == room) &&
         !(surveyFor(t)?.occupied.contains(room) ?? false);
   }
 

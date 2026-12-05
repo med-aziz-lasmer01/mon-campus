@@ -28,6 +28,7 @@ class Merged {
     required this.exams,
     required this.conflicts,
     required this.filled,
+    this.cancelled = const [],
   });
 
   static const empty = Merged(
@@ -58,6 +59,9 @@ class Merged {
 
   /// Null campus fields completed by the student.
   final int filled;
+
+  /// Sessions of the group the admin cancelled (shown, not counted).
+  final List<TimetableEntry> cancelled;
 }
 
 TimetableEntry entryOf(
@@ -120,15 +124,46 @@ Merged merge(CampusData c, StudentProfile? p) {
   final g = canonGroup(p.groupe, c.groups);
 
   // ------------------------------------------------------------ timetable
-  // only what the student entered or imported: the timetables of campus.json
-  // are shared data for the rooms, never a student's own week
-  final List<TimetableEntry> own = [
-    for (final e in p.timetable) entryOf(e, g, c.slots),
+  // the group's published timetable; the student's own courses only add what
+  // it does not hold (another subject, at a free time)
+  final published = [
+    for (final e in c.timetable)
+      if (e.group == g) e,
   ];
-  final src = own.isEmpty ? EdtSource.none : EdtSource.profile;
+  final cancelled = [
+    for (final e in c.cancelled)
+      if (e.group == g) e,
+  ];
+  final names = {
+    for (final e in [...published, ...cancelled]) e.mat.toLowerCase(),
+  };
+  bool extra(ProfileEntry e) {
+    if (names.contains(e.mat.toLowerCase())) return false;
+    final x = entryOf(e, g, c.slots);
+    return !published.any(
+      (o) =>
+          o.weekday == x.weekday &&
+          o.startMin(c.slots) < x.endMin(c.slots) &&
+          x.startMin(c.slots) < o.endMin(c.slots),
+    );
+  }
+
+  final extras = [
+    for (final e in p.timetable)
+      if (extra(e)) e,
+  ];
+  final List<TimetableEntry> own = [
+    ...published,
+    for (final e in extras) entryOf(e, g, c.slots),
+  ];
+  final src = published.isNotEmpty
+      ? EdtSource.verified
+      : own.isEmpty
+      ? EdtSource.none
+      : EdtSource.profile;
   // only the 26 rooms: a roomText never counts
   final userOcc = [
-    for (final e in p.timetable)
+    for (final e in extras)
       if (e.room != null)
         for (final s in occupiedSlots(entryOf(e, g, c.slots), c.slots))
           entryOf(e, g, c.slots, s),
@@ -144,8 +179,9 @@ Merged merge(CampusData c, StudentProfile? p) {
       for (final e in p.exams)
         if (e.fills == x.id) e,
     ];
-    // exams belong to the student: a campus one shows once they added it
-    if (fills.isEmpty) continue;
+    // the group's published exams show for everyone of the group; one with no
+    // group in the data only once the student added it
+    if (fills.isEmpty && (x.groups == null || g.isEmpty)) continue;
     var date = x.date, time = x.time, room = x.room;
     String? roomText;
     final user = <String>{};
@@ -225,9 +261,11 @@ Merged merge(CampusData c, StudentProfile? p) {
   return Merged(
     own: own,
     edtSource: src,
-    ownDays: src == EdtSource.profile
-        ? {for (final e in p.timetable) e.weekday}
-        : const {},
+    ownDays: {
+      for (final e in own) e.weekday,
+      for (final e in cancelled) e.weekday,
+    },
+    cancelled: cancelled,
     userOcc: userOcc,
     exams: exams,
     conflicts: conflicts,

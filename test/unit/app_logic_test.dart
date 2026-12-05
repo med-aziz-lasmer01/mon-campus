@@ -62,7 +62,7 @@ void main() {
       'Chnowa 3andi lyoum ?',
       app.askContext,
     );
-    expect(c.tool, 'ton emploi du temps');
+    expect(c.tool, 'emploi du temps SI2-Gr1');
     expect(c.facts.last, 'Demain · JEU. 08:30 · TP JEE · Labo Telecom2');
   });
 

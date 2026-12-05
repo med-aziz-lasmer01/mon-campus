@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mon_campus/admin/admin_repo.dart';
@@ -43,6 +44,14 @@ Future<List<String>> ocrP19(String _) async =>
         "Si un message entre par le port 1 du commutateur et possède l'adresse de destination EA, le commutateur transfère le trafic en sortie par le port 4",
       ]
     : const [];
+
+/// campus.json with no published week (the student's own courses only).
+Future<String> unpublishedCampus() async {
+  final j =
+      jsonDecode(File('assets/data/campus.json').readAsStringSync())
+          as Map<String, dynamic>;
+  return jsonEncode(j..['timetable'] = []);
+}
 
 /// Builds an AppState on the real bundled data with a FixedClock. Default
 /// profile: [azizSkipped] (the verified data of SI2-Gr1, as before the

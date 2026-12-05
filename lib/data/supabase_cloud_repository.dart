@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'cloud_repository.dart';
+import 'db_campus.dart';
 
 /// Supabase backend: anonymous auth (the session is persisted by
 /// supabase_flutter), tables with Row Level Security per student, private
@@ -168,6 +169,60 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
             .eq('day', day)
             .eq('slot', slot),
       );
+
+  @override
+  Stream<void> get campusChanges => _watch('campus-live', const [
+    'groupes',
+    'salles',
+    'seances',
+    'examens',
+    'annonces',
+  ]);
+
+  Stream<void> _watch(String name, List<String> tables) {
+    late final StreamController<void> c;
+    RealtimeChannel? channel;
+    c = StreamController<void>(
+      onListen: () {
+        var ch = client.channel(name);
+        for (final table in tables) {
+          ch = ch.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: table,
+            callback: (_) => c.add(null),
+          );
+        }
+        channel = ch.subscribe();
+      },
+      onCancel: () async {
+        final ch = channel;
+        if (ch != null) await client.removeChannel(ch);
+      },
+    );
+    return c.stream;
+  }
+
+  /// One read of the shared campus tables.
+  Future<DbRows?> campusRows() async {
+    if (uid == null && !await signIn()) return null;
+    Future<List<Map<String, dynamic>>> all(String t) async =>
+        List<Map<String, dynamic>>.from(await client.from(t).select());
+    final r = await Future.wait([
+      all('groupes'),
+      all('salles'),
+      all('seances'),
+      all('examens'),
+      all('annonces'),
+    ]);
+    return (
+      groupes: r[0],
+      salles: r[1],
+      seances: r[2],
+      examens: r[3],
+      annonces: r[4],
+    );
+  }
 
   @override
   Stream<void> get releveChanges {

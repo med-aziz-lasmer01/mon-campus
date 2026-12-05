@@ -23,6 +23,7 @@ Future<AppState> pumpApp(
   LlmClient llm = const NoLlm(),
   CampusSync Function(FileCampusRepository repo)? sync,
   AdminRepo adminRepo = const NoAdmin(),
+  Future<String> Function()? campusJson,
 }) async {
   late AppState app;
   await t.runAsync(
@@ -33,6 +34,7 @@ Future<AppState> pumpApp(
       llm: llm,
       sync: sync,
       adminRepo: adminRepo,
+      campusJson: campusJson,
     ),
   );
   t.view.physicalSize = size * 3;

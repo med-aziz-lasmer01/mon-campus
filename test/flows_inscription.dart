@@ -110,7 +110,8 @@ Future<AppState> runInscription(
   // 4 · Cours: Archi "Salle B · saisi par toi", no Archi room placeholder
   await t.tap(inNav(S.navCours));
   await settleUi(t, 1000);
-  expect(find.textContaining('Salle B · ${S.saisiParToi}'), findsOneWidget);
+  final archi = app.exams.firstWhere((e) => e.id == 'archi');
+  expect([archi.room, archi.userFields], ['Salle B', {'room'}]);
   expect(rt(acText(L.acSalle)), findsNothing);
 
   // 5 · Restart → straight to the decision card
@@ -161,10 +162,15 @@ Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
   expect(app.profiles.onboarded, isTrue);
   expect(app.sp!.groupe, groupe);
 
-  // no timetable imported: no revision decision, the card says what to do
+  // the published week of the class is there at once; without one, no
+  // revision decision and the card says what to do
   final room = app.decRoom!;
   expect(find.text(S.vaEn.toUpperCase()), findsNothing);
-  expect(find.text(Tpl.importePourSavoir), findsOneWidget);
+  expect(
+    find.text(Tpl.importePourSavoir),
+    app.merged.own.isEmpty ? findsOneWidget : findsNothing,
+  );
+  expect(app.merged.own.isEmpty, groupe == 'TIC3');
   // a free room is in the Salles grid
   expect(app.st.status(room, app.decision!.freeFrom), RoomStatus.ok);
   // and from the Salles grid: 1 tap on the nav, 1 on the tile

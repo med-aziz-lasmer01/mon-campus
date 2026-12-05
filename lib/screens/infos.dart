@@ -7,6 +7,7 @@ import '../theme/text.dart';
 import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
+import '../widgets/form_bits.dart' show PickChip;
 import '../widgets/motion.dart';
 import '../widgets/stamp.dart';
 
@@ -19,6 +20,11 @@ class InfosScreen extends StatelessWidget {
     final now = app.now;
     final anns = app.annsSorted;
     final unread = app.unreadAtEntry;
+    final cat = app.annCat;
+    final shown = [
+      for (final a in anns)
+        if (cat == null || a.kind == cat) a,
+    ];
     final latest =
         anns.where((a) => unread.contains(a.id)).firstOrNull ??
         anns.firstOrNull;
@@ -199,7 +205,7 @@ class InfosScreen extends StatelessWidget {
                   children: [
                     const TextSpan(text: S.annonces),
                     TextSpan(
-                      text: '${anns.length}',
+                      text: '${shown.length}',
                       style: T.mono(20, w: FontWeight.w600),
                     ),
                   ],
@@ -207,9 +213,21 @@ class InfosScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (anns.isEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final k in <String?>[null, ...S.categories])
+                PickChip(
+                  k ?? S.toutes,
+                  on: cat == k,
+                  onTap: () => app.setAnnCat(k),
+                ),
+            ],
+          ),
+          if (shown.isEmpty)
             Text(S.aucuneAnnonce, style: T.body(16, w: FontWeight.w600)),
-          for (final a in anns)
+          for (final a in shown)
             NoteCard(
               bw: 1.5,
               shadow: false,

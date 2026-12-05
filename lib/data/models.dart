@@ -133,8 +133,12 @@ class TimetableEntry {
     this.roomText,
     this.start,
     this.end,
+    this.statut = 'prevu',
   });
   final String group;
+
+  /// 'prevu' | 'deplace' | 'annule' (published by the admin).
+  final String statut;
 
   /// [slot]: the official slot, or the column a real-hour course overlaps most.
   final int weekday, slot;
@@ -223,13 +227,46 @@ class Announcement {
     required this.hasDeadline,
     this.deadline,
     this.body,
+    this.cible,
   });
   final String id, kind, title;
+
+  /// The group it is for; null = everyone.
+  final String? cible;
   final Wall at;
 
   /// The `deadline` key is present in the data. Present and null = À CONFIRMER.
   final bool hasDeadline;
   final String? deadline, body;
+}
+
+/// The official slot of a session given by its slot, or by its real hours
+/// (then the slot it overlaps most).
+int _slotIn(Map<String, dynamic> x, List<Slot> slots, String w) {
+  if (x['start'] == null) return _req<int>(x, 'slot', w);
+  final a = parseHm(x['start'] as String, w);
+  final b = x['end'] == null ? a + 90 : parseHm(x['end'] as String, w);
+  var best = 0, score = -100000;
+  for (var i = 0; i < slots.length; i++) {
+    final o =
+        (b < slots[i].end ? b : slots[i].end) -
+        (a > slots[i].start ? a : slots[i].start);
+    if (o > score) {
+      best = i;
+      score = o;
+    }
+  }
+  return best;
+}
+
+/// Real hours only when they differ from the official slot.
+int? _realHour(Map<String, dynamic> x, String key, List<Slot> slots, String w) {
+  if (x['start'] == null || x[key] == null) return null;
+  final slot = slots[_slotIn(x, slots, w)];
+  final a = parseHm(x['start'] as String, w);
+  final b = x['end'] == null ? slot.end : parseHm(x['end'] as String, w);
+  if (a == slot.start && b == slot.end) return null;
+  return key == 'start' ? a : b;
 }
 
 /// No classes from [from] to [to], both included.
@@ -252,7 +289,11 @@ class CampusData {
     required this.exams,
     required this.announcements,
     this.holidays = const [],
+    this.cancelled = const [],
   });
+
+  /// Sessions the admin cancelled: shown as such, they take no room.
+  final List<TimetableEntry> cancelled;
   final int version;
   final Settings settings;
   final List<Slot> slots;
@@ -343,11 +384,14 @@ class CampusData {
       final e = TimetableEntry(
         group: _req<String>(x, 'group', '$w.timetable'),
         weekday: _req<int>(x, 'weekday', '$w.timetable'),
-        slot: _req<int>(x, 'slot', '$w.timetable'),
+        slot: _slotIn(x, slots, '$w.timetable'),
         type: _req<String>(x, 'type', '$w.timetable'),
         mat: _req<String>(x, 'mat', '$w.timetable'),
-        court: _req<String>(x, 'court', '$w.timetable'),
-        room: _req<String>(x, 'room', '$w.timetable'),
+        court: _opt<String>(x, 'court', '$w.timetable'),
+        room: _opt<String>(x, 'room', '$w.timetable'),
+        start: _realHour(x, 'start', slots, '$w.timetable'),
+        end: _realHour(x, 'end', slots, '$w.timetable'),
+        statut: _opt<String>(x, 'statut', '$w.timetable') ?? 'prevu',
       );
       if (!groups.contains(e.group)) {
         throw SchemaError('$w.timetable: groupe inconnu "${e.group}"');
@@ -358,9 +402,25 @@ class CampusData {
           e.slot >= slots.length) {
         throw SchemaError('$w.timetable: jour/créneau invalide');
       }
-      known(e.room!, '$w.timetable');
+      if (e.room != null) known(e.room!, '$w.timetable');
       tt.add(e);
     }
+    final cancelled = <TimetableEntry>[
+      for (final x in j['cancelled'] as List? ?? const [])
+        if (x is Map<String, dynamic>)
+          TimetableEntry(
+            group: _req<String>(x, 'group', '$w.cancelled'),
+            weekday: _req<int>(x, 'weekday', '$w.cancelled'),
+            slot: _slotIn(x, slots, '$w.cancelled'),
+            type: _opt<String>(x, 'type', '$w.cancelled') ?? '',
+            mat: _req<String>(x, 'mat', '$w.cancelled'),
+            court: _opt<String>(x, 'court', '$w.cancelled'),
+            room: _opt<String>(x, 'room', '$w.cancelled'),
+            start: _realHour(x, 'start', slots, '$w.cancelled'),
+            end: _realHour(x, 'end', slots, '$w.cancelled'),
+            statut: 'annule',
+          ),
+    ];
     final tc = <int, bool>{};
     _req<Map<String, dynamic>>(j, 'timetablesComplete', w).forEach((k, v) {
       final d = int.tryParse(k);
@@ -464,6 +524,7 @@ class CampusData {
           hasDeadline: x.containsKey('deadline'),
           deadline: _opt<String>(x, 'deadline', '$w.announcements'),
           body: _opt<String>(x, 'body', '$w.announcements'),
+          cible: _opt<String>(x, 'cible', '$w.announcements'),
         ),
       );
     }
@@ -483,6 +544,7 @@ class CampusData {
       surveys: surveys,
       exams: exams,
       announcements: anns,
+      cancelled: cancelled,
       holidays: [
         for (final x in j['holidays'] as List? ?? const [])
           if (x is Map<String, dynamic>)

@@ -52,7 +52,7 @@ void main() {
   ) async {
     final app = await pumpApp(
       t,
-      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+      profiles: MemProfiles(profileOf('Sana', 'TIC3')),
     );
     app.show(4);
     await settle(t);
@@ -88,15 +88,20 @@ void main() {
     await finish(t, app);
   });
 
-  testWidgets('TOI: two text fields, no group grid', (t) async {
+  testWidgets('TOI: the class is picked from the list or typed', (t) async {
     final app = await pumpApp(t, profiles: MemProfiles());
     app.startOnboarding();
     await settle(t);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text(S.classe.toUpperCase()), findsOneWidget);
-    for (final g in app.campus.groups.skip(1).take(3)) {
-      expect(find.text(g), findsNothing);
+    for (final g in app.campus.groups) {
+      expect(find.text(g), findsWidgets, reason: g);
     }
+    await t.ensureVisible(find.text('SI3'));
+    await t.pump();
+    await t.tap(find.text('SI3'));
+    await settle(t);
+    expect(app.draft.groupe, 'SI3');
     await finish(t, app);
   });
 
@@ -152,7 +157,7 @@ void main() {
       profiles: MemProfiles(
         profileOf(
           'Sana',
-          'SI2-Gr1',
+          'TIC3',
           exams: const [
             ProfileExam(
               id: 'e1',
@@ -224,7 +229,7 @@ void main() {
   testWidgets('a new student: empty Cours with the import button', (t) async {
     final app = await pumpApp(
       t,
-      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+      profiles: MemProfiles(profileOf('Sana', 'TIC3')),
     );
     app.show(4);
     await settle(t);

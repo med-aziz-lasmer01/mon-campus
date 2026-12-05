@@ -8,8 +8,11 @@ import 'campus_repository.dart';
 /// Optional sync of campus.json from --dart-define=CAMPUS_JSON_URL.
 /// Without a URL the app is fully offline and screen 9 never appears.
 class CampusSync {
-  CampusSync(this.repo, {String? url, this.client})
+  CampusSync(this.repo, {String? url, this.client, this.fetch})
     : url = (url == null || url.isEmpty) ? null : url;
+
+  /// Reads the shared database as campus data (instead of [url]).
+  final Future<String?> Function()? fetch;
 
   static const defineUrl = String.fromEnvironment('CAMPUS_JSON_URL');
 
@@ -18,7 +21,7 @@ class CampusSync {
   final http.Client? client;
   StreamSubscription<List<ConnectivityResult>>? _sub;
 
-  bool get enabled => url != null;
+  bool get enabled => url != null || fetch != null;
 
   String? _etag, _last;
 
@@ -26,8 +29,15 @@ class CampusSync {
   /// server answers 304 to the ETag of the last copy) and a body equal to the
   /// last one is not applied again. Returns true when new data was applied.
   Future<bool> run({Duration timeout = const Duration(seconds: 12)}) async {
-    if (url == null) return false;
+    if (!enabled) return false;
     try {
+      if (fetch case final read?) {
+        final body = await read().timeout(timeout);
+        if (body == null || body == _last) return false;
+        await repo.applyJson(body);
+        _last = body;
+        return true;
+      }
       final c = client ?? http.Client();
       final res = await c
           .get(
@@ -48,7 +58,7 @@ class CampusSync {
 
   /// Calls [onChange] with `online` on every connectivity change.
   Future<void> watch(void Function(bool online) onChange) async {
-    if (url == null) return;
+    if (!enabled) return;
     final c = Connectivity();
     bool online(List<ConnectivityResult> r) =>
         r.any((x) => x != ConnectivityResult.none);

@@ -322,9 +322,15 @@ class AppState extends ChangeNotifier {
 
   /// Pages captured on this device, all subjects.
   int get capturedPages => user.pageCounts.values.fold(0, (a, b) => a + b);
+  /// The announcements for everyone and for the student's group.
+  List<Announcement> get myAnnouncements => [
+    for (final a in campus.announcements)
+      if (a.cible == null || a.cible == campusGroup) a,
+  ];
+
   /// The announcements of this student's list, newest first.
   List<Announcement> get annsSorted => [
-    for (final a in campus.announcements)
+    for (final a in myAnnouncements)
       if (!user.dismissedIds.contains(a.id)) a,
   ]
     ..sort(
@@ -654,7 +660,7 @@ class AppState extends ChangeNotifier {
     await prefs.reload();
     user.notifiedIds.addAll(prefs.getStringList(bgNotifiedKey) ?? const []);
     if (user.firstLaunch) {
-      user.notifiedIds.addAll([for (final a in campus.announcements) a.id]);
+      user.notifiedIds.addAll([for (final a in myAnnouncements) a.id]);
       user.firstLaunch = false;
     } else {
       for (final a in annsSorted.reversed) {
@@ -678,6 +684,8 @@ class AppState extends ChangeNotifier {
     outbox.dispose();
     _syncTimer?.cancel();
     _live?.cancel();
+    _campusLive?.cancel();
+    _campusSoon?.cancel();
     _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
@@ -707,10 +715,14 @@ class AppState extends ChangeNotifier {
     }
     if (n == 2 || n == 3 || n == 9) n = _homeScreen;
     if (n == 5) roomSheetHidden = false;
+    // the pickers start again on today / now
+    if (n != 4) coursDay = null;
+    if (n != 5) salleAt = null;
+    if (n != 6) annCat = null;
     screen = n;
     if (n == 6) {
       unreadAtEntry = {
-        for (final a in campus.announcements)
+        for (final a in myAnnouncements)
           if (!user.readIds.contains(a.id)) a.id,
       };
       user.readIds.addAll(unreadAtEntry);
@@ -801,7 +813,18 @@ class AppState extends ChangeNotifier {
     _live = cloud.releveChanges.listen(
       (_) => unawaited(refreshCrowd(force: true)),
     );
+    // the admin changed something: read it again at once
+    _campusLive = cloud.campusChanges.listen((_) {
+      _campusSoon?.cancel();
+      _campusSoon = Timer(
+        const Duration(milliseconds: 400),
+        () => unawaited(runSync()),
+      );
+    });
   }
+
+  StreamSubscription<void>? _campusLive;
+  Timer? _campusSoon;
 
   /// Bottom nav / data-go.
   void goTo(String v) {
@@ -1217,6 +1240,60 @@ class AppState extends ChangeNotifier {
   void hideRoomSheet() {
     roomSheetHidden = true;
     _render();
+  }
+
+  /// Annonces: the category shown (null = all).
+  String? annCat;
+  void setAnnCat(String? c) {
+    annCat = c;
+    _render();
+  }
+
+  /// Cours: the weekday tab (today's by default; Monday on a Sunday).
+  int? coursDay;
+  int get coursWeekday => coursDay ?? (today.weekday <= 6 ? today.weekday : 1);
+  void pickCoursDay(int wd) {
+    coursDay = wd;
+    _render();
+  }
+
+  /// The coming date of a weekday (today included).
+  Day dateOfWeekday(int wd) => today.add((wd - today.weekday) % 7);
+
+  /// Salles: the chosen day and slot; null = now.
+  ({Day day, int slot})? salleAt;
+  void pickSalleDay(int? wd) {
+    salleAt = wd == null
+        ? null
+        : (
+            day: dateOfWeekday(wd),
+            slot: salleAt?.slot ?? slotAt(campus.slots, now.min) ?? 0,
+          );
+    _render();
+  }
+
+  void pickSalleSlot(int slot) {
+    final at = salleAt;
+    if (at == null) return;
+    salleAt = (day: at.day, slot: slot);
+    _render();
+  }
+
+  /// The next class of the published week and the student's courses, holidays
+  /// skipped (two weeks ahead at most).
+  ({Day day, TimetableEntry e})? get nextListedClass {
+    for (var i = 0; i <= 14; i++) {
+      final d = today.add(i);
+      if (campus.holidays.any(
+        (h) => d.compareTo(h.from) >= 0 && d.compareTo(h.to) <= 0,
+      )) {
+        continue;
+      }
+      for (final e in sday.classes(d)) {
+        if (i > 0 || e.startMin(campus.slots) > now.min) return (day: d, e: e);
+      }
+    }
+    return null;
   }
 
   /// Cours: the exam whose detail is open.

@@ -16,8 +16,12 @@ class CourseCard extends StatelessWidget {
     required this.slot,
     required this.room,
     this.tag,
+    this.alert,
   });
   final String type, mat, slot, room;
+
+  /// "Cours déplacé" / "Annulé".
+  final String? alert;
 
   /// Small mono tag after the room ("vérifié").
   final String? tag;
@@ -52,6 +56,11 @@ class CourseCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (alert != null)
+                Text(
+                  alert!,
+                  style: T.mono(12, w: FontWeight.w700, c: K.orangeText),
+                ),
               Text(mat, style: T.body(16, w: FontWeight.w600, h: 1.3)),
               Wrap(
                 spacing: 8,

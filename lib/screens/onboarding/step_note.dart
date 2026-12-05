@@ -92,6 +92,10 @@ List<Widget> _mesDonnees(AppState app) {
     const H1(S.mesDonnees),
     _section(S.tonProfil, [
       ..._summary(app),
+      Text(
+        [S.roleEtudiant, ?app.accountEmail].join(' · '),
+        style: mono,
+      ),
       Row(
         spacing: 8,
         children: [

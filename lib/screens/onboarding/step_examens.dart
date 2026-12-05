@@ -29,11 +29,8 @@ String? _fillValue(ProfileExam? p, String f) => switch (f) {
 /// Step 3 · Examens (optional): complete the null fields of the group's
 /// verified exams, add the student's own exams.
 List<Widget> stepExamens(AppState app) {
-  // the campus exams the student added: null fields are theirs to fill
-  final todo = [
-    for (final e in app.groupExams)
-      if (app.fillOf(e.id) != null) e,
-  ];
+  // the exams published for the class: null fields are the student's to fill
+  final todo = app.groupExams;
   final own = [
     for (final e in app.draft.exams)
       if (e.fills == null) e,
@@ -88,10 +85,12 @@ List<Widget> stepExamens(AppState app) {
                             ),
                           );
                   }(),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextBtn(S.supprimer, onTap: () => app.obUnadopt(e.id)),
-              ),
+              // removes what the student added to it, never the exam itself
+              if (app.fillOf(e.id) != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextBtn(S.supprimer, onTap: () => app.obUnadopt(e.id)),
+                ),
             ],
           ),
         ),

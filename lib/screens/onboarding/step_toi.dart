@@ -28,6 +28,20 @@ List<Widget> stepToi(AppState app) => [
     onChanged: app.obGroupe,
     capitalization: TextCapitalization.none,
   ),
+  // picked from the groups the admin published; typing stays for another one
+  Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final g in app.campus.groups)
+        PickChip(
+          g,
+          label: '${S.classe} $g',
+          on: app.draftGroup == g,
+          onTap: () => app.obGroupe(g),
+        ),
+    ],
+  ),
   if (app.firstRun && app.account != null) _account(app),
 ];
 

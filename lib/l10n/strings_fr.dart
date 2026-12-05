@@ -286,6 +286,23 @@ abstract final class S {
   static const plusTard = 'Plus tard';
   static const edtTitre = 'Ton emploi du temps';
   static const jours = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+
+  // ---- the published campus (admin)
+  static const coursDeplace = 'Cours déplacé';
+  static const coursAnnule = 'Annulé';
+  static const prochainCoursTitre = 'Prochain cours';
+  static const aucunCoursPublie = 'Aucun cours publié pour ta classe';
+  static const salleMaintenant = 'Maintenant';
+  static const salleRegle =
+      'Libre = ni cours ni examen · salles de révision seulement';
+  static const niCoursNiExamen = 'Ni cours ni examen sur ce créneau.';
+  static const libre = 'Libre';
+  static const occupeeMot = 'Occupée';
+  static const toutes = 'Toutes';
+  static const categories = ['Scolarité', 'Club', 'Événement'];
+  static const jourChoisi = 'Jour';
+  static const creneauChoisi = 'Créneau';
+  static const roleEtudiant = 'Rôle : étudiant';
   static const ajouterCours = '+ Ajouter un cours';
   static const matiere = 'Matière';
   static const matHint = 'Ex. : nom du module';

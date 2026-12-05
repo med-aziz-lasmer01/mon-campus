@@ -9,7 +9,7 @@ import '../theme/text.dart';
 import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
-import '../widgets/form_bits.dart' show DragDismiss;
+import '../widgets/form_bits.dart' show DragDismiss, PickChip, Seg;
 import '../widgets/motion.dart';
 import '../widgets/room_picker.dart';
 import '../widgets/rough.dart';
@@ -24,11 +24,25 @@ class SallesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = app.now, st = app.st, c = app.counts, sv = app.survey;
+    final t = app.now, st = app.st, sv = app.survey;
+    final at = app.salleAt;
     final sel = app.selRoom;
+    RoomStatus of(String n) => at == null
+        ? st.status(n, t)
+        : st.taking(n, at.day, at.slot).isEmpty
+        ? RoomStatus.ok
+        : RoomStatus.occ;
+    final free = at == null
+        ? 0
+        : app.campus.studyRoomIds
+              .where((r) => of(r) == RoomStatus.ok)
+              .length;
+    final c = at == null
+        ? app.counts
+        : Counts(free, app.campus.studyRoomIds.length - free, 0);
     var i = 0;
     Widget tile(String n) {
-      final s = st.status(n, t);
+      final s = of(n);
       final isSel = n == sel;
       final booking = s == RoomStatus.soon ? st.bookingNext(n, t) : null;
       final (bg, fg) = switch (s) {
@@ -187,9 +201,31 @@ class SallesScreen extends StatelessWidget {
               runSpacing: 8,
               children: [
                 const H1(S.salles),
-                if (sv != null) SurveyChip(Tpl.releve(sv.at.day, sv.at.min)),
+                if (at != null)
+                  PickChip(
+                    S.salleMaintenant,
+                    on: false,
+                    onTap: () => app.pickSalleDay(null),
+                  )
+                else if (sv != null)
+                  SurveyChip(Tpl.releve(sv.at.day, sv.at.min)),
               ],
             ),
+            Seg(
+              items: S.jours,
+              labels: S.joursFull,
+              active: at == null ? -1 : at.day.weekday - 1,
+              onTap: (i) => app.pickSalleDay(i + 1),
+            ),
+            if (at != null)
+              Seg(
+                items: [
+                  for (final x in app.campus.slots) F.hm(x.start),
+                ],
+                labels: [for (final x in app.campus.slots) F.slot(x)],
+                active: at.slot,
+                onTap: app.pickSalleSlot,
+              ),
             Semantics(
               label: Tpl.counts(c.libres, c.occ, c.nv),
               child: ExcludeSemantics(
@@ -223,7 +259,7 @@ class SallesScreen extends StatelessWidget {
         if (sel != null && !app.roomSheetHidden)
           DragDismiss(
             onDismiss: app.hideRoomSheet,
-            child: RoomSheet(app, sel),
+            child: at == null ? RoomSheet(app, sel) : _SlotSheet(app, sel),
           ),
       ],
       overlay: [ToastView(app, bottom: 88)],
@@ -231,6 +267,10 @@ class SallesScreen extends StatelessWidget {
         gap: 24,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          Text(
+            S.salleRegle,
+            style: T.mono(12, w: FontWeight.w600, c: K.muted, h: 1.4),
+          ),
           ...grid,
           legend,
           Text(
@@ -246,6 +286,54 @@ class SallesScreen extends StatelessWidget {
             textAlign: TextAlign.center,
             style: T.mono(12, c: K.muted),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A room on a chosen day and slot: what takes it, else nothing does.
+class _SlotSheet extends StatelessWidget {
+  const _SlotSheet(this.app, this.n);
+  final AppState app;
+  final String n;
+  @override
+  Widget build(BuildContext context) {
+    final at = app.salleAt!;
+    final slot = app.campus.slots[at.slot];
+    final taking = app.st.taking(n, at.day, at.slot);
+    final free = taking.isEmpty;
+    return SheetBox(
+      key: ValueKey('slot-$n'),
+      label: S.detailSalle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Text(n, style: T.title(28)),
+          Row(
+            spacing: 8,
+            children: [
+              TrustBadge(free ? RoomStatus.ok : RoomStatus.occ),
+              Expanded(
+                child: Text(
+                  '${free ? S.libre : S.occupeeMot} · ${F.dayCaps(at.day)} · ${F.slot(slot)}',
+                  style: T.mono(14, w: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (free)
+            Text(S.niCoursNiExamen, style: T.body(16))
+          else
+            for (final e in taking)
+              Text(
+                [
+                  e.type == 'DS' ? '${S.examsTitre} : ${e.mat}' : e.mat,
+                  if (e.group.isNotEmpty) e.group,
+                ].join(' · '),
+                style: T.body(16),
+              ),
         ],
       ),
     );

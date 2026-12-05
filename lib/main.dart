@@ -12,6 +12,7 @@ import 'ai/local_ai_client.dart';
 import 'ai/supabase_llm.dart';
 import 'app.dart';
 import 'data/cloud_repository.dart';
+import 'data/db_campus.dart';
 import 'data/doc_source.dart';
 import 'data/file_campus_repository.dart';
 import 'data/local_profile_repository.dart';
@@ -62,7 +63,22 @@ Future<void> main() async {
       ai: LocalAiClient(() => user.student),
       clock: clock,
       reminders: LocalReminders(clock.location),
-      sync: CampusSync(campus, url: CampusSync.defineUrl),
+      // the shared database when the cloud is built in, else the online file
+      sync: cloud is SupabaseCloudRepository
+          ? CampusSync(
+              campus,
+              fetch: () async {
+                final rows = await (cloud as SupabaseCloudRepository)
+                    .campusRows();
+                return rows == null
+                    ? null
+                    : campusFromDb(
+                        await rootBundle.loadString('assets/data/campus.json'),
+                        rows,
+                      );
+              },
+            )
+          : CampusSync(campus, url: CampusSync.defineUrl),
       photos: CameraPhotoSource(),
       cloud: cloud,
       llm: llm,

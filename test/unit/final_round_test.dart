@@ -86,9 +86,14 @@ void main() {
     app.dispose();
   });
 
-  test('a new student has no exam until they add one', () async {
-    final app = await makeApp(
+  test('a new student sees the exams published for their class only', () async {
+    final si2 = await makeApp(
       profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+    );
+    expect(si2.exams, hasLength(3));
+    si2.dispose();
+    final app = await makeApp(
+      profiles: MemProfiles(profileOf('Sana', 'TIC3')),
     );
     expect(app.exams, isEmpty);
     expect(app.nearestExam, isNull);
@@ -244,7 +249,7 @@ void main() {
 
   test('a new student with a typed class has no timetable', () async {
     final app = await makeApp(
-      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+      profiles: MemProfiles(profileOf('Sana', 'TIC3')),
     );
     expect(app.sday.classes(app.today), isEmpty);
     expect(app.subjects, isEmpty);
@@ -257,7 +262,9 @@ void main() {
     final app = await makeApp(
       docs: docs,
       docSource: Three(),
-      profiles: MemProfiles(azizSkipped()),
+      profiles: MemProfiles(
+        profileOf('Aziz', 'TIC3', timetable: si2Week()),
+      ),
     );
     app.reduceMotion = true;
     const s = 'Services des réseaux';

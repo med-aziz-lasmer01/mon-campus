@@ -333,7 +333,13 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - **Database** (`supabase/migrations/20261205153000_shared_campus.sql`): roles (`user_roles`), groups, rooms, sessions, exams, announcements, push tokens. Row Level Security: everyone signed in reads; an admin writes; a club writes its own « Club » / « Événement » announcements. A room or a group already taken is refused by the server. Proof: `supabase/tests/shared_campus_rules.sql` (rolled back).
 - **In the app:** « Compte admin ou club » (first screen, or Mes données). The account’s role opens the admin dashboard (sessions: create, move, cancel; exams; announcements; rooms; groups; accounts; free room for a slot) or the club space. Its session is separate from the student’s and is not kept after a restart.
 - **Accounts** are created in the Supabase dashboard (« Confirm email » off); the first role is set in the SQL editor on `public.user_roles`.
-- **Not yet:** the student screens still read the bundled `campus.json`; there is no server push yet.
+- **Not yet:** there is no server push yet.
+
+## The student reads the shared database (5 Dec 2026)
+
+- With the cloud built in, groups, rooms, sessions, exams and announcements come from the database (`lib/data/db_campus.dart`), live through Supabase Realtime; hours, surveys and holidays stay from the bundled `campus.json`. The last read is cached: the app works offline. This replaces the earlier « empty timetable for a new student » rule.
+- **Timetable and exams** are those published for the student's class (picked from the list, or typed). A course of the student's own import is added only for another subject at a free time.
+- **Cours:** day tabs; « Cours déplacé » and « Annulé ». **Accueil:** the next class under the decision card. **Salles:** now, or a chosen day and slot (free = no class and no exam; the 15 revision rooms). **Infos:** categories Scolarité / Club / Événement; an announcement for one class is shown to it only.
 
 ## Revision rules (5 Dec 2026, afternoon)
 
@@ -382,10 +388,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +304: All tests passed!   (5 Dec 2026)
+flutter test               → +311: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
-                             version 1.5.0+11 → versionCode 2011 (arm64)
+                             version 1.6.0+12 → versionCode 2012 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.

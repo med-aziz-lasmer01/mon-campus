@@ -111,8 +111,11 @@ Future<AppState> atCours(
   FakeDocs docs, {
   int files = 1,
   Reminders reminders = const NoReminders(),
+  bool published = true,
 }) async {
   final app = await makeApp(
+    // no published week: the student's own import is the whole week
+    campusJson: published ? null : unpublishedCampus,
     profiles: MemProfiles(),
     docs: docs,
     docSource: FakeSource(files),
@@ -339,7 +342,7 @@ void main() {
         ],
       ),
     ]);
-    final app = await atCours(docs, reminders: reminders);
+    final app = await atCours(docs, reminders: reminders, published: false);
     final profiles = app.profiles as MemProfiles;
     await import(app);
     expect(profiles.saves, 0);
@@ -387,8 +390,7 @@ void main() {
         doc(
           entries: [course(3, '10:30', 'X', end: '12:30', salle: 'Salle 7')],
         ),
-      ]),
-    );
+      ]), published: false);
     await import(app);
     await app.obReviewConfirm();
     expect(app.merged.userOcc.map((e) => e.slot), [1, 2]);
