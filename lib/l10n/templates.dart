@@ -421,7 +421,7 @@ abstract final class L {
     'me': 'vérifiée par toi',
   };
   static String countsTail(int o, int nv) =>
-      ' libres · $o occupées · $nv non vérifiée';
+      ' libres · $o occupée${o == 1 ? '' : 's'} · $nv non vérifiée';
   // À CONFIRMER labels
   static const acLigneExacte = 'ligne exacte';
   static String acLigneManuscrite(int k) => 'ligne manuscrite $k';
