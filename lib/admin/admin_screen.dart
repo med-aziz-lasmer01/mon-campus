@@ -12,6 +12,7 @@ import '../widgets/chrome.dart';
 import '../widgets/exam_sheet.dart' show notebookDate;
 import '../widgets/form_bits.dart';
 import 'admin_controller.dart';
+import 'admin_import.dart';
 
 const _days = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
 const _types = ['Cr', 'TD', 'TP'];
@@ -76,6 +77,7 @@ class AdminScreen extends StatelessWidget {
       'groupes' => 'Groupes',
       'groupe' => 'Groupe',
       'comptes' => 'Comptes',
+      'import' => 'Vérifier l’import',
       _ => 'Salle libre',
     };
     return TopH(
@@ -110,6 +112,7 @@ class AdminScreen extends StatelessWidget {
         'groupes' => _groupes(c),
         'groupe' => _groupe(c),
         'comptes' => _comptes(c),
+        'import' => _import(context, c),
         _ => _libre(context, c),
       };
 
@@ -259,6 +262,7 @@ class AdminScreen extends StatelessWidget {
         if (s['groupe_id'] == c.groupe) s,
     ];
     return [
+      ..._importButtons(c, 'Importer un emploi du temps', exams: false),
       _chips('Groupe', _groupItems(c), c.groupe, (g) {
         c.groupe = g;
         c.touch();
@@ -421,6 +425,7 @@ class AdminScreen extends StatelessWidget {
     }
 
     return [
+      ..._importButtons(c, 'Importer des examens', exams: true),
       _chips(
         'Groupe',
         _groupItems(c),
@@ -542,6 +547,172 @@ class AdminScreen extends StatelessWidget {
           onTap: () =>
               c.remove('annonces', f['id'] as Object, list: 'annonces'),
         ),
+    ];
+  }
+
+  // ------------------------------------------------------------ import
+  /// Admin only: one document (photo or PDF) at a time.
+  List<Widget> _importButtons(
+    AdminController c,
+    String label, {
+    required bool exams,
+  }) => !c.isAdmin || c.reader == null
+      ? const []
+      : [
+          Btn(
+            label,
+            kind: BtnKind.sec,
+            wide: true,
+            enabled: !c.busy,
+            onTap: () => c.pickImport(exams: exams),
+          ),
+          TextBtn(
+            'Avec l’appareil photo',
+            onTap: () => c.pickImport(exams: exams, camera: true),
+          ),
+        ];
+
+  List<Widget> _import(BuildContext context, AdminController c) {
+    final d = c.import;
+    if (d == null) return const [];
+    final tbc = '[À CONFIRMER]';
+    String line(ImportRow r) => [
+      if (!d.exams) r.jour == null ? tbc : _days[r.jour! - 1],
+      if (d.exams) r.date == null ? 'date $tbc' : r.date!,
+      if (d.exams)
+        r.debut ?? 'heure $tbc'
+      else
+        '${r.debut ?? tbc}–${r.fin ?? tbc}',
+      r.salle ??
+          (r.salleLue == null ? 'salle $tbc' : '« ${r.salleLue} » inconnue'),
+      if (!d.exams) ?r.type,
+    ].join(' · ');
+    return [
+      Text(
+        d.groupRead == null
+            ? 'Aucun groupe lu dans l’en-tête : choisis-le.'
+            : 'Groupe lu dans le document : ${d.groupRead}',
+        style: T.body(14, w: FontWeight.w600, h: 1.4),
+      ),
+      FieldLabel(d.exams ? 'Groupe(s) concerné(s)' : 'Groupe à confirmer'),
+      if (c.groupes.isEmpty)
+        Text('Crée d’abord le groupe dans « Groupes ».', style: T.body(14)),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final g in c.groupes)
+            PickChip(
+              '${g['id']}',
+              on: d.groups.contains('${g['id']}'),
+              onTap: () {
+                final id = '${g['id']}';
+                if (d.exams) {
+                  d.groups.contains(id)
+                      ? d.groups.remove(id)
+                      : d.groups.add(id);
+                } else {
+                  d.groups
+                    ..clear()
+                    ..add(id);
+                }
+                c.touch();
+              },
+            ),
+        ],
+      ),
+      for (final (i, r) in d.rows.indexed) ...[
+        _tile(
+          r.mat.trim().isEmpty ? 'Matière $tbc' : r.mat,
+          [line(r), if (r.refused != null) 'Refusé : ${r.refused}'].join('\n'),
+          () {
+            d.open = d.open == i ? null : i;
+            c.touch();
+          },
+          key: ValueKey('import-$i'),
+        ),
+        if (d.open == i) ..._importRow(context, c, d, r),
+      ],
+      Btn(
+        d.groups.isEmpty
+            ? 'Choisis le groupe'
+            : 'Confirmer · ${d.groups.join(', ')}',
+        wide: true,
+        minHeight: 56,
+        enabled: !c.busy,
+        onTap: c.confirmImport,
+      ),
+    ];
+  }
+
+  List<Widget> _importRow(
+    BuildContext context,
+    AdminController c,
+    ImportDraft d,
+    ImportRow r,
+  ) {
+    final slots = app.campus.slots;
+    final at = slots.indexWhere((s) => F.hm(s.start) == r.debut);
+    void set(VoidCallback f) {
+      f();
+      r.refused = null;
+      c.touch();
+    }
+
+    return [
+      NoteField(
+        key: ValueKey('import-mat-${identityHashCode(r)}'),
+        label: S.matiere,
+        hint: S.matHint,
+        value: r.mat,
+        onChanged: (v) => r.mat = v,
+      ),
+      if (!d.exams) ...[
+        _chips<int>(
+          'Jour',
+          {for (var i = 0; i < _days.length; i++) i + 1: _days[i]},
+          r.jour,
+          (v) => set(() => r.jour = v),
+        ),
+        _chips<String>(
+          S.type,
+          {for (final t in _types) t: t},
+          r.type,
+          (v) => set(() => r.type = v),
+        ),
+      ] else
+        NoteField(
+          key: ValueKey('import-date-${identityHashCode(r)}'),
+          label: 'Date (AAAA-MM-JJ)',
+          hint: '',
+          value: r.date ?? '',
+          onChanged: (v) =>
+              r.date = DateTime.tryParse(v.trim()) == null ? null : v.trim(),
+          keyboard: TextInputType.datetime,
+        ),
+      _chips<int>(
+        'Créneau',
+        {for (var i = 0; i < slots.length; i++) i: F.slot(slots[i])},
+        at < 0 ? null : at,
+        (v) => set(() {
+          r.debut = F.hm(slots[v].start);
+          if (!d.exams) r.fin = F.hm(slots[v].end);
+        }),
+      ),
+      _chips<String>(
+        S.salle,
+        {for (final s in c.salles) '${s['id']}': '${s['id']}'},
+        r.salle,
+        (v) => set(() => r.salle = v),
+      ),
+      TextBtn(
+        'Retirer cette ligne',
+        color: K.red,
+        onTap: () => set(() {
+          d.rows.remove(r);
+          d.open = null;
+        }),
+      ),
     ];
   }
 

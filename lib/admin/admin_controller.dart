@@ -1,6 +1,7 @@
 // State of the admin / club space: which page, what it holds, the open form.
 import 'package:flutter/foundation.dart';
 
+import 'admin_import.dart';
 import 'admin_repo.dart';
 
 /// 'login' | 'home' | 'seances' | 'seance' | 'examens' | 'examen' |
@@ -43,6 +44,83 @@ class AdminController extends ChangeNotifier {
 
   /// Filter of the session and exam lists.
   String? groupe;
+
+  /// Reads documents the admin picks (set by the app). Null result: nothing
+  /// picked.
+  Future<ImportDraft?> Function(bool exams, bool camera, List<String> groups,
+      List<String> rooms)? reader;
+
+  /// The import being checked (page 'import').
+  ImportDraft? import;
+
+  /// "Importer un emploi du temps" / "Importer des examens".
+  Future<void> pickImport({required bool exams, bool camera = false}) async {
+    final read = reader;
+    if (read == null || busy || !isAdmin) return;
+    ImportDraft? d;
+    final ok = await _try(() async {
+      groupes = await repo.list('groupes')
+        ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
+      salles = await repo.list('salles');
+      d = await read(
+        exams,
+        camera,
+        [for (final g in groupes) '${g['id']}'],
+        [for (final r in salles) '${r['id']}'],
+      );
+    });
+    final draft = d;
+    if (!ok || draft == null) return;
+    if (draft.rows.isEmpty) {
+      return fail('Rien de lisible dans ce document : saisis à la main');
+    }
+    import = draft;
+    _stack.add('import');
+    touch();
+  }
+
+  /// Writes the verified rows; the refused ones stay, with the reason.
+  Future<void> confirmImport() async {
+    final d = import;
+    if (d == null || busy) return;
+    if (d.groups.isEmpty) return fail('Confirme le groupe');
+    if (!d.ready) {
+      return fail('Complète ou retire les lignes « À CONFIRMER »');
+    }
+    busy = true;
+    error = done = null;
+    notifyListeners();
+    final table = d.exams ? 'examens' : 'seances';
+    var saved = 0;
+    final refused = <ImportRow>{};
+    for (final (row, data) in importWrites(d)) {
+      try {
+        await repo.save(table, data, insert: true);
+        saved++;
+        row.refused = null;
+      } on AdminError catch (e) {
+        row.refused = e.message;
+        refused.add(row);
+      } catch (e) {
+        debugPrint('import: $e');
+        row.refused = 'Erreur : réessaie';
+        refused.add(row);
+      }
+    }
+    busy = false;
+    d.rows.removeWhere((r) => !refused.contains(r));
+    d.open = null;
+    if (d.rows.isEmpty) {
+      import = null;
+      _stack.removeLast();
+      await load(table);
+      done = '$saved enregistré${saved > 1 ? 's' : ''}';
+    } else {
+      error = '$saved enregistré${saved > 1 ? 's' : ''}, '
+          '${d.rows.length} refusé${d.rows.length > 1 ? 's' : ''} (voir les lignes)';
+    }
+    notifyListeners();
+  }
 
   /// "Salle libre": the chosen day and slot.
   DateTime? libreDate;

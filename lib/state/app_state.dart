@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../admin/admin_controller.dart';
 import '../admin/admin_repo.dart';
+import '../admin/admin_import.dart';
 import '../ai/ai_client.dart';
 import '../ai/asked_when.dart';
 import '../ai/llm_client.dart';
@@ -89,7 +90,43 @@ class AppState extends ChangeNotifier {
   /// Server push (FCM) for the student's class.
   final Push push;
   late final AdminController admin = AdminController(adminRepo)
-    ..onSignOut = account == null ? null : signOut;
+    ..onSignOut = account == null ? null : signOut
+    ..reader = docSource == null ? null : _readImport;
+
+  /// One document the admin picked, read by doc-extract.
+  Future<ImportDraft?> _readImport(
+    bool exams,
+    bool camera,
+    List<String> groups,
+    List<String> rooms,
+  ) async {
+    final src = docSource;
+    if (src == null) return null;
+    final picked = camera ? [?await src.camera()] : await src.pickFiles();
+    if (picked.isEmpty) return null;
+    if (!docs.active) throw const AdminError('Pas de réseau : réessaie');
+    final doc = picked.first;
+    final json = await docs
+        .extract(
+          doc,
+          kind: 'auto',
+          group: '',
+          rooms: rooms,
+          slots: [
+            for (final s in campus.slots) [F.hm(s.start), F.hm(s.end)],
+          ],
+        )
+        .timeout(docTimeout);
+    final read = readDocument(json, campus, today);
+    if (read.unreadable) {
+      throw AdminError(
+        read.error == 'quota'
+            ? 'Quota de lecture atteint : saisis à la main'
+            : 'Document illisible : réessaie ou saisis à la main',
+      );
+    }
+    return importDraft([read], campus, groups, exams: exams);
+  }
   int _adminFrom = 1;
 
   void openAdmin() {
