@@ -355,7 +355,8 @@ class AppState extends ChangeNotifier {
         ? null
         : dayline(
             sday,
-            Wall(day, campus.slots.first.start),
+            // around that day's trou, the one the card proposes a room for
+            Wall(day, view.trou?.start ?? campus.slots.first.start),
             cardDecision?.room,
             preview: true,
           );
