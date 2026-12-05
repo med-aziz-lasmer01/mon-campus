@@ -46,7 +46,15 @@ class DayLineModel {
   final String aria;
 }
 
-/// Port of dayline(room): current class → green break → next class.
+/// A gap this long is drawn (shorter ones are breaks).
+const _gapMin = 60;
+
+/// Two hour labels closer than this (percent of the line) would overlap.
+const _labelRoom = 13.0;
+
+/// The whole day, from its first course: every course in order, the gaps
+/// between them, and the free time after the last one. The footer says what
+/// comes now.
 DayLineModel dayline(
   StudentDay day,
   Wall now,
@@ -57,71 +65,99 @@ DayLineModel dayline(
   final cur = day.inProgress(now);
   final a0 = cur == null ? now.min : cur.startMin(slots);
   final a1 = cur == null ? now.min : cur.endMin(slots);
-  final later = day
-      .classes(now.day)
-      .where((e) => e.startMin(slots) > a1)
-      .toList();
+  final classes = day.classes(now.day);
+  final later = classes.where((e) => e.startMin(slots) > a1).toList();
   final next = later.isEmpty ? null : later.first;
   final complete = day.complete(now.day);
   final free = next == null && complete;
-  final unknown = next == null && !complete;
   final b0 = next != null ? next.startMin(slots) : math.max(slots.last.end, a1);
-  final segs = <DlSeg>[];
-  final span = <int>[];
-  if (cur != null) {
-    segs.add(DlSeg(label: cur.label, cur: true, w: 0));
-    span.add(a1 - a0);
+
+  // what the line shows, in minutes; label null on a class = a gap
+  final items = <({int from, int to, String? label, bool gap, bool cur})>[];
+  var roomUsed = false;
+  void gap(int from, int to) {
+    // the room proposed goes on the first gap not already over
+    final here = !roomUsed && to > now.min;
+    roomUsed = roomUsed || here;
+    items.add((
+      from: from,
+      to: to,
+      label: here ? room : null,
+      gap: true,
+      cur: false,
+    ));
   }
-  // after the last class known: nothing is claimed, nothing is a placeholder
-  segs.add(DlSeg(gap: !unknown, label: unknown ? null : room, w: 0));
-  span.add(math.max(1, b0 - a1));
-  if (next != null) {
-    segs.add(DlSeg(label: next.label, w: 0));
-    span.add(next.endMin(slots) - b0);
+
+  int? end;
+  for (final e in classes) {
+    final from = e.startMin(slots), to = e.endMin(slots);
+    if (end != null && from - end >= _gapMin) gap(end, from);
+    items.add((
+      from: from,
+      to: to,
+      label: e.label,
+      gap: false,
+      cur: identical(e, cur) || (cur != null && from == a0 && to == a1),
+    ));
+    end = end == null ? to : math.max(end, to);
   }
+  final trailing = end != null && complete && end < slots.last.end;
+  if (trailing) gap(end, slots.last.end);
+  if (items.isEmpty) {
+    // no course that day: the free stretch alone
+    gap(now.min, math.max(slots.last.end, now.min + 1));
+  }
+
+  // a long free stretch is drawn shorter, so the course names stay readable
+  final span = [
+    for (final x in items)
+      math.max(1, x.gap ? math.min(x.to - x.from, 110) : x.to - x.from),
+  ];
   final tot = span.fold<int>(0, (x, y) => x + y);
-  var w = span.map((x) => math.max(30.0, x / tot * 100)).toList();
+  var w = span.map((x) => math.max(_labelRoom + 1, x / tot * 100)).toList();
   final k = 100 / w.fold<double>(0, (x, y) => x + y);
   w = w.map((x) => x * k).toList();
+  final at = <double>[];
+  var sum = 0.0;
+  for (final x in w) {
+    at.add(sum);
+    sum += x;
+  }
   final out = [
-    for (var i = 0; i < segs.length; i++)
-      DlSeg(
-        label: segs[i].label,
-        cur: segs[i].cur,
-        gap: segs[i].gap,
-        tbc: segs[i].tbc,
-        w: w[i],
-      ),
+    for (final (i, x) in items.indexed)
+      DlSeg(label: x.label, cur: x.cur, gap: x.gap, w: w[i]),
   ];
+  // each hour once, at the start of what it opens; the day's end on the right
   final times = <DlTime>[];
-  if (cur != null) {
-    times.add(DlTime(F.hm(a0), 0, 'l'));
-    times.add(DlTime(F.hm(a1), w[0], 'start'));
-    // the last class ends with the day: its end hour is written once
-    if (next != null || b0 != a1) {
-      times.add(
-        DlTime(
-          F.hm(b0),
-          next != null ? w[0] + w[1] : 100,
-          next != null ? 'start' : 'r',
-        ),
-      );
+  for (final (i, x) in items.indexed) {
+    final last = times.isEmpty ? null : times.last.x;
+    if (last != null && at[i] - last < _labelRoom * .9) continue;
+    times.add(DlTime(F.hm(x.from), at[i], i == 0 ? 'l' : 'start'));
+  }
+  final endLabel = F.hm(items.last.to);
+  if (items.last.gap && times.every((t) => t.t != endLabel)) {
+    if (times.length > 1 && 100 - times.last.x < _labelRoom * 2) {
+      times.removeLast();
     }
-  } else {
-    times.add(DlTime(F.hm(a1), 0, 'l'));
-    times.add(
-      DlTime(F.hm(b0), next != null ? w[0] : 100, next != null ? 'start' : 'r'),
-    );
+    times.add(DlTime(endLabel, 100, 'r'));
+  }
+  // the now dot, on the course or gap the clock is in
+  var nowX = now.min >= items.last.to ? 100.0 : 0.0;
+  var past = 0.0;
+  for (final (i, x) in items.indexed) {
+    if (now.min >= x.from && now.min <= x.to) {
+      final f = (now.min - x.from) / math.max(1, x.to - x.from);
+      nowX = at[i] + w[i] * f;
+      if (x.cur) past = f * 100;
+      break;
+    }
+    if (now.min > x.to) nowX = at[i] + w[i];
   }
   final foot = free
       ? Tpl.plusDeCours('**${F.hm(a1)}**')
       : next != null
       ? Tpl.pause('**${F.dur(b0 - a1)}**', F.hm(a1), F.hm(b0))
       : Tpl.suiteInconnue;
-  final past = cur == null
-      ? 0.0
-      : ((now.min - a0) / (a1 - a0) * 100).clamp(0, 100).toDouble();
-  final nowX = cur == null ? 0.0 : past / 100 * w[0];
   final r = room ?? 'aucune salle connue';
   final aria = StringBuffer();
   if (cur != null) {

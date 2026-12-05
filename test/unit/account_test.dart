@@ -106,6 +106,8 @@ void main() {
     expect(app.merged.own, isNotEmpty);
     expect(app.exams, hasLength(3));
     app.finishGuide();
+    // after the guide, straight to Accueil (the decision)
+    expect(app.screen, anyOf(2, 3, 9));
     await idle();
     expect(cloud.guided, contains('gg@exemple.test'));
     // the next launch: signed in already, no login, no guide
