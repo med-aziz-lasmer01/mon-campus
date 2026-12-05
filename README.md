@@ -19,7 +19,7 @@ Images rendues par les tests (mercredi 2 décembre, 11:30).
 | Rôle | Ce qu'il fait |
 |---|---|
 | **Étudiant** | Crée son compte (e-mail, mot de passe, nom, groupe), voit le guide une seule fois. Voit l'emploi du temps (cours déplacés / annulés) et les examens publiés, lit les annonces (Scolarité, Club, Événement), cherche une salle libre pour un créneau, reçoit les notifications, interroge Campy. |
-| **Admin** | Se connecte au même écran (le rôle ouvre le bon espace) : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles (nom, révision ou cours seulement), groupes et rôles ; importe l’emploi du temps d’un groupe ou les examens depuis une photo / un PDF, vérifié avant d’être enregistré ; cherche une salle libre. |
+| **Admin** | Se connecte au même écran, arrive sur les groupes (menu ≡ pour le reste) : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles (nom, révision ou cours seulement), groupes et rôles ; importe l’emploi du temps d’un groupe ou les examens depuis une photo / un PDF, vérifié avant d’être enregistré ; cherche une salle libre. |
 | **Club** | Publie les annonces de ses événements (catégorie Événement) avec le lien du post ; cherche une salle libre. |
 
 **Les salles, les groupes, les emplois du temps et les annonces viennent tous de l'admin** : l'application ne suppose pas les salles d'une faculté. Une base vide donne une application vide. La session reste ouverte jusqu'à « Se déconnecter ».
@@ -83,7 +83,7 @@ Un appui sur la notification d’une annonce ouvre son post. Envoyées par le se
 
 ## Installer l'APK
 
-1. Téléphone récent : `MonCampus-2.2.0-arm64.apk`. Sinon : `MonCampus-2.2.0-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
+1. Téléphone récent : `MonCampus-2.2.1-arm64.apk`. Sinon : `MonCampus-2.2.1-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
 2. Autoriser l'installation depuis cette source, ouvrir le fichier.
 3. Accepter les notifications, « C'est parti », créer son compte ou se connecter.
 

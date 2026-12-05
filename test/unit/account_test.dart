@@ -128,7 +128,10 @@ void main() {
     app.authMode(false);
     app.authSet(mail: 'admin@exemple.test', password: 'motdepasse');
     await app.authSubmit();
-    expect([app.screen, app.admin.page, app.admin.role], [13, 'home', 'admin']);
+    expect(
+      [app.screen, app.admin.page, app.admin.role],
+      [13, 'groupes', 'admin'],
+    );
     app.dispose();
     final again = await makeApp(
       cloud: cloud,

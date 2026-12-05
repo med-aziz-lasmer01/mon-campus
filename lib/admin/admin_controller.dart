@@ -17,11 +17,12 @@ class AdminController extends ChangeNotifier {
   /// An admin or club account already signed in: its space.
   void resume(String r) {
     role = r;
+    drawer = false;
     _stack
       ..clear()
-      ..add('home');
+      ..add(landing);
     touch();
-    load('home');
+    load(landing);
   }
 
   final List<String> _stack = ['login'];
@@ -128,6 +129,36 @@ class AdminController extends ChangeNotifier {
 
   bool get isAdmin => role == 'admin';
 
+  /// The first page: the groups for the admin, the club's own space else.
+  String get landing => isAdmin ? 'groupes' : 'home';
+
+  /// The admin's sections drawer.
+  bool drawer = false;
+
+  void openDrawer() {
+    drawer = true;
+    touch();
+  }
+
+  void closeDrawer() {
+    drawer = false;
+    touch();
+  }
+
+  /// A section picked in the drawer: the groups stay behind it.
+  void section(String p) {
+    drawer = false;
+    _stack
+      ..clear()
+      ..add(landing);
+    if (p == landing) {
+      touch();
+      load(p);
+    } else {
+      open(p);
+    }
+  }
+
   void touch() {
     error = null;
     done = null;
@@ -148,6 +179,11 @@ class AdminController extends ChangeNotifier {
 
   /// False when there is nothing left to go back to (leave the space).
   bool back() {
+    // the drawer closes first
+    if (drawer) {
+      closeDrawer();
+      return true;
+    }
     if (_stack.length <= 1 || page == 'home') return false;
     _stack.removeLast();
     touch();
@@ -207,17 +243,19 @@ class AdminController extends ChangeNotifier {
     });
     if (!ok) return;
     password = '';
+    drawer = false;
     _stack
       ..clear()
-      ..add('home');
+      ..add(landing);
     notifyListeners();
-    await load('home');
+    await load(landing);
   }
 
   Future<void> signOut() async {
     final out = onSignOut;
     out == null ? await repo.signOut() : await out();
     role = 'etudiant';
+    drawer = false;
     password = '';
     _stack
       ..clear()

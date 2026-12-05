@@ -34,6 +34,7 @@ class AdminScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => Scr(
+        overlay: [if (c.drawer) Positioned.fill(child: _drawer(c))],
         body: Body(
           refresh: false,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -65,7 +66,7 @@ class AdminScreen extends StatelessWidget {
   Widget _head(AdminController c) {
     final title = switch (c.page) {
       'login' => 'Compte admin ou club',
-      'home' => c.isAdmin ? 'Tableau de bord' : 'Espace club',
+      'home' => 'Espace club',
       'seances' => 'Emploi du temps',
       'seance' => 'Séance',
       'examens' => 'Examens',
@@ -80,13 +81,42 @@ class AdminScreen extends StatelessWidget {
       'import' => 'Vérifier l’import',
       _ => 'Salle libre',
     };
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: T.title(28, h: 1.1)),
+    );
+    // the admin lands on the groups: the other sections are in the drawer
+    final root = c.isAdmin && c.page == 'groupes';
     return TopH(
-      left: Semantics(
-        header: true,
-        child: Text(title, style: T.title(28, h: 1.1)),
-      ),
-      // a signed-in admin's dashboard is its first page
-      right: app.account != null && app.staff && c.page == 'home'
+      left: !root
+          ? heading
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                Press(
+                  key: const ValueKey('admin-menu'),
+                  onTap: c.openDrawer,
+                  label: 'Menu',
+                  excludeSemantics: true,
+                  color: null,
+                  noBorder: true,
+                  shadow: 0,
+                  // drawn: the app's fonts have no ≡
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Container(width: 22, height: 3, color: K.ink),
+                    ],
+                  ),
+                ),
+                heading,
+              ],
+            ),
+      // a signed-in account has nothing behind its first page
+      right: app.account != null && app.staff && (root || c.page == 'home')
           ? const SizedBox.shrink()
           : TextBtn(
               S.retour,
@@ -148,26 +178,100 @@ class AdminScreen extends StatelessWidget {
     ),
   ];
 
+  /// The admin's sections, from the left; a tap outside closes it.
+  Widget _drawer(AdminController c) => LayoutBuilder(
+    builder: (context, box) {
+      final width = box.maxWidth * .84 > 320 ? 320.0 : box.maxWidth * .84;
+      final pad = MediaQuery.paddingOf(context);
+      const sections = [
+        ('groupes', 'Groupes', 'Liste modifiable'),
+        ('seances', 'Emploi du temps', 'Créer, déplacer, annuler'),
+        ('examens', 'Examens', 'Planifier un examen et sa salle'),
+        ('annonces', 'Publier une annonce', 'Pour tous ou un groupe'),
+        ('salles', 'Salles', 'Nom, révision ou cours seulement'),
+        ('comptes', 'Comptes', 'Rôles des comptes'),
+        ('libre', 'Salle libre', 'Choisir un jour et un créneau'),
+      ];
+      final panel = Container(
+        width: width,
+        padding: EdgeInsets.fromLTRB(
+          16,
+          (pad.top < 32 ? 32 : pad.top) + 8,
+          16,
+          pad.bottom + 12,
+        ),
+        decoration: const BoxDecoration(
+          color: K.paper,
+          border: Border(right: BorderSide(color: K.ink, width: 2)),
+          boxShadow: K.shadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Text(
+              '${c.repo.email ?? ''} · ${_roles[c.role]}',
+              style: T.mono(12, c: K.muted),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(right: 4, bottom: 4),
+                children: [
+                  for (final (page, title, sub) in sections)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _tile(
+                        title,
+                        sub,
+                        () => c.section(page),
+                        key: ValueKey('admin-$page'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            TextBtn(S.seDeconnecter, onTap: c.signOut),
+          ],
+        ),
+      );
+      return Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        label: 'Menu',
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                key: const ValueKey('admin-outside'),
+                onTap: c.closeDrawer,
+                child: ColoredBox(color: K.inkA(.3)),
+              ),
+            ),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: -1, end: 0),
+              duration: Duration(milliseconds: app.reduceMotion ? 0 : 200),
+              curve: Curves.easeOut,
+              builder: (_, t, child) => Positioned(
+                left: t * width,
+                top: 0,
+                bottom: 0,
+                child: child!,
+              ),
+              child: panel,
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  /// The club's space (the admin has the drawer instead).
   List<Widget> _home(AdminController c) => [
     Text(
       '${c.repo.email ?? ''} · ${_roles[c.role]}',
       style: T.mono(14, c: K.muted),
     ),
-    if (c.isAdmin) ...[
-      _nav(c, 'seances', 'Emploi du temps', 'Créer, déplacer, annuler'),
-      _nav(c, 'examens', 'Examens', 'Planifier un examen et sa salle'),
-    ],
-    _nav(
-      c,
-      'annonces',
-      'Publier une annonce',
-      c.isAdmin ? 'Pour tous ou un groupe' : 'Les événements de ton club',
-    ),
-    if (c.isAdmin) ...[
-      _nav(c, 'salles', 'Salles', 'Nom, révision ou cours seulement'),
-      _nav(c, 'groupes', 'Groupes', 'Liste modifiable'),
-      _nav(c, 'comptes', 'Comptes', 'Rôles des comptes'),
-    ],
+    _nav(c, 'annonces', 'Publier une annonce', 'Les événements de ton club'),
     _nav(c, 'libre', 'Salle libre', 'Choisir un jour et un créneau'),
     TextBtn(S.seDeconnecter, onTap: c.signOut),
   ];

@@ -91,7 +91,7 @@ Future<void> login(WidgetTester t, String password) async {
 }
 
 void main() {
-  testWidgets('admin: login, dashboard, a conflict is shown, then saved', (
+  testWidgets('admin: login, groups first, a conflict is shown, then saved', (
     t,
   ) async {
     final repo = FakeAdmin('admin');
@@ -101,10 +101,37 @@ void main() {
     await login(t, 'non');
     expect(find.text('E-mail ou mot de passe incorrect'), findsOneWidget);
     await login(t, 'ok');
-    expect(find.text('Tableau de bord'), findsOneWidget);
-    for (final p in ['seances', 'examens', 'annonces', 'salles', 'comptes']) {
+    // straight on the groups: no dashboard
+    expect(app.admin.page, 'groupes');
+    expect(find.text('Tableau de bord'), findsNothing);
+    expect(find.text('+ NOUVEAU GROUPE'), findsOneWidget);
+    Future<void> menu() async {
+      await t.tap(find.byKey(const ValueKey('admin-menu')));
+      await settle(t);
+    }
+
+    await menu();
+    for (final p in [
+      'groupes', 'seances', 'examens', 'annonces', 'salles', 'comptes', 'libre',
+    ]) {
       expect(find.byKey(ValueKey('admin-$p')), findsOneWidget, reason: p);
     }
+    expect(find.text(S.seDeconnecter), findsOneWidget);
+    // Android back, then a tap outside: the drawer closes first
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect([app.screen, app.admin.page, app.admin.drawer], [13, 'groupes', false]);
+    await menu();
+    await t.tapAt(const Offset(370, 400));
+    await settle(t);
+    expect(app.admin.drawer, isFalse);
+    await menu();
+    await t.tap(find.byKey(const ValueKey('admin-seances')));
+    await settle(t);
+    expect([app.admin.page, app.admin.drawer], ['seances', false]);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(app.admin.page, 'groupes');
     app.admin.groupe = 'G1';
     app.admin.open('seances');
     await settle(t);
@@ -144,6 +171,7 @@ void main() {
     await settle(t);
     await login(t, 'ok');
     expect(find.text('Espace club'), findsOneWidget);
+    expect(find.byKey(const ValueKey('admin-menu')), findsNothing);
     expect(find.byKey(const ValueKey('admin-annonces')), findsOneWidget);
     expect(find.byKey(const ValueKey('admin-libre')), findsOneWidget);
     for (final p in ['seances', 'examens', 'salles', 'groupes', 'comptes']) {
