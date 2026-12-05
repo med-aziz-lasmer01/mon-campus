@@ -68,9 +68,12 @@ const _greetFr = {'bonjour', 'salut', 'bonsoir', 'coucou'};
 const _greetEn = {'hello', 'hi', 'hey'};
 const _filler = {'campy', 'ya', 'there', 'toi', 'tous', 'everyone', 'all'};
 
-const greetDj = 'Aslema! Chnowa t7eb ta3ref 3al campus?';
-const greetFr = 'Bonjour ! Que veux-tu savoir sur le campus ?';
-const greetEn = 'Hello! What do you want to know about the campus?';
+const greetDj =
+    'Tnejem ts3elni 3la el emploi mta3ek, el examens, wela el 9a3at el fargha. Ektebli su2elek.';
+const greetFr =
+    'Tu peux me demander ton emploi du temps, tes examens ou les salles libres. Écris ta question.';
+const greetEn =
+    'You can ask me about your timetable, your exams or the free rooms. Type your question.';
 
 /// The deterministic reply when [q] is ONLY a greeting, in its language;
 /// null otherwise.

@@ -177,7 +177,7 @@ abstract final class S {
   static const aucuneConv = 'Aucune conversation pour le moment';
   static const demanderCampy = 'Demander à Campy';
   static const fallback =
-      'Ma na3rafch. Je réponds seulement avec les données du campus.';
+      'Je n’ai pas pu répondre à ça. Demande-moi ton emploi, tes examens, les salles, les annonces ou une question sur tes cours.';
   static const raccourcis = 'Raccourcis';
   static const campyReflechit = 'Campy réfléchit';
   static const trail = ['Photo', 'Classée', 'Quiz', 'Ekteb'];

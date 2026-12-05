@@ -59,8 +59,7 @@ void main() {
       await idle();
       expect(llm.calls, 0);
       final m = lastAns(app);
-      expect(m.answer, isNull);
-      final a = app.ai.route(m.text!, app.askContext);
+      final a = m.answer!;
       expect([a.key, a.dj, a.tool, a.facts], ['greet', want, null, isEmpty]);
       app.dispose();
     });

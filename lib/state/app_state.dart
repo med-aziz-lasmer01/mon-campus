@@ -14,7 +14,7 @@ import '../ai/asked_when.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
-import '../ai/lang.dart' show langOf;
+import '../ai/lang.dart' show greeting, langOf;
 import '../ai/intent.dart';
 import '../ai/route.dart' show asksStudyMethod;
 import '../ai/route.dart' as router show route;
@@ -1881,6 +1881,16 @@ class AppState extends ChangeNotifier {
     _render();
   }
 
+  /// Every material read, numbered, up to what one question may carry.
+  String allSupports() {
+    final b = StringBuffer();
+    for (final (i, x) in supports.all.indexed) {
+      if (x.text.isNotEmpty) b.write('[Support ${i + 1}] ${x.text}\n\n');
+    }
+    final all = b.toString().trim();
+    return all.length > maxPage ? all.substring(0, maxPage) : all;
+  }
+
   /// "J'ai cours demain ?", "quelle salle est libre à 11:50 ?": answered on
   /// the phone from the published week, exams and rooms — exact, and it works
   /// offline. Null for any other question.
@@ -1894,7 +1904,15 @@ class AppState extends ChangeNotifier {
     String say(String fr, String aeb, String en) =>
         lang == 'aeb' ? aeb : (lang == 'en' ? en : fr);
     final slots = campus.slots;
-    final day = today.add(ahead ?? 0);
+    // a greeting: the same sentence every time, online or not
+    if (greeting(q) case final hello?) {
+      return Answer(key: 'greet', dj: hello);
+    }
+    // "tomorrow" is the next day with classes (a Saturday asks about Monday)
+    final next = saysTomorrow(q)
+        ? nextTeachingDay(campus, sday, today)
+        : null;
+    final day = next ?? today.add(ahead ?? 0);
     final holiday = campus.holidays.any(
       (h) => day.compareTo(h.from) >= 0 && day.compareTo(h.to) <= 0,
     );
@@ -1928,7 +1946,13 @@ class AppState extends ChangeNotifier {
       );
     }
 
-    if (key != 'cours' || ahead == null || ahead == 0) return null;
+    if ((key != 'cours' && key != 'examens') ||
+        ahead == null ||
+        ahead == 0) {
+      return null;
+    }
+    // "quand est mon examen ?" stays the exams answer
+    if (key == 'examens' && !saysTomorrow(q)) return null;
     final list = sday.classes(day);
     final off = [
       for (final e in merged.cancelled)
@@ -1980,10 +2004,14 @@ class AppState extends ChangeNotifier {
         lines.add('${S.coursAnnule} : ${e.mat} · ${Tpl.when(e, slots)}');
       }
       for (final x in exams) {
-        if (x.date == day) {
+        // that day, and any exam on the days skipped before it
+        final d = x.date;
+        if (d != null &&
+            (d == day || (d.compareTo(today) > 0 && d.compareTo(day) < 0))) {
           lines.add(
             [
               '${S.examsTitre} : ${x.mat}',
+              if (d != day) F.dayCaps(d),
               if (x.time != null) F.hm(x.time!),
               ?x.where,
             ].join(' · '),
@@ -2087,7 +2115,12 @@ class AppState extends ChangeNotifier {
     if (history.isNotEmpty && history.last.role == 'student') {
       history[history.length - 1] = (role: 'student', text: cut(q));
     }
-    final page = chat.page.isNotEmpty ? chat.page : supportPage(q);
+    var page = chat.page.isNotEmpty ? chat.page : supportPage(q);
+    // a study question naming no subject: the student's materials first
+    // (a named subject without materials borrows no other subject's)
+    if (page.isEmpty && subjectIn(q) == null && (explain || asksQuiz(q))) {
+      page = allSupports();
+    }
     final at = '${today.iso}T${F.hm(now.min)}:00+01:00';
 
     Future<(LlmReply, GuardResult)> attempt({bool retry = false}) async {

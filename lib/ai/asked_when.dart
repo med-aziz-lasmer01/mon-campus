@@ -28,6 +28,11 @@ int? daysAhead(String q, int today) {
   return null;
 }
 
+/// "demain" / "ghodwa" / "tomorrow": the next day with classes is meant.
+bool saysTomorrow(String q) =>
+    RegExp(r'\b(demain|ghodwa|ghadwa|tomorrow)\b|غدوة|غدا').hasMatch(norm(q)) &&
+    !RegExp(r'apres[- ]?demain|ba3d ghodwa|after tomorrow').hasMatch(norm(q));
+
 /// The time of day [q] names ("11:50", "11h50", "14 h"), in minutes.
 int? askedTime(String q) {
   final m = RegExp(
