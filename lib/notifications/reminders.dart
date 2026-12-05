@@ -123,6 +123,15 @@ class FlnPlugin implements NotifPlugin {
         android: AndroidInitializationSettings('ic_stat_mc'),
       ),
     );
+    // the server push uses this channel, even before any local notification
+    await _android?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'mon_campus',
+        'MON CAMPUS',
+        description: 'Examens, annonces, révisions',
+        importance: Importance.high,
+      ),
+    );
     return true;
   }
 
@@ -196,6 +205,13 @@ class LocalReminders implements Reminders {
   Future<void> openExactSettings() async {
     if (!_ready) return;
     await _p.requestExact();
+  }
+
+  /// A server push received while the app is open.
+  int _pushed = 0;
+  Future<void> push(String title, String body) async {
+    if (!_ready) return;
+    await _p.show(9000 + (_pushed++ % 100), title: title, body: body);
   }
 
   tz.TZDateTime _tz(DateTime wall) => tz.TZDateTime(

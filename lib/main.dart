@@ -22,6 +22,8 @@ import 'data/supabase_cloud_repository.dart';
 import 'data/sync.dart';
 import 'logic/clock.dart';
 import 'notifications/background.dart';
+import 'notifications/fcm_push.dart';
+import 'notifications/push.dart';
 import 'notifications/reminders.dart';
 
 Future<void> main() async {
@@ -49,8 +51,16 @@ Future<void> main() async {
     }
   }
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  unawaited(scheduleAnnouncementCheck());
+  unawaited(scheduleAnnouncementCheck(cloud: cloud is SupabaseCloudRepository));
   final clock = RealClock();
+  final reminders = LocalReminders(clock.location);
+  final Push push = cloud is SupabaseCloudRepository
+      ? FcmPush(
+          Supabase.instance.client,
+          signIn: cloud.signIn,
+          show: reminders.push,
+        )
+      : const NoPush();
   final campus = FileCampusRepository(
     cacheDir: getApplicationDocumentsDirectory,
   );
@@ -62,7 +72,8 @@ Future<void> main() async {
       profiles: LocalProfileRepository(),
       ai: LocalAiClient(() => user.student),
       clock: clock,
-      reminders: LocalReminders(clock.location),
+      reminders: reminders,
+      push: push,
       // the shared database when the cloud is built in, else the online file
       sync: cloud is SupabaseCloudRepository
           ? CampusSync(

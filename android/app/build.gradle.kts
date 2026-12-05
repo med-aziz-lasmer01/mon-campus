@@ -6,6 +6,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Server push (FCM) only when the Firebase file is there (git-ignored).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Release signing: android/key.properties (git-ignored) → storeFile, storePassword, keyAlias, keyPassword.
 val keyProps = Properties().apply {
     val f = rootProject.file("key.properties")

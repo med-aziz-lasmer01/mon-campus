@@ -46,6 +46,7 @@ import '../logic/profile_validator.dart';
 import '../logic/slots.dart';
 import '../logic/status.dart';
 import '../notifications/background.dart' show bgNotifiedKey;
+import '../notifications/push.dart';
 import '../notifications/reminders.dart';
 
 part 'onboarding.dart';
@@ -75,10 +76,14 @@ class AppState extends ChangeNotifier {
     this.docs = const NoDocExtractor(),
     this.docSource,
     this.adminRepo = const NoAdmin(),
+    this.push = const NoPush(),
   });
 
   /// The admin / club side of the campus database (its own session).
   final AdminRepo adminRepo;
+
+  /// Server push (FCM) for the student's class.
+  final Push push;
   late final AdminController admin = AdminController(adminRepo);
   int _adminFrom = 1;
 
@@ -653,7 +658,23 @@ class AppState extends ChangeNotifier {
 
   /// Reschedule reminders and announce unseen announcements. On the very
   /// first launch the current announcements are only marked as seen.
+  String? _pushKey;
+
+  /// Gives the phone's class to the server push, when it changed.
+  Future<void> _registerPush() async {
+    if (sp == null) return;
+    final key = '$groupId|${user.notif}|${cloud.uid}';
+    if (key == _pushKey) return;
+    _pushKey = key;
+    final ok = await push.register(
+      groupId.isEmpty ? null : groupId,
+      annonces: user.notif,
+    );
+    if (!ok) _pushKey = null; // the next change tries again
+  }
+
   Future<void> _dataChanged() async {
+    unawaited(_registerPush());
     await reminders.rescheduleExams(exams, user.toggles, clock.now());
     // already notified while the app was closed
     final prefs = await SharedPreferences.getInstance();
@@ -665,7 +686,10 @@ class AppState extends ChangeNotifier {
     } else {
       for (final a in annsSorted.reversed) {
         if (!user.notifiedIds.contains(a.id)) {
-          if (user.notif && !user.readIds.contains(a.id)) {
+          // with server push the announcement has already been notified
+          if (user.notif &&
+              !user.readIds.contains(a.id) &&
+              !(prefs.getBool(pushOnKey) ?? false)) {
             await reminders.announce(a);
           }
           user.notifiedIds.add(a.id);
@@ -1318,6 +1342,7 @@ class AppState extends ChangeNotifier {
   void notif() {
     user.notif = !user.notif;
     user.save();
+    unawaited(_registerPush());
     notifyListeners();
   }
 

@@ -14,6 +14,7 @@ import 'data/profile_repository.dart';
 import 'data/sync.dart';
 import 'data/user_repository.dart';
 import 'logic/clock.dart';
+import 'notifications/push.dart';
 import 'notifications/reminders.dart';
 import 'router.dart';
 import 'state/app_state.dart';
@@ -39,8 +40,10 @@ class App extends StatefulWidget {
     this.docs = const NoDocExtractor(),
     this.docSource,
     this.adminRepo = const NoAdmin(),
+    this.push = const NoPush(),
   });
   final AdminRepo adminRepo;
+  final Push push;
   final CloudRepository cloud;
   final LlmClient llm;
   final DocExtractor docs;
@@ -88,6 +91,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         docs: widget.docs,
         docSource: widget.docSource,
         adminRepo: widget.adminRepo,
+        push: widget.push,
       )..init());
 
   @override

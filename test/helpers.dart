@@ -12,6 +12,7 @@ import 'package:mon_campus/data/local_user_repository.dart';
 import 'package:mon_campus/data/photo_source.dart';
 import 'package:mon_campus/data/sync.dart';
 import 'package:mon_campus/data/profile_repository.dart';
+import 'package:mon_campus/notifications/push.dart';
 import 'package:mon_campus/notifications/reminders.dart';
 import 'package:mon_campus/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -68,6 +69,7 @@ Future<AppState> makeApp({
   DocExtractor docs = const NoDocExtractor(),
   DocSource? docSource,
   AdminRepo adminRepo = const NoAdmin(),
+  Push push = const NoPush(),
   CampusSync Function(FileCampusRepository repo)? sync,
   Duration syncPeriod = const Duration(minutes: 2),
   Duration syncDebounce = const Duration(seconds: 30),
@@ -96,6 +98,7 @@ Future<AppState> makeApp({
     docs: docs,
     docSource: docSource,
     adminRepo: adminRepo,
+    push: push,
     sync: sync?.call(campus),
     syncPeriod: syncPeriod,
     syncDebounce: syncDebounce,

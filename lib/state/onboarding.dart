@@ -1305,6 +1305,8 @@ extension Onboarding on AppState {
     chat.clearAsk();
     await profiles.clear();
     await profiles.clearDraft();
+    _pushKey = null;
+    unawaited(push.unregister());
     ob = null;
     show(1);
     unawaited(reminders.rescheduleExams(const [], user.toggles, clock.now()));

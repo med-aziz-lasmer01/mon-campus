@@ -58,6 +58,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>
+        <!-- server push: the app's icon and channel -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_mc" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="mon_campus" />
     </application>
     <queries>
         <intent>

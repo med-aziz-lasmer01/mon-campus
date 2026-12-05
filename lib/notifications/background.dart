@@ -11,6 +11,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../data/campus_repository.dart';
 import '../data/file_campus_repository.dart';
+import '../data/supabase_cloud_repository.dart';
 import '../data/sync.dart';
 import '../logic/clock.dart';
 import 'reminders.dart';
@@ -60,6 +61,8 @@ Future<void> checkAnnouncements({
 void backgroundDispatcher() {
   Workmanager().executeTask((_, _) async {
     try {
+      // a cloud build never reads the online file (see below)
+      if (SupabaseCloudRepository.configured) return true;
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
       final campus = FileCampusRepository(
@@ -79,11 +82,17 @@ void backgroundDispatcher() {
   });
 }
 
-/// Called at start-up. No campus URL: nothing to watch.
-Future<void> scheduleAnnouncementCheck() async {
+/// Called at start-up. No campus URL: nothing to watch. A [cloud] build gets
+/// its announcements from the shared database (server push), so the online
+/// file is no longer read: it would overwrite what the database published.
+Future<void> scheduleAnnouncementCheck({bool cloud = false}) async {
   if (CampusSync.defineUrl.isEmpty) return;
   try {
     await Workmanager().initialize(backgroundDispatcher);
+    if (cloud) {
+      await Workmanager().cancelByUniqueName(_task);
+      return;
+    }
     await Workmanager().registerPeriodicTask(
       _task,
       _task,

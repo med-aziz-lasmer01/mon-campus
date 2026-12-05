@@ -64,3 +64,7 @@ hs_err_pid*.log
 replay_pid*.log
 supabase/.temp/
 mon-campus/
+
+# Firebase (server push): kept out of the repo
+android/app/google-services.json
+*firebase-adminsdk*.json
