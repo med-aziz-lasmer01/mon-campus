@@ -506,10 +506,22 @@ class AdminScreen extends StatelessWidget {
         (f['cible'] as String?) ?? '',
         (g) => c.set('cible', g.isEmpty ? null : g),
       ),
+      _text(
+        c,
+        'source_url',
+        'Lien du post (Facebook)',
+        hint: 'https://… (facultatif)',
+        caps: TextCapitalization.none,
+        keyboard: TextInputType.url,
+      ),
       _save(c, () {
         final titre = _clean(f['titre']);
         if (titre == null) {
           return c.fail('Le titre est obligatoire');
+        }
+        final url = _clean(f['source_url']);
+        if (url != null && !RegExp(r'^https?://\S+$').hasMatch(url)) {
+          return c.fail('Le lien doit commencer par https://');
         }
         c.save('annonces', {
           if (f['id'] != null) 'id': f['id'],
@@ -517,6 +529,7 @@ class AdminScreen extends StatelessWidget {
           'texte': _clean(f['texte']),
           'categorie': f['categorie'],
           'cible': f['cible'],
+          'source_url': url,
         }, list: 'annonces', ok: 'Annonce publiée');
       }, f['id'] == null ? 'Publier' : null),
       if (f['id'] != null)

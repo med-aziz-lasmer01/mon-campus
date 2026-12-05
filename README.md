@@ -18,9 +18,11 @@ Images rendues par les tests (mercredi 2 décembre, 11:30).
 
 | Rôle | Ce qu'il fait |
 |---|---|
-| **Étudiant** | Choisit son groupe. Voit l'emploi du temps (cours déplacés / annulés) et les examens publiés, lit les annonces (Scolarité, Club, Événement), cherche une salle libre pour un créneau, reçoit les notifications, interroge Campy. |
-| **Admin** | « Compte admin ou club » : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles, groupes et rôles ; cherche une salle libre. |
+| **Étudiant** | Crée son compte (e-mail, mot de passe, nom, groupe), voit le guide une seule fois. Voit l'emploi du temps (cours déplacés / annulés) et les examens publiés, lit les annonces (Scolarité, Club, Événement), cherche une salle libre pour un créneau, reçoit les notifications, interroge Campy. |
+| **Admin** | Se connecte au même écran (le rôle ouvre le bon espace) : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles, groupes et rôles ; cherche une salle libre. |
 | **Club** | Publie les annonces de ses événements ; cherche une salle libre. |
+
+**Les salles, les groupes, les emplois du temps et les annonces viennent tous de l'admin** : l'application ne suppose pas les salles d'une faculté. Une base vide donne une application vide. La session reste ouverte jusqu'à « Se déconnecter ».
 
 Chaque droit est vérifié **par la base** (Row Level Security) ; l'application ne fait que masquer ce qu'un rôle ne peut pas faire.
 
@@ -56,7 +58,8 @@ flowchart LR
 | `salles` | `id`, `nom`, `type`, `batiment`, `capacite` |
 | `seances` | `groupe_id`, `matiere`, `type`, `enseignant`, `salle_id`, `jour`, `debut`, `fin`, `statut` (prevu · deplace · annule) |
 | `examens` | `groupe_id`, `matiere`, `date`, `debut`, `fin`, `salle_id`, `statut` |
-| `annonces` | `titre`, `texte`, `categorie`, `cible` (vide = tous), `auteur_id`, `date` |
+| `annonces` | `titre`, `texte`, `categorie`, `cible` (vide = tous), `auteur_id`, `date`, `source_url` |
+| `profiles` | `id`, `prenom` (nom complet), `groupe`, `guide_seen` |
 | `push_tokens` | `user_id`, `token`, `groupe_id`, `annonces` |
 
 Schéma et règles : `supabase/migrations/` ; preuve des droits et des conflits : `supabase/tests/shared_campus_rules.sql` (tout est annulé à la fin du test).
@@ -67,7 +70,7 @@ Pas de serveur REST écrit à la main : l'API est celle de Supabase (REST sur le
 
 | Conception | Ici |
 |---|---|
-| `POST /auth/register`, `/auth/login` | Supabase Auth. L'étudiant a une session anonyme (compte e-mail facultatif) et choisit son groupe ; admin et club se connectent par e-mail |
+| `POST /auth/register`, `/auth/login` | Supabase Auth par e-mail et mot de passe ; `rpc my_role` donne le rôle |
 | `PUT /me/fcm-token` | upsert dans `push_tokens` |
 | `GET /me/accueil`, `/seances`, `/examens`, `/annonces` | lecture des tables, puis temps réel (Realtime) |
 | `GET /salles/libres` | calculé dans l'app à partir des séances et des examens |
@@ -80,9 +83,9 @@ Envoyées par le serveur (triggers + `pg_cron` → fonction `notify` → FCM) : 
 
 ## Installer l'APK
 
-1. Téléphone récent : `MonCampus-2.0.0-arm64.apk`. Sinon : `MonCampus-2.0.0-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
+1. Téléphone récent : `MonCampus-2.1.0-arm64.apk`. Sinon : `MonCampus-2.1.0-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
 2. Autoriser l'installation depuis cette source, ouvrir le fichier.
-3. Accepter les notifications, « C'est parti », choisir son groupe.
+3. Accepter les notifications, « C'est parti », créer son compte ou se connecter.
 
 ## Lancer le projet
 
@@ -103,10 +106,10 @@ Fichiers à fournir, **jamais dans le dépôt** : `supabase.env.json` (`SUPABASE
 
 ## Limites, honnêtement
 
-- Vérifié sur un téléphone (Galaxy A16) : inscription par groupe, emploi du temps et examens publiés, salles libres par créneau, deux questions à Campy, une notification d'annonce avec l'app en arrière-plan.
+- Vérifié sur un téléphone (Galaxy A16), avant la version 2.1 : emploi du temps et examens publiés, salles libres par créneau, deux questions à Campy, une notification d'annonce avec l'app en arrière-plan.
+- Pas de connexion Google (e-mail et mot de passe seulement). La première connexion demande le réseau.
 - **Pas encore vérifié sur téléphone** : connexion avec un vrai compte admin ou club, modification par l'admin vue en direct par un étudiant, notification de cours déplacé, d'examen et rappel de 18:00, app retirée des applications récentes. Les règles et les textes sont couverts par des tests.
 - Un téléphone « forcé à s'arrêter » dans les réglages ne reçoit plus de notification (règle Android).
-- L'emploi du temps publié au départ vient des données relevées par l'équipe ; il est complet pour SI2-Gr1, partiel ou vide pour les autres groupes.
 - Les rappels du soir supposent un serveur Supabase actif ; le modèle de Campy dépend du quota gratuit de Gemini.
 
 ## En plus de la conception

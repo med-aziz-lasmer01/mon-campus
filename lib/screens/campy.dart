@@ -115,18 +115,12 @@ class _CampyScreenState extends State<CampyScreen> {
       top: [_head()],
       nav: Nav(app, '7'),
       bottom: [
-        if (app.campySheet == 'history')
-          DragDismiss(onDismiss: app.closeCampySheet, child: _historySheet())
-        else if (app.campySheet == 'attach')
+        if (app.campySheet == 'attach')
           DragDismiss(onDismiss: app.closeCampySheet, child: _attachSheet())
         else if (app.attached.isNotEmpty)
           _preview()
         else ...[
-          if (chat.photoQuiz || chat.chat != Chat.ask)
-            _changeSubject()
-          else if (chat.composer == 'ask' &&
-              (chat.hasAsk || app.history.all.isNotEmpty))
-            _newConversation(),
+          if (chat.photoQuiz || chat.chat != Chat.ask) _changeSubject(),
           if (chat.composer != 'none') _composer(),
         ],
       ],
@@ -147,6 +141,7 @@ class _CampyScreenState extends State<CampyScreen> {
             ),
           ),
         ToastView(app, top: true),
+        if (app.campySheet == 'history') Positioned.fill(child: _drawer()),
       ],
       body: Semantics(
         liveRegion: true,
@@ -168,22 +163,53 @@ class _CampyScreenState extends State<CampyScreen> {
 
   // ------------------------------------------------------------ header + strip
   Widget _head() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+    padding: const EdgeInsets.fromLTRB(12, 8, 24, 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
         Row(
-          spacing: 12,
+          spacing: 8,
           children: [
-            const CampyAvatar(size: 44),
-            Expanded(
+            // the conversations, then the way back to Accueil
+            Press(
+              key: const ValueKey('campy-menu'),
+              onTap: app.openHistory,
+              label: S.conversations,
+              excludeSemantics: true,
+              color: null,
+              noBorder: true,
+              shadow: 0,
+              // drawn: the app's fonts have no ≡
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
                 children: [
-                  const H1(S.campy),
-                  Text(S.campySub, style: T.sub()),
+                  for (var i = 0; i < 3; i++)
+                    Container(width: 22, height: 3, color: K.ink),
                 ],
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                key: const ValueKey('campy-home'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => app.goTo('now'),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    const CampyAvatar(size: 44),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const H1(S.campy),
+                          Text(S.campySub, style: T.sub()),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -584,19 +610,6 @@ class _CampyScreenState extends State<CampyScreen> {
   }
 
   // ------------------------------------------------------------ composer
-  Widget _newConversation() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 24),
-    color: K.paper,
-    alignment: Alignment.centerLeft,
-    child: Wrap(
-      spacing: 24,
-      children: [
-        TextBtn(S.nouvelleConversation, onTap: app.newConversation),
-        TextBtn(S.historique, onTap: app.openHistory),
-      ],
-    ),
-  );
-
   /// A quiz can always be left.
   Widget _changeSubject() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -726,109 +739,164 @@ class _CampyScreenState extends State<CampyScreen> {
     );
   }
 
-  /// Every saved conversation, newest first; a tap reopens it.
-  Widget _historySheet() => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * .6,
-    ),
-    child: SheetBox(
-      label: S.conversations,
-      flexible: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          Row(
+  /// The left drawer: a new conversation, the recent ones, the profile.
+  /// A tap outside (or back) closes it.
+  Widget _drawer() {
+    final recent = app.history.all.reversed.toList();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth * .84 > 320 ? 320.0 : box.maxWidth * .84;
+        final pad = MediaQuery.paddingOf(context);
+        final panel = Container(
+          width: width,
+          padding: EdgeInsets.fromLTRB(
+            16,
+            (pad.top < 32 ? 32 : pad.top) + 8,
+            16,
+            pad.bottom + 12,
+          ),
+          decoration: const BoxDecoration(
+            color: K.paper,
+            border: Border(right: BorderSide(color: K.ink, width: 2)),
+            boxShadow: K.shadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
             children: [
-              Expanded(
-                child: Text(S.conversations, style: T.title(20, h: 1.2)),
+              if (app.historyConfirm != null) ...[
+                Text(S.effacerConvQ, style: T.body(16, w: FontWeight.w600)),
+                Btn(S.oui, wide: true, onTap: app.deleteConversation),
+                Btn(
+                  S.non,
+                  kind: BtnKind.sec,
+                  wide: true,
+                  onTap: app.closeHistoryAsk,
+                ),
+              ] else if (app.historyMenu case final id?) ...[
+                Btn(
+                  S.effacerConv,
+                  kind: BtnKind.sec,
+                  wide: true,
+                  onTap: () => app.askDelete(id),
+                ),
+                TextBtn(S.annuler, onTap: app.closeHistoryAsk),
+              ],
+              Btn(
+                S.nouvelleConversation,
+                wide: true,
+                onTap: app.newConversation,
               ),
-              TextBtn(S.fermer, onTap: app.closeCampySheet),
+              const Label(S.recents),
+              Expanded(
+                child: recent.isEmpty
+                    ? Text(
+                        S.aucuneConv,
+                        style: T.body(14, w: FontWeight.w600),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.only(right: 4, bottom: 4),
+                        children: [
+                          for (final c in recent)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _SwipeRow(
+                                key: ValueKey(c.id),
+                                onDelete: () => app.askDelete(c.id),
+                                onHold: () => app.askHistoryMenu(c.id),
+                                child: Press(
+                                  onTap: () => app.openConversation(c.id),
+                                  selected: c.id == app.history.currentId,
+                                  label: '${c.title}, ${_when(c.at)}',
+                                  excludeSemantics: true,
+                                  align: Alignment.centerLeft,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          c.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: T.body(
+                                            16,
+                                            w: FontWeight.w600,
+                                          ),
+                                        ),
+                                        Text(
+                                          _when(c.at),
+                                          style: T.mono(12, c: K.muted),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              if (app.sp case final p?)
+                Press(
+                  key: const ValueKey('drawer-profile'),
+                  onTap: () {
+                    app.closeCampySheet();
+                    app.mesDonnees();
+                  },
+                  align: Alignment.centerLeft,
+                  padding: const EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      [p.prenom, p.groupe]
+                          .where((x) => x.isNotEmpty)
+                          .join(' · '),
+                      style: T.body(14, w: FontWeight.w700),
+                    ),
+                  ),
+                ),
             ],
           ),
-          if (app.historyConfirm != null) ...[
-            Text(S.effacerConvQ, style: T.body(16, w: FontWeight.w600)),
-            Btn(S.oui, wide: true, onTap: app.deleteConversation),
-            Btn(
-              S.non,
-              kind: BtnKind.sec,
-              wide: true,
-              onTap: app.closeHistoryAsk,
-            ),
-          ] else if (app.historyMenu case final id?) ...[
-            Btn(
-              S.effacerConv,
-              kind: BtnKind.sec,
-              wide: true,
-              onTap: () => app.askDelete(id),
-            ),
-            Row(
-              children: [TextBtn(S.annuler, onTap: app.closeHistoryAsk)],
-            ),
-          ] else if (app.history.all.isEmpty) ...[
-            Text(S.aucuneConv, style: T.body(16, w: FontWeight.w600)),
-            Btn(
-              S.demanderCampy,
-              wide: true,
-              onTap: () {
-                app.closeCampySheet();
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _focus.requestFocus(),
-                );
-              },
-            ),
-          ] else
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(right: 4, bottom: 4),
-                children: [
-                  for (final c in app.history.all.reversed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _SwipeRow(
-                        key: ValueKey(c.id),
-                        onDelete: () => app.askDelete(c.id),
-                        onHold: () => app.askHistoryMenu(c.id),
-                        child: Press(
-                          onTap: () => app.openConversation(c.id),
-                          selected: c.id == app.history.currentId,
-                          label: '${c.title}, ${_when(c.at)}',
-                          excludeSemantics: true,
-                          align: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  c.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: T.body(16, w: FontWeight.w600),
-                                ),
-                                Text(
-                                  _when(c.at),
-                                  style: T.mono(12, c: K.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+        );
+        return Semantics(
+          scopesRoute: true,
+          explicitChildNodes: true,
+          label: S.conversations,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('drawer-outside'),
+                  onTap: app.closeCampySheet,
+                  child: ColoredBox(color: K.inkA(.3)),
+                ),
               ),
-            ),
-        ],
-      ),
-    ),
-  );
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: -1, end: 0),
+                duration: Duration(
+                  milliseconds: app.reduceMotion ? 0 : 200,
+                ),
+                curve: Curves.easeOut,
+                builder: (_, t, child) => Positioned(
+                  left: t * width,
+                  top: 0,
+                  bottom: 0,
+                  child: child!,
+                ),
+                child: panel,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   static String _when(String iso) {
     final t = DateTime.tryParse(iso)?.toLocal();

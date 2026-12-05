@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../data/models.dart' show Announcement;
+
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
 import '../state/app_state.dart';
@@ -29,24 +31,6 @@ class InfosScreen extends StatelessWidget {
         anns.where((a) => unread.contains(a.id)).firstOrNull ??
         anns.firstOrNull;
     final isNew = latest != null && unread.contains(latest.id);
-
-    Widget title(String t) {
-      final i = t.lastIndexOf(' — ');
-      final st = T.title(20, w: FontWeight.w700, h: 1.2);
-      if (i < 0) return Text(t, style: st);
-      return Text.rich(
-        TextSpan(
-          style: st,
-          children: [
-            TextSpan(text: t.substring(0, i + 3)),
-            TextSpan(
-              text: t.substring(i + 3),
-              style: T.mono(20, w: FontWeight.w600, h: 1.2),
-            ),
-          ],
-        ),
-      );
-    }
 
     return Scr(
       nav: Nav(app, '6'),
@@ -228,56 +212,110 @@ class InfosScreen extends StatelessWidget {
           if (shown.isEmpty)
             Text(S.aucuneAnnonce, style: T.body(16, w: FontWeight.w600)),
           for (final a in shown)
-            NoteCard(
-              bw: 1.5,
-              shadow: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Row(
-                    spacing: 8,
-                    children: [
-                      if (unread.contains(a.id))
-                        Semantics(
-                          label: L.nonLue,
-                          child: Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: K.green,
-                              border: Border.all(color: K.ink, width: 1.5),
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: Text(
-                          Tpl.annTag(a.kind, a.at.day, a.at.min),
-                          style: T.mono(12, w: FontWeight.w600, ls: .48),
-                        ),
-                      ),
-                      Press(
-                        key: ValueKey('dismiss-${a.id}'),
-                        onTap: () => app.dismiss(a.id),
-                        label: '${S.supprimer} ${a.title}',
-                        excludeSemantics: true,
-                        color: null,
-                        noBorder: true,
-                        shadow: 0,
-                        child: Text('✕', style: T.title(18, h: 1)),
-                      ),
-                    ],
-                  ),
-                  title(a.title),
-                  if (a.hasDeadline && a.deadline == null)
-                    const TbcBox(L.acDateLimite),
-                  if (a.deadline != null) Text(a.deadline!, style: T.mono(14)),
-                  if (a.body != null) Text(a.body!, style: T.body(16)),
-                ],
-              ),
+            // swipe left or ✕: off this phone's list only
+            Dismissible(
+              key: ValueKey('ann-${a.id}'),
+              direction: DismissDirection.endToStart,
+              onDismissed: (_) => app.dismiss(a.id),
+              child: _AnnCard(app, a, unread: unread.contains(a.id)),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// One announcement, compact: a tap opens its source post (or, without one,
+/// its whole text).
+class _AnnCard extends StatelessWidget {
+  const _AnnCard(this.app, this.a, {required this.unread});
+  final AppState app;
+  final Announcement a;
+  final bool unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = app.openAnnouncement == a.id;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => app.openAnn(a),
+      child: Container(
+        decoration: BoxDecoration(
+          color: K.paper,
+          border: Border.all(color: K.ink, width: 1.5),
+          borderRadius: BorderRadius.circular(K.r10),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 44, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Row(
+                      spacing: 8,
+                      children: [
+                        if (unread)
+                          Semantics(
+                            label: L.nonLue,
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: K.green,
+                                border: Border.all(color: K.ink, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            Tpl.annTag(a.kind, a.at.day, a.at.min),
+                            style: T.mono(12, w: FontWeight.w600, ls: .48),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      a.title,
+                      style: T.body(16, w: FontWeight.w700, h: 1.25),
+                    ),
+                    if (a.body != null)
+                      Text(
+                        a.body!,
+                        maxLines: all ? null : 2,
+                        overflow: all ? null : TextOverflow.ellipsis,
+                        style: T.body(14, h: 1.35),
+                      ),
+                    if (a.hasDeadline && a.deadline == null)
+                      const TbcBox(L.acDateLimite),
+                    if (a.deadline != null)
+                      Text(a.deadline!, style: T.mono(14)),
+                    if (a.url != null)
+                      Text(S.voirPost, style: T.mono(12, w: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Press(
+                key: ValueKey('dismiss-${a.id}'),
+                onTap: () => app.dismiss(a.id),
+                label: '${S.supprimer} ${a.title}',
+                excludeSemantics: true,
+                color: null,
+                noBorder: true,
+                shadow: 0,
+                child: Text('✕', style: T.title(16, h: 1)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

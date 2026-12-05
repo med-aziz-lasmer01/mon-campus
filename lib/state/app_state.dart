@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
 
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -356,6 +357,29 @@ class AppState extends ChangeNotifier {
           : b.at.min.compareTo(a.at.min)),
     );
   bool get hasUnread => annsSorted.any((a) => !user.readIds.contains(a.id));
+
+  /// Opens an announcement's source (a test records the link instead).
+  Future<bool> Function(Uri) openUrl = (u) =>
+      launchUrl(u, mode: LaunchMode.externalApplication);
+
+  /// The announcement whose whole text is shown (one without a source).
+  String? openAnnouncement;
+
+  /// A tap on an announcement: its source post, else its whole text.
+  Future<void> openAnn(Announcement a) async {
+    final u = a.url == null ? null : Uri.tryParse(a.url!);
+    if (u != null && const {'http', 'https'}.contains(u.scheme)) {
+      try {
+        if (await openUrl(u)) return;
+      } catch (e) {
+        debugPrint('lien: $e');
+      }
+      showToast(S.lienImpossible);
+      return;
+    }
+    openAnnouncement = openAnnouncement == a.id ? null : a.id;
+    _render();
+  }
 
   /// Removed from this phone's list only; others still see it.
   void dismiss(String id) {

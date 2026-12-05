@@ -305,7 +305,10 @@ abstract final class S {
   static const niCoursNiExamen = 'Ni cours ni examen sur ce créneau.';
   static const libre = 'Libre';
   static const occupeeMot = 'Occupée';
+  static const recents = 'Récents';
   static const toutes = 'Toutes';
+  static const lienImpossible = 'Impossible d’ouvrir le lien';
+  static const voirPost = 'Voir le post ↗';
   static const categories = ['Scolarité', 'Club', 'Événement'];
   static const jourChoisi = 'Jour';
   static const creneauChoisi = 'Créneau';

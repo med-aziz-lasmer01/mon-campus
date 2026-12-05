@@ -3,10 +3,11 @@
 ## À préparer avant de filmer
 
 1. Comptes **admin** (et club) créés, « Confirm email » désactivé, rôles posés dans `user_roles`.
-2. Deux écrans : **A** = téléphone étudiant (groupe SI2-Gr1, notifications acceptées) ; **B** = admin (second téléphone ou émulateur sur le PC).
-3. Choisir la séance à déplacer et noter son jour, son heure et sa salle, **pour la remettre après**.
-4. Pour le rappel : il faut un examen daté du lendemain. Sans examen réel ce jour-là, en créer un nommé « Examen démo », puis le supprimer après le tournage.
-5. Faire une répétition complète une fois.
+2. La base a été vidée : l'admin saisit d'abord les salles (type INFO ou LABOS pour celles qui ne servent pas à réviser), les groupes, les séances et les examens.
+3. Deux écrans : **A** = téléphone étudiant (groupe SI2-Gr1, notifications acceptées) ; **B** = admin (second téléphone ou émulateur sur le PC).
+4. Choisir la séance à déplacer et noter son jour, son heure et sa salle, **pour la remettre après**.
+5. Pour le rappel : il faut un examen daté du lendemain. Sans examen réel ce jour-là, en créer un nommé « Examen démo », puis le supprimer après le tournage.
+6. Faire une répétition complète une fois.
 
 ## Script
 
