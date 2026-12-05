@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../l10n/strings_fr.dart';
+import '../l10n/templates.dart';
 import '../logic/dayline.dart';
 import '../theme/text.dart';
 import '../theme/tokens.dart';
@@ -68,120 +70,15 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 16 * MediaQuery.textScalerOf(context).scale(1),
-                child: LayoutBuilder(
-                  builder: (_, bc) => Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (var i = 0; i < m.times.length; i++)
-                        Positioned(
-                          left: m.times[i].align == 'r'
-                              ? null
-                              : (m.times[i].x / 100 * bc.maxWidth +
-                                    (m.times[i].align == 'start' ? 8 : 0)),
-                          right: m.times[i].align == 'r' ? 0 : null,
-                          top: 0,
-                          child: Opacity(
-                            opacity: _iv(700 + i * 60, 200),
-                            child: Text(
-                              m.times[i].t,
-                              style: T.mono(12, w: FontWeight.w600, h: 16 / 12),
-                            ),
-                          ),
-                        ),
-                    ],
+              // one line per session: its hours, then its full name
+              for (var i = 0; i < m.segs.length; i++)
+                Opacity(
+                  opacity: _iv(600 + i * 60, 200),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: _row(context, m.segs[i]),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              ClipRect(
-                clipper: _Reveal(_iv(600, 400)),
-                child: SizedBox(
-                  height: 42,
-                  child: LayoutBuilder(
-                    builder: (_, bc) => Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: K.inkA(.07),
-                              borderRadius: BorderRadius.circular(K.r6),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Row(
-                              children: [
-                                for (var i = 0; i < m.segs.length; i++)
-                                  Expanded(
-                                    flex: (m.segs[i].w * 100).round(),
-                                    child: _seg(m, i),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (m.preview == null)
-                          Positioned(
-                            left: m.nowX / 100 * bc.maxWidth - 4,
-                            top: -9,
-                            bottom: -9,
-                            child: Opacity(
-                              opacity: _iv(1250, 120),
-                              child: SizedBox(
-                                width: 2,
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Positioned.fill(
-                                      child: Container(color: K.ink),
-                                    ),
-                                    Positioned(
-                                      top: -7,
-                                      left: -5,
-                                      child: Transform.scale(
-                                        scale: _iv(1250, 260, K.spring),
-                                        child: Container(
-                                          width: 12,
-                                          height: 12,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: K.orange,
-                                            border: Border.all(
-                                              color: K.ink,
-                                              width: 1.5,
-                                            ),
-                                            boxShadow:
-                                                _pulse.value > 0 &&
-                                                    _pulse.value < .7
-                                                ? [
-                                                    BoxShadow(
-                                                      color: K.orange.withValues(
-                                                        alpha:
-                                                            .6 *
-                                                            (1 -
-                                                                _pulse.value /
-                                                                    .7),
-                                                      ),
-                                                      spreadRadius:
-                                                          9 * _pulse.value / .7,
-                                                    ),
-                                                  ]
-                                                : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
               const SizedBox(height: 8),
               Opacity(
                 opacity: _iv(1400, 200),
@@ -198,97 +95,58 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
     );
   }
 
-  Widget _seg(DayLineModel m, int i) {
-    final s = m.segs[i];
-    final sep = i > 0
-        ? const Border(left: BorderSide(color: K.paper, width: 2))
-        : null;
-    if (s.gap) {
-      final fill = _iv(950, 300);
-      return Container(
-        decoration: BoxDecoration(border: sep),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: fill,
-                heightFactor: 1,
-                child: Container(color: K.green),
-              ),
-            ),
-            if (s.label != null)
-              Center(
-                child: Opacity(
-                  opacity: _iv(1200, 180),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      s.label!,
-                      maxLines: 1,
-                      style: T.mono(14, w: FontWeight.w700, c: K.white),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-    final lab = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Center(
-        child: Text(
-          s.label ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: T.mono(12, w: FontWeight.w600, c: s.tbc ? K.muted : K.ink),
-        ),
-      ),
-    );
+  Widget _row(BuildContext context, DlSeg s) {
+    final ink = s.gap ? K.white : K.ink;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     return Container(
-      decoration: BoxDecoration(border: sep),
-      child: Stack(
-        fit: StackFit.expand,
+      constraints: const BoxConstraints(minHeight: 36),
+      decoration: BoxDecoration(
+        color: s.gap ? K.green : K.inkA(s.cur ? .14 : .07),
+        borderRadius: BorderRadius.circular(K.r6),
+        border: s.now ? Border.all(color: K.ink, width: 1.5) : null,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        spacing: 8,
         children: [
-          if (s.cur)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: (m.past / 100) * _iv(950, 300),
-                heightFactor: 1,
-                child: CustomPaint(
-                  painter: HatchPainter(color: K.inkA(.16), period: 6),
-                ),
+          // the "now" dot
+          SizedBox(
+            width: 10,
+            child: s.now
+                ? Transform.scale(
+                    scale: _iv(900, 260, K.spring),
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: K.orange,
+                        border: Border.all(color: K.ink, width: 1.5),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+          SizedBox(
+            width: 84 * scale,
+            child: Text(
+              '${F.hm(s.from)}–${F.hm(s.to)}',
+              style: T.mono(12, w: FontWeight.w600, c: ink),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              s.gap ? (s.label ?? S.libre) : (s.name ?? s.label ?? ''),
+              style: T.body(
+                14,
+                w: s.gap || s.cur ? FontWeight.w700 : FontWeight.w600,
+                c: ink,
+                h: 1.25,
               ),
             ),
-          if (s.tbc)
-            CustomPaint(
-              foregroundPainter: DashedPainter(
-                color: K.slate,
-                width: 1.5,
-                radius: K.r6,
-                inset: 4,
-              ),
-            ),
-          lab,
+          ),
         ],
       ),
     );
   }
-}
-
-class _Reveal extends CustomClipper<Rect> {
-  _Reveal(this.t);
-  final double t;
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(
-    -20,
-    -20,
-    size.width * t + (t >= 1 ? 20 : 0),
-    size.height + 20,
-  );
-  @override
-  bool shouldReclip(_Reveal o) => o.t != t;
 }

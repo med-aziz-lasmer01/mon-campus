@@ -83,7 +83,7 @@ Un appui sur la notification d’une annonce ouvre son post. Envoyées par le se
 
 ## Installer l'APK
 
-1. Téléphone récent : `MonCampus-2.2.2-arm64.apk`. Sinon : `MonCampus-2.2.2-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
+1. Téléphone récent : `MonCampus-2.2.3-arm64.apk`. Sinon : `MonCampus-2.2.3-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
 2. Autoriser l'installation depuis cette source, ouvrir le fichier.
 3. Accepter les notifications, « C'est parti », créer son compte ou se connecter.
 

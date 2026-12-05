@@ -11,7 +11,17 @@ class DlSeg {
     this.gap = false,
     this.tbc = false,
     required this.w,
+    this.name,
+    this.from = 0,
+    this.to = 0,
+    this.now = false,
   });
+
+  /// The course's full name, its hours (minutes), and whether the clock is
+  /// in it today.
+  final String? name;
+  final int from, to;
+  final bool now;
   final String? label;
   final bool cur, gap, tbc;
   final double w; // percent
@@ -73,7 +83,8 @@ DayLineModel dayline(
   final b0 = next != null ? next.startMin(slots) : math.max(slots.last.end, a1);
 
   // what the line shows, in minutes; label null on a class = a gap
-  final items = <({int from, int to, String? label, bool gap, bool cur})>[];
+  final items =
+      <({int from, int to, String? label, String? name, bool gap, bool cur})>[];
   var roomUsed = false;
   void gap(int from, int to) {
     // the room proposed goes on the first gap not already over
@@ -83,6 +94,7 @@ DayLineModel dayline(
       from: from,
       to: to,
       label: here ? room : null,
+      name: null,
       gap: true,
       cur: false,
     ));
@@ -96,6 +108,7 @@ DayLineModel dayline(
       from: from,
       to: to,
       label: e.label,
+      name: e.mat,
       gap: false,
       cur: identical(e, cur) || (cur != null && from == a0 && to == a1),
     ));
@@ -125,7 +138,16 @@ DayLineModel dayline(
   }
   final out = [
     for (final (i, x) in items.indexed)
-      DlSeg(label: x.label, cur: x.cur, gap: x.gap, w: w[i]),
+      DlSeg(
+        label: x.label,
+        name: x.name,
+        cur: x.cur,
+        gap: x.gap,
+        w: w[i],
+        from: x.from,
+        to: x.to,
+        now: !preview && now.min >= x.from && now.min <= x.to,
+      ),
   ];
   // each hour once, at the start of what it opens; the day's end on the right
   final times = <DlTime>[];
