@@ -178,7 +178,7 @@ abstract final class Tpl {
   static String evitee(String room, String t) =>
       'Évitée : **$room**, réservée à **$t**.';
   static String sallesLibres(int n) => '$n salles libres';
-  static String annoncesN(int n) => '$n annonces';
+  static String annoncesN(int n) => '$n annonce${n > 1 ? 's' : ''}';
   static String examChip(String court, int j) => '$court · J-$j';
   static String annule(String room) => 'Annulé · $room redevient ta salle';
   static String verifieeTrust(String t) => 'Vérifiée sur place au relevé de $t';
