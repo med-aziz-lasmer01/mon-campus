@@ -13,6 +13,9 @@ import '../helpers.dart';
 /// In-memory backend: rows keyed like the server's conflict keys.
 class FakeCloud implements CloudRepository {
   final deletedConversations = <String>[];
+  final relevesLive = StreamController<void>.broadcast();
+  @override
+  Stream<void> get releveChanges => relevesLive.stream;
   @override
   Future<void> deleteConversation(String id) async =>
       deletedConversations.add(id);

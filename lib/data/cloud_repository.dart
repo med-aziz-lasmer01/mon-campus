@@ -62,6 +62,9 @@ abstract class CloudRepository {
 
   /// Connectivity changes (true = online).
   Stream<bool> get online;
+
+  /// A relevé changed on the server (any student): Supabase Realtime.
+  Stream<void> get releveChanges;
 }
 
 /// The optional e-mail account (backup and recovery). The app works without
@@ -105,6 +108,8 @@ class NoCloud implements CloudRepository {
       const [];
   @override
   Stream<bool> get online => const Stream.empty();
+  @override
+  Stream<void> get releveChanges => const Stream.empty();
 }
 
 /// The tables of the backend (supabase/migrations/…_moncampus_init.sql).

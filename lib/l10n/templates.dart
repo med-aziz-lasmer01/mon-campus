@@ -129,6 +129,7 @@ abstract final class Tpl {
     return '📎 ${[if (photos > 0) '$photos photo${photos > 1 ? 's' : ''}', if (pdf > 0) '$pdf PDF'].join(' · ')}';
   }
 
+  static String actualiseA(String t) => 'Actualisé · $t';
   static String nSupports(int n) =>
       n == 0 ? 'Aucun support' : '$n support${n > 1 ? 's' : ''}';
   static String supprimerUn(bool pdf) =>

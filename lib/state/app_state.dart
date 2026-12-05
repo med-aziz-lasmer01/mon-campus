@@ -120,6 +120,7 @@ class AppState extends ChangeNotifier {
       case AppLifecycleState.resumed:
         foreground = true;
         unawaited(_checkExact());
+        unawaited(refreshCrowd(force: true));
         final last = _syncAt;
         if (last == null || DateTime.now().difference(last) >= syncDebounce) {
           unawaited(runSync());
@@ -588,6 +589,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterLoad() async {
     unawaited(outbox.start());
+    unawaited(_startLive());
     if (cloud.enabled) {
       _crowdTimer = Timer.periodic(
         const Duration(minutes: 2),
@@ -655,6 +657,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     outbox.dispose();
     _syncTimer?.cancel();
+    _live?.cancel();
     _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
@@ -709,6 +712,60 @@ class AppState extends ChangeNotifier {
     _consumeModeHit();
     notifyListeners();
     if (const {2, 3, 5, 9}.contains(n)) unawaited(refreshCrowd());
+    if (const {2, 3, 4, 5, 6, 9}.contains(n)) _autoSync();
+  }
+
+  // ------------------------------------------------------------ refresh
+  /// A refresh is running (pull down, « Actualiser », or opening a screen).
+  bool refreshing = false;
+  DateTime? refreshedAt;
+
+  /// Everything that can have changed elsewhere: the campus data
+  /// (announcements, surveys, timetables, exams), the other students'
+  /// relevés, and the student's own data of another phone. The latest data
+  /// wins, as in the sync.
+  Future<void> refresh({bool quiet = false}) async {
+    if (refreshing) return;
+    refreshing = true;
+    notifyListeners();
+    try {
+      await Future.wait([
+        runSync(),
+        refreshCrowd(force: true),
+        if (outbox.enabled)
+          (() async {
+            await outbox.flush();
+            await cloudRestore(quiet: true);
+          })(),
+      ]);
+      await _dataChanged();
+    } catch (e) {
+      debugPrint('refresh: $e');
+    } finally {
+      refreshing = false;
+      refreshedAt = clock.now();
+      notifyListeners();
+    }
+    if (!quiet) showToast(Tpl.actualiseA(F.hm(now.min)));
+  }
+
+  /// Opening a screen: a quiet campus sync when the last one is old.
+  void _autoSync() {
+    final last = _syncAt;
+    if (last == null || DateTime.now().difference(last) >= syncDebounce) {
+      unawaited(runSync());
+    }
+  }
+
+  StreamSubscription<void>? _live;
+
+  /// Supabase Realtime: another student's relevé reaches this phone at once.
+  Future<void> _startLive() async {
+    if (!cloud.enabled || _live != null) return;
+    if (cloud.uid == null && !await cloud.signIn()) return;
+    _live = cloud.releveChanges.listen(
+      (_) => unawaited(refreshCrowd(force: true)),
+    );
   }
 
   /// Bottom nav / data-go.

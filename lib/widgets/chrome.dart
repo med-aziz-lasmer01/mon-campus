@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
@@ -6,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/text.dart';
 import '../theme/tokens.dart';
 import 'basics.dart';
+import 'pull_refresh.dart';
 import 'motion.dart';
 import 'rough.dart';
 
@@ -61,6 +63,7 @@ class Body extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
     this.controller,
     this.fill = false,
+    this.refresh = true,
   });
   final List<Widget> children;
   final double gap;
@@ -69,8 +72,31 @@ class Body extends StatelessWidget {
 
   /// Column fills the viewport so Spacers work (CSS margin-top:auto).
   final bool fill;
+
+  /// Pulling down from the top refreshes the data (every screen but the forms).
+  final bool refresh;
   @override
   Widget build(BuildContext context) {
+    AppState? app;
+    if (refresh) {
+      try {
+        app = Provider.of<AppState>(context, listen: false);
+      } on ProviderNotFoundException {
+        app = null;
+      }
+    }
+    final scroll = _scroll(app != null);
+    return app == null
+        ? scroll
+        : PullRefresh(
+            busy: app.refreshing,
+            onRefresh: () => app!.refresh(),
+            child: scroll,
+          );
+  }
+
+  Widget _scroll(bool pull) {
+    final physics = pull ? const AlwaysScrollableScrollPhysics() : null;
     final col = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
@@ -87,6 +113,7 @@ class Body extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, bc) => SingleChildScrollView(
           controller: controller,
+          physics: physics,
           padding: padding,
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -114,6 +141,7 @@ class Body extends StatelessWidget {
     }
     return SingleChildScrollView(
       controller: controller,
+      physics: physics,
       padding: padding,
       child: col,
     );

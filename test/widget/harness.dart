@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/app.dart';
+import 'package:mon_campus/data/file_campus_repository.dart';
 import 'package:mon_campus/data/profile_repository.dart';
+import 'package:mon_campus/data/sync.dart';
 import 'package:mon_campus/notifications/reminders.dart';
 import 'package:mon_campus/state/app_state.dart';
 
@@ -18,6 +20,7 @@ Future<AppState> pumpApp(
   ProfileRepository? profiles,
   Reminders reminders = const NoReminders(),
   LlmClient llm = const NoLlm(),
+  CampusSync Function(FileCampusRepository repo)? sync,
 }) async {
   late AppState app;
   await t.runAsync(
@@ -26,6 +29,7 @@ Future<AppState> pumpApp(
       profiles: profiles,
       reminders: reminders,
       llm: llm,
+      sync: sync,
     ),
   );
   t.view.physicalSize = size * 3;

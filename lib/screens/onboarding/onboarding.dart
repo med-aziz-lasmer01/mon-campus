@@ -64,6 +64,7 @@ class OnboardingScreen extends StatelessWidget {
       ],
       overlay: [ToastView(app, bottom: 24)],
       body: Body(
+        refresh: false,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: body,
       ),

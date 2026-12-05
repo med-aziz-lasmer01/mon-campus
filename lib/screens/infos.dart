@@ -47,7 +47,7 @@ class InfosScreen extends StatelessWidget {
       overlay: [ToastView(app)],
       body: Body(
         children: [
-          const H1(S.infos),
+          TopH(left: const H1(S.infos), right: _Refresh(app)),
           Semantics(
             label: S.notification,
             container: true,
@@ -251,4 +251,15 @@ class InfosScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Actualiser": the same refresh as pulling the screen down.
+class _Refresh extends StatelessWidget {
+  const _Refresh(this.app);
+  final AppState app;
+  @override
+  Widget build(BuildContext context) => TextBtn(
+    app.refreshing ? S.actualisation : S.actualiser,
+    onTap: app.refreshing ? null : () => app.refresh(),
+  );
 }

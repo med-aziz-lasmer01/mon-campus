@@ -72,7 +72,7 @@ class CaptureScreen extends StatelessWidget {
     }
     return Scr(
       overlay: [ToastView(app, bottom: 24)],
-      body: Body(children: [...head, _card(context, m, isN, c)]),
+      body: Body(refresh: false, children: [...head, _card(context, m, isN, c)]),
     );
   }
 

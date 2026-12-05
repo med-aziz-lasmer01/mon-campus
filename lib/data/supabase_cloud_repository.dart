@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -167,6 +168,30 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
             .eq('day', day)
             .eq('slot', slot),
       );
+
+  @override
+  Stream<void> get releveChanges {
+    late final StreamController<void> c;
+    RealtimeChannel? channel;
+    c = StreamController<void>(
+      onListen: () {
+        channel = client
+            .channel('releves-live')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: CloudTables.releves,
+              callback: (_) => c.add(null),
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        final ch = channel;
+        if (ch != null) await client.removeChannel(ch);
+      },
+    );
+    return c.stream;
+  }
 
   @override
   Stream<bool> get online => Connectivity().onConnectivityChanged.map(
