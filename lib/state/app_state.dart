@@ -10,12 +10,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../admin/admin_controller.dart';
 import '../admin/admin_repo.dart';
 import '../ai/ai_client.dart';
+import '../ai/asked_when.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
 import '../ai/llm_guard.dart';
 import '../ai/lang.dart' show langOf;
 import '../ai/intent.dart';
 import '../ai/route.dart' show asksStudyMethod;
+import '../ai/route.dart' as router show route;
 import '../data/chat_history.dart';
 import '../data/campus_repository.dart';
 import '../data/cloud_outbox.dart';
@@ -1853,6 +1855,124 @@ class AppState extends ChangeNotifier {
     _render();
   }
 
+  /// "J'ai cours demain ?", "quelle salle est libre à 11:50 ?": answered on
+  /// the phone from the published week, exams and rooms — exact, and it works
+  /// offline. Null for any other question.
+  @visibleForTesting
+  Answer? publishedAnswer(String q) {
+    if (asksExplain(q)) return null;
+    final key = router.route(q);
+    final ahead = daysAhead(q, today.weekday);
+    final time = askedTime(q);
+    final lang = tongue(q);
+    String say(String fr, String aeb, String en) =>
+        lang == 'aeb' ? aeb : (lang == 'en' ? en : fr);
+    final slots = campus.slots;
+    final day = today.add(ahead ?? 0);
+    final holiday = campus.holidays.any(
+      (h) => day.compareTo(h.from) >= 0 && day.compareTo(h.to) <= 0,
+    );
+
+    if (key == 'salles' && time != null) {
+      final i = slots.indexWhere((x) => time < x.end);
+      final String text;
+      if (i < 0 || day.weekday == 7) {
+        text = say(
+          'Pas de créneau de cours à ce moment-là.',
+          'Ma fama 7atta créneau fil wa9t hedha.',
+          'There is no class slot at that time.',
+        );
+      } else {
+        final free = [
+          for (final r in campus.studyRoomIds)
+            if (st.taking(r, day, i).isEmpty) r,
+        ];
+        final head = say(
+          'Salles libres ${F.dayCaps(day)} · ${F.slot(slots[i])} (ni cours ni examen, ${free.length} sur ${campus.studyRoomIds.length}) :',
+          'Salles el ferghin ${F.dayCaps(day)} · ${F.slot(slots[i])} (la cours la examen, ${free.length} men ${campus.studyRoomIds.length}) :',
+          'Free rooms ${F.dayCaps(day)} · ${F.slot(slots[i])} (no class, no exam, ${free.length} of ${campus.studyRoomIds.length}):',
+        );
+        text = '$head\n${free.isEmpty ? '—' : free.join(', ')}';
+      }
+      return Answer(
+        key: 'salles',
+        dj: text,
+        tool: S.toolEdt,
+        act: (S.voirSalles, 'go5'),
+      );
+    }
+
+    if (key != 'cours' || ahead == null || ahead == 0) return null;
+    final list = sday.classes(day);
+    final off = [
+      for (final e in merged.cancelled)
+        if (e.weekday == day.weekday) e,
+    ];
+    final name = F.dayCaps(day);
+    final lines = <String>[];
+    if (holiday) {
+      lines.add(
+        say(
+          '$name : vacances, pas de cours.',
+          '$name : vacances, ma 3andekch cours.',
+          '$name: holidays, no class.',
+        ),
+      );
+    } else if (merged.own.isEmpty && off.isEmpty) {
+      lines.add(
+        say(
+          'Aucun emploi du temps publié pour ta classe.',
+          'Ma famech emploi publié lel classe mte3ek.',
+          'No timetable is published for your class.',
+        ),
+      );
+    } else {
+      lines.add(
+        list.isEmpty
+            ? say(
+                '$name : aucun cours publié.',
+                '$name : ma 3andek 7atta cours publié.',
+                '$name: no class published.',
+              )
+            : say(
+                '$name : tu as ${list.length} cours.',
+                '$name : 3andek ${list.length} cours.',
+                '$name: you have ${list.length} classes.',
+              ),
+      );
+      for (final e in list) {
+        lines.add(
+          [
+            Tpl.when(e, slots),
+            '${e.type} ${e.mat}'.trim(),
+            ?e.where,
+            if (e.statut == 'deplace') S.coursDeplace,
+          ].join(' · '),
+        );
+      }
+      for (final e in off) {
+        lines.add('${S.coursAnnule} : ${e.mat} · ${Tpl.when(e, slots)}');
+      }
+      for (final x in exams) {
+        if (x.date == day) {
+          lines.add(
+            [
+              '${S.examsTitre} : ${x.mat}',
+              if (x.time != null) F.hm(x.time!),
+              ?x.where,
+            ].join(' · '),
+          );
+        }
+      }
+    }
+    return Answer(
+      key: 'cours',
+      dj: lines.join('\n'),
+      tool: askContext.edtTool,
+      act: (S.voirCours, 'go4'),
+    );
+  }
+
   /// The deterministic reply (router → templates → "Ma na3rafch").
   void _routerReply(String q, {required bool llm}) {
     final a = ai.route(q, askContext);
@@ -1903,6 +2023,14 @@ class AppState extends ChangeNotifier {
       if (wantsStop(q)) return soon(() => _sayTo(q, _in(S.quizArrete, q)));
       if (asksQuiz(q)) return soon(() => _pageQuiz(q));
       if (asksStudyMethod(q)) return soon(() => _coach(q));
+      final direct = publishedAnswer(q);
+      if (direct != null) {
+        return soon(() {
+          chat.askEnd(q, answer: direct, said: direct.dj);
+          _render();
+          _logAsk(q, direct, llm: false);
+        });
+      }
       explain = asksExplain(q);
     }
     // a lost session is opened again, silently
@@ -2077,7 +2205,16 @@ class AppState extends ChangeNotifier {
         Fact(
           '${own ? 'moi:' : ''}cours:wd${e.weekday}s${e.slot}${e.start == null ? '' : 'h${e.start}'}',
           'cours',
-          '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${Tpl.when(e, campus.slots)} · ${e.where ?? '[À CONFIRMER]'}',
+          '${S.jours[e.weekday - 1]} · ${e.type} ${e.mat} · ${Tpl.when(e, campus.slots)} · ${e.where ?? '[À CONFIRMER]'}${e.statut == 'deplace' ? ' · ${S.coursDeplace}' : ''}',
+        ),
+      );
+    }
+    for (final e in merged.cancelled) {
+      out.add(
+        Fact(
+          'cours:annule:wd${e.weekday}s${e.slot}',
+          'cours',
+          '${S.jours[e.weekday - 1]} · ${e.mat} · ${Tpl.when(e, campus.slots)} · ${S.coursAnnule}',
         ),
       );
     }

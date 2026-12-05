@@ -223,6 +223,8 @@ One button, « Importer (photos ou PDF) », in the Cours and Examens steps and i
 
 ## Campy IA
 
+- **From the published data** (5 Dec 2026): « J’ai cours demain ? » (or a weekday) and « Quelle salle est libre à 11:50 ? » are answered on the phone — the class’s published week with moved / cancelled courses and exams, and the revision rooms with no class and no exam — so they are exact and work offline. The model also receives the moved and cancelled courses.
+
 A conversation in the student's language. Campus facts come only from the app's data; every model reply is checked before it is shown.
 
 - **A plain chatbot:** header, text messages, composer, « Nouvelle conversation » and « + ». No chip, no tool card, no top card; the model's `suggest` and `action` are never shown.
@@ -396,7 +398,7 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +315: All tests passed!   (5 Dec 2026)
+flutter test               → +321: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
                              version 1.6.0+12 → versionCode 2012 (arm64)
