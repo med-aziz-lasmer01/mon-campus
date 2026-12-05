@@ -57,6 +57,10 @@ class Gallery implements DocSource {
   @override
   Future<PickedDoc?> camera() async => null;
   @override
+  Future<PickedDoc?> gallery() async => docOf('page.jpg');
+  @override
+  Future<PickedDoc?> pdf() async => docOf('cours.pdf');
+  @override
   Future<List<PickedDoc>> lost() async => lostDocs;
   List<PickedDoc> lostDocs = const [];
 }

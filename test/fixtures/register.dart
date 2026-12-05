@@ -21,7 +21,10 @@ Future<AppState> register(
   app.obGroupe(groupe);
   app.draft.step = 2; // "Importer ton emploi"
   if (import) app.obImport();
-  app.draft.timetable.addAll(courses);
+  // the SI2-Gr1 student imported their own week (photo → review → C'est noté)
+  app.draft.timetable.addAll(
+    courses.isEmpty && !import && groupe == 'SI2-Gr1' ? si2Week() : courses,
+  );
   skipTimetable ? app.obLater() : app.obNext();
   // the SI2-Gr1 student adds the campus exams they sit, then their own
   if (groupe == 'SI2-Gr1') {
@@ -33,5 +36,6 @@ Future<AppState> register(
   app.draft.exams.addAll(exams);
   app.obNext();
   await app.obFinish();
+  if (app.screen == 11) app.finishGuide(); // a new student sees the guide
   return app;
 }

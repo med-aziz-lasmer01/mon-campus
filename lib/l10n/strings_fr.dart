@@ -212,6 +212,8 @@ abstract final class S {
   static const compteAide =
       'Pour retrouver tes données sur un autre téléphone.';
   static const creerCompte = 'Créer un compte';
+  static const compteToi =
+      'Crée un compte pour sauvegarder tes données (facultatif).';
   static const seConnecter = 'Se connecter';
   static const seDeconnecter = 'Se déconnecter';
   static const email = 'E-mail';
@@ -326,6 +328,23 @@ abstract final class S {
   static const heures = 'Heures';
   static const minutes = 'Minutes';
 
+  // Matières
+  static const matieres = 'Matières';
+  static const autres = 'Autres';
+  static const aucuneMatiere =
+      'Aucune matière : importe d’abord ton emploi du temps';
+  static const ajouterSupport = '+ Ajouter';
+  static const aucunSupport =
+      'Aucun support pour le moment. Ajoute une photo ou un PDF de ton cours.';
+  static const supportPasLu = 'Pas encore lu';
+  static const supportIllisible = 'Je n’ai pas pu lire ce support';
+  static const photoGalerie = 'Photo de la galerie';
+  static const supprimerGalerie = 'Supprimer la galerie';
+  static const supprimerMatiere = 'Supprimer la matière';
+  static const archivee = 'archivée';
+  static const supprimerPhoto = 'Supprimer';
+  static const fichierPdf = 'Fichier (PDF)';
+
   // Mes données
   static const tonProfil = 'Ton profil';
   static const danger = 'Danger';
@@ -341,8 +360,8 @@ abstract final class S {
   static const ajouter = 'Ajouter';
   static const rappelsOff = 'Rappels désactivés';
   static const rappelsHeure = 'Rappels dès que l’heure est ajoutée';
-  static const importerEdt = 'Importer ton emploi';
-  static const aucunEdt = 'Pas encore d’emploi du temps';
+  static const importerEdt = 'Importer ton emploi du temps (photo)';
+  static const aucunEdt = 'Aucun emploi du temps pour le moment';
 
   // Guide (first launch only)
   static const guide = [

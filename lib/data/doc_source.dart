@@ -13,6 +13,12 @@ abstract class DocSource {
   Future<List<PickedDoc>> pickFiles();
   Future<PickedDoc?> camera();
 
+  /// One photo of the gallery.
+  Future<PickedDoc?> gallery() async => (await pickFiles()).firstOrNull;
+
+  /// One PDF file.
+  Future<PickedDoc?> pdf() async => (await pickFiles()).firstOrNull;
+
   /// What was picked when Android killed the app while a picker was open.
   Future<List<PickedDoc>> lost();
 }
@@ -55,6 +61,13 @@ class DeviceDocSource implements DocSource {
   @override
   Future<List<PickedDoc>> pickFiles() =>
       _pick(const ['application/pdf', ..._photos], multiple: true);
+
+  @override
+  Future<PickedDoc?> pdf() async =>
+      (await _pick(const ['application/pdf'])).firstOrNull;
+
+  @override
+  Future<PickedDoc?> gallery() async => (await _pick(_photos)).firstOrNull;
 
   @override
   Future<PickedDoc?> camera() async {

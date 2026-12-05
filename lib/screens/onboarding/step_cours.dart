@@ -46,27 +46,10 @@ List<Widget> _rows(AppState app, int day, int i, bool editing) {
 
 /// Step 2 · Cours (optional): the student's timetable, day × official slot.
 List<Widget> stepCours(AppState app) {
-  final o = app.ob!, d = app.draft;
-  final imp = app.importables;
+  final o = app.ob!;
   final slots = app.campus.slots;
   return [
     const H1(S.edtTitre),
-    if (imp.isNotEmpty)
-      NoteCard(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Text(
-                Tpl.edtVerifie(d.groupe!, imp.length),
-                style: T.mono(14, w: FontWeight.w600, h: 1.3),
-              ),
-            ),
-            Btn(S.importer, kind: BtnKind.sec, onTap: app.obImport),
-          ],
-        ),
-      ),
     DocImportBar(app),
     const Label(S.saisirMain),
     Seg(

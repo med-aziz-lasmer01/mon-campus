@@ -44,15 +44,9 @@ Future<AppState> runInscription(
   await t.pump();
   await tapText(t, S.suivant.toUpperCase());
   await settleUi(t);
-  // the guide, then Accueil
-  expect(app.screen, 11);
-  await tapText(t, S.passer);
-  await settleUi(t, 1500);
-  expect(app.screen, 2);
-  // then the setup steps, from Accueil
-  app.setupEdt();
-  await settleUi(t);
-  await tapText(t, S.importer.toUpperCase());
+  expect(app.draft.step, 2); // Cours, not the guide
+  app.obImport(); // the week of the group, as a student's own
+  await t.pump();
   await settleUi(t, 300);
   await tapText(t, 'MER');
   await settleUi(t, 300);
@@ -77,7 +71,11 @@ Future<AppState> runInscription(
   await settleUi(t);
   expect(find.text(S.cestNote.toUpperCase()), findsWidgets);
   await tapText(t, S.voirDecision.toUpperCase());
-  await settleUi(t, 2000);
+  await settleUi(t, 1500);
+  // the guide, once, then Accueil
+  expect(app.screen, 11);
+  await tapText(t, S.passer);
+  await settleUi(t, 1500);
 
   // 2 · The decision card
   expect(app.screen, 2);
@@ -134,8 +132,8 @@ Future<AppState> runInscription(
   return app;
 }
 
-/// Fast path: prénom + class + Suivant + Passer: 2 taps to Accueil; then a
-/// free room in ≤ 3 taps.
+/// Fast path: prénom + class + Suivant + Plus tard + Plus tard + Voir ma
+/// décision + Passer; then a free room in ≤ 3 taps.
 Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
   var taps = 0;
   Future<void> tap(String s) async {
@@ -150,9 +148,12 @@ Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
   await t.enterText(find.byType(TextField).last, groupe);
   await t.pump();
   await tap(S.suivant.toUpperCase());
+  await tap(S.plusTard);
+  await tap(S.plusTard);
+  await tap(S.voirDecision.toUpperCase());
   await tap(S.passer);
   await settleUi(t, 1500);
-  expect(taps, 2);
+  expect(taps, 5);
   expect(app.profiles.onboarded, isTrue);
   expect(app.sp!.groupe, groupe);
 

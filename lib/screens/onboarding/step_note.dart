@@ -202,6 +202,7 @@ class EraseSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FormSheet(
     label: cloud ? S.effacerCloud : S.effacerDonnees,
+    onDismiss: app.obCloseSheet,
     footer: [
       Btn(
         S.effacer,

@@ -10,7 +10,6 @@ import 'package:mon_campus/data/models.dart';
 import 'package:mon_campus/data/models/profile.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/l10n/templates.dart';
-import 'package:mon_campus/logic/data_merge.dart';
 import 'package:mon_campus/logic/doc_import.dart';
 import 'package:mon_campus/logic/profile_validator.dart';
 import 'package:mon_campus/logic/status.dart';
@@ -59,6 +58,10 @@ class FakeSource implements DocSource {
   ];
   @override
   Future<PickedDoc?> camera() async => docOf('shot.jpg');
+  @override
+  Future<PickedDoc?> gallery() async => docOf('page.jpg');
+  @override
+  Future<PickedDoc?> pdf() async => docOf('cours.pdf');
   @override
   Future<List<PickedDoc>> lost() async => lostDocs;
   List<PickedDoc> lostDocs = const [];
@@ -491,7 +494,6 @@ void main() {
     expect(archi.room, 'Salle B');
     expect(archi.time, 10 * 60, reason: 'the verified 10:00 wins');
     expect(app.merged.conflicts.single.line, contains('10:00'));
-    expect(app.merged.edtSource, isNot(EdtSource.none));
     app.dispose();
   });
 }

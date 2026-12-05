@@ -11,7 +11,8 @@ class StudentDay {
     this.group, {
     List<TimetableEntry>? own,
     this.ownDays = const {},
-  }) : own =
+  }) : _campusOwn = own == null,
+       own =
            own ??
            [
              for (final e in campus.timetable)
@@ -21,6 +22,10 @@ class StudentDay {
   final String group;
   final List<TimetableEntry> own;
   final Set<int> ownDays;
+
+  /// No own week was given: the verified entries of the group stand in (only
+  /// tests do this; a student's week is what they imported).
+  final bool _campusOwn;
 
   List<Slot> get slots => campus.slots;
 
@@ -39,9 +44,11 @@ class StudentDay {
 
   /// The student's schedule for [d] is known to be complete.
   bool complete(Day d) =>
-      campus.timetablesComplete[d.weekday] == true ||
-      (campus.groupDaysComplete[group]?.contains(d.weekday) ?? false) ||
-      ownDays.contains(d.weekday);
+      ownDays.contains(d.weekday) ||
+      (_campusOwn &&
+          (campus.timetablesComplete[d.weekday] == true ||
+              (campus.groupDaysComplete[group]?.contains(d.weekday) ??
+                  false)));
 
   /// The next day after [d] (within a week) that has at least one real entry.
   Day? nextDayWithClasses(Day d) {

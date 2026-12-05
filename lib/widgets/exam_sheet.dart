@@ -32,6 +32,7 @@ class ExamSheet extends StatelessWidget {
     return FormSheet(
       key: ValueKey('exam-${x.orig?.id}-${x.fills}-${x.only}'),
       label: S.examSheet,
+      onDismiss: app.obCloseSheet,
       footer: [
         Row(
           spacing: 16,

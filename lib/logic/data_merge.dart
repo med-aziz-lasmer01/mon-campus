@@ -120,19 +120,12 @@ Merged merge(CampusData c, StudentProfile? p) {
   final g = canonGroup(p.groupe, c.groups);
 
   // ------------------------------------------------------------ timetable
-  final List<TimetableEntry> own;
-  final EdtSource src;
-  if (p.timetable.isNotEmpty) {
-    own = [for (final e in p.timetable) entryOf(e, g, c.slots)];
-    src = EdtSource.profile;
-  } else {
-    // nothing entered (skipped or not): the verified entries of the group
-    own = [
-      for (final e in c.timetable)
-        if (e.group == g) e,
-    ];
-    src = own.isEmpty ? EdtSource.none : EdtSource.verified;
-  }
+  // only what the student entered or imported: the timetables of campus.json
+  // are shared data for the rooms, never a student's own week
+  final List<TimetableEntry> own = [
+    for (final e in p.timetable) entryOf(e, g, c.slots),
+  ];
+  final src = own.isEmpty ? EdtSource.none : EdtSource.profile;
   // only the 26 rooms: a roomText never counts
   final userOcc = [
     for (final e in p.timetable)

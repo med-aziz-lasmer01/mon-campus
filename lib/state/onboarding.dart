@@ -159,7 +159,8 @@ extension Onboarding on AppState {
 
   String get draftGroup => canonGroup(draft.groupe ?? '', campus.groups);
 
-  /// Verified entries of the chosen group ("Importer").
+  /// Verified entries of the chosen group (kept for the tests).
+  @visibleForTesting
   List<ProfileEntry> get importables =>
       draftGroup.isEmpty ? const [] : importable(campus, draftGroup);
 
@@ -245,37 +246,17 @@ extension Onboarding on AppState {
     show(10);
   }
 
-  /// First launch: TOI, then the guide, then Accueil.
+  /// First launch: Toi → Cours → Examens → C'est noté → the guide → Accueil.
   bool get firstRun => ob != null && !ob!.editing && !ob!.setup && sp == null;
 
   void obNext() {
     final d = draft;
     if (d.step == 1 && !step1Ok) return _render();
-    if (d.step == 1 && firstRun) {
-      unawaited(_firstProfile());
-      return;
-    }
     if (d.step >= 4) return;
     d.step++;
     if (d.step == 4) Future.delayed(const Duration(milliseconds: 40), buzz);
     _obChanged(anim: true);
     if (ob!.editing && d.step == 4) unawaited(obSave());
-  }
-
-  Future<void> _firstProfile() async {
-    final clean = PV.load(draftProfile.toJson(), campus).profile;
-    await profiles.save(clean);
-    _pushProfile(clean);
-    await profiles.clearDraft();
-    ob = null;
-    _reseed();
-    if (guideSeen) {
-      show(_homeScreen);
-    } else {
-      await _setGuide(pending: true);
-      show(11);
-    }
-    unawaited(_dataChanged());
   }
 
   /// Accueil · "Importer ton emploi": Cours → Examens → C'est noté.
@@ -286,6 +267,8 @@ extension Onboarding on AppState {
     final wd = today.weekday;
     ob!.day = formDays.contains(wd) ? wd : 1;
     show(10);
+    // "Importer ton emploi du temps (photo)": the source sheet opens at once
+    obDocSheet();
   }
 
   /// Cours: "Ajouter un examen" (no [e]), or the [field] of an exam.
@@ -1027,6 +1010,7 @@ extension Onboarding on AppState {
   /// "Voir ma décision →": writes profile.json, deletes the draft,
   /// reschedules the reminders and opens the decision card.
   Future<void> obFinish() async {
+    final first = sp == null;
     final p = draftProfile;
     if (PV.prenomOpt(p.prenom) != null || PV.groupeOpt(p.groupe) != null) {
       return obGoto(1);
@@ -1042,7 +1026,13 @@ extension Onboarding on AppState {
     await profiles.clearDraft();
     ob = null;
     _reseed();
-    show(_homeScreen);
+    if (first && !guideSeen) {
+      // a new student: the guide, once
+      await _setGuide(pending: true);
+      show(11);
+    } else {
+      show(_homeScreen);
+    }
     unawaited(_dataChanged());
   }
 

@@ -20,6 +20,10 @@ class Three implements DocSource {
   @override
   Future<PickedDoc?> camera() async => docOf('shot.jpg');
   @override
+  Future<PickedDoc?> gallery() async => docOf('page.jpg');
+  @override
+  Future<PickedDoc?> pdf() async => docOf('cours.pdf');
+  @override
   Future<List<PickedDoc>> lost() async => const [];
 }
 
@@ -162,12 +166,16 @@ void main() {
     app.dispose();
   });
 
-  test('the guide: new student only, and only once', () async {
+  test("the guide: after C'est noté, new student only, and only once", () async {
     final app = await makeApp(profiles: MemProfiles());
     app.startOnboarding();
     app.obGroupe('SI2-Gr1');
+    app.obNext(); // Toi → Cours: not the guide
+    expect([app.screen, app.draft.step], [10, 2]);
     app.obNext();
-    await idle();
+    app.obNext(); // → C'est noté
+    expect([app.screen, app.draft.step], [10, 4]);
+    await app.obFinish();
     expect([app.screen, app.sp!.groupe], [11, 'SI2-Gr1']);
     app.finishGuide();
     expect(app.screen, isNot(11));
@@ -179,8 +187,7 @@ void main() {
       prefs: {AppState.guideSeenKey: true},
     );
     again.startOnboarding();
-    again.obNext();
-    await idle();
+    await again.obFinish();
     expect(again.screen, isNot(11));
     again.dispose();
 
@@ -188,5 +195,116 @@ void main() {
     final old = await makeApp();
     expect(old.screen, isNot(11));
     old.dispose();
+  });
+
+  test('Matières: numbered from 1 in the order added, Campy answers from them',
+      () async {
+    final docs = FakeDocs(page);
+    final llm = FakeLlm((_) => rep('general', 'Le commutateur apprend les MAC.'));
+    final app = await makeApp(
+      docs: docs,
+      docSource: Three(),
+      llm: llm,
+      profiles: MemProfiles(azizSkipped()),
+    );
+    app.reduceMotion = true;
+    const s = 'Services des réseaux';
+    const gestion = "Gestion d'entrepri";
+    expect(app.subjects, contains(s));
+    app.openMatiere(s);
+    await app.addSupport('gallery');
+    await app.addSupport('gallery');
+    await app.addSupport('pdf');
+    final list = app.supports.of(s);
+    expect([for (final x in list) x.ext], ['jpg', 'jpg', 'pdf']);
+    expect(list.every((x) => x.text.isNotEmpty), isTrue);
+    expect(app.supports.count('Proba et statistique'), 0);
+    // other subject: its own numbering starts again at 1
+    app.openMatiere(gestion);
+    await app.addSupport('camera');
+    expect(app.supports.of(gestion), hasLength(1));
+
+    app.submit('fassarli el commutateur fi Services des reseaux');
+    await idle();
+    expect(llm.page, contains('[Support 1]'));
+    expect(llm.page, contains('[Support 3]'));
+    // a question about another subject does not borrow them
+    app.newConversation();
+    app.submit('fassarli el graphe fi Proba et statistique');
+    await idle();
+    expect(llm.page, isEmpty);
+    app.dispose();
+  });
+
+  test('a new student with a typed class has no timetable', () async {
+    final app = await makeApp(
+      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+    );
+    expect(app.sday.classes(app.today), isEmpty);
+    expect(app.subjects, isEmpty);
+    app.dispose();
+  });
+
+  test('Matières: deletions ask first; numbers close up; a new timetable keeps galleries',
+      () async {
+    final docs = FakeDocs(page);
+    final app = await makeApp(
+      docs: docs,
+      docSource: Three(),
+      profiles: MemProfiles(azizSkipped()),
+    );
+    app.reduceMotion = true;
+    const s = 'Services des réseaux';
+    app.openMatiere(s);
+    for (final src in ['gallery', 'gallery', 'pdf']) {
+      await app.addSupport(src);
+    }
+    final ids = [for (final x in app.supports.of(s)) x.id];
+    expect(ids, hasLength(3));
+
+    // delete photo 2: asked first, "Non" deletes nothing
+    app.askMatDelete('one', 2);
+    expect(app.supports.of(s), hasLength(3));
+    app.cancelMatDelete();
+    expect(app.supports.of(s), hasLength(3));
+    app.askMatDelete('one', 2);
+    await app.confirmMatDelete();
+    expect([for (final x in app.supports.of(s)) x.id], [ids[0], ids[2]]);
+
+    // a new timetable: the gallery stays, archived when the subject left
+    app.mesDonnees();
+    app.draft.timetable.clear();
+    await app.obSave();
+    app.ob = null;
+    expect(app.inTimetable(s), isFalse);
+    expect(app.subjects, contains(s));
+    expect(app.supports.of(s), hasLength(2));
+    // the timetable comes back
+    app.mesDonnees();
+    app.draft.timetable.addAll(si2Week());
+    await app.obSave();
+    app.ob = null;
+    expect(app.inTimetable(s), isTrue);
+
+    // the whole gallery: asked, cancelled, then confirmed; the subject stays
+    app.openMatiere(s);
+    app.askMatDelete('gallery');
+    app.cancelMatDelete();
+    expect(app.supports.of(s), hasLength(2));
+    app.askMatDelete('gallery');
+    await app.confirmMatDelete();
+    expect(app.supports.of(s), isEmpty);
+    expect(app.subjects, contains(s));
+
+    // the subject itself
+    await app.addSupport('gallery');
+    app.askMatDelete('subject');
+    app.cancelMatDelete();
+    expect(app.subjects, contains(s));
+    app.askMatDelete('subject');
+    await app.confirmMatDelete();
+    expect(app.subjects, isNot(contains(s)));
+    expect(app.supports.of(s), isEmpty);
+    app.dispose();
   });
 }

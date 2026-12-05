@@ -9,6 +9,7 @@ import '../theme/text.dart';
 import '../theme/tokens.dart';
 import '../widgets/basics.dart';
 import '../widgets/chrome.dart';
+import '../widgets/form_bits.dart' show DragDismiss;
 import '../widgets/motion.dart';
 import '../widgets/room_picker.dart';
 import '../widgets/rough.dart';
@@ -213,7 +214,13 @@ class SallesScreen extends StatelessWidget {
     return Scr(
       top: [head],
       nav: Nav(app, '5'),
-      bottom: [if (sel != null) RoomSheet(app, sel)],
+      bottom: [
+        if (sel != null && !app.roomSheetHidden)
+          DragDismiss(
+            onDismiss: app.hideRoomSheet,
+            child: RoomSheet(app, sel),
+          ),
+      ],
       overlay: [ToastView(app, bottom: 88)],
       body: Body(
         gap: 24,

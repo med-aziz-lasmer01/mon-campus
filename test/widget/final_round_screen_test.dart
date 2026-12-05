@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart' show FittedBox, Text, ValueKey;
 import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/data/models/profile.dart';
+import 'package:mon_campus/data/supports.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/l10n/templates.dart';
@@ -11,6 +12,8 @@ import 'package:mon_campus/state/app_state.dart';
 
 import '../fixed_clock.dart';
 import '../fixtures/profiles.dart';
+import 'package:mon_campus/widgets/chrome.dart' show SheetBox;
+
 import 'harness.dart';
 
 Finder anyText(String s) => find.textContaining(s, findRichText: true);
@@ -171,6 +174,81 @@ void main() {
     for (final s in app.campus.slots) {
       readable(F.hm(s.start));
     }
+    await finish(t, app);
+  });
+
+  testWidgets('the Examens review has no week grid; the Cours review has it', (
+    t,
+  ) async {
+    final app = await pumpApp(t);
+    app.mesDonnees();
+    final exams = [const DocExam(mat: 'Réseaux avancés')];
+    app.ob!.draft.step = 3;
+    app.ob!.review = DocReview(const [], exams);
+    app.show(10, anim: false);
+    await settle(t);
+    expect(find.text(S.maSemaine), findsNothing);
+    expect(anyText(S.examensLus.toUpperCase()), findsOneWidget);
+    app.ob!.draft.step = 2;
+    app.show(10, anim: false);
+    await settle(t);
+    expect(find.text(S.maSemaine), findsOneWidget);
+    await finish(t, app);
+  });
+
+  testWidgets('a sheet follows the finger on its handle and closes', (t) async {
+    final app = await pumpApp(t);
+    app.mesDonnees();
+    app.obCourse(1, 0);
+    await settle(t);
+    expect(app.ob!.course, isNotNull);
+    // the handle sits at the top of the sheet: pull it down
+    final top = t.getTopLeft(find.byType(SheetBox).first);
+    await t.dragFrom(top + const Offset(150, 10), const Offset(0, 300));
+    await settle(t);
+    expect(app.ob!.course, isNull);
+    // Salles: the room sheet can be pulled down, a tile brings it back
+    app.show(5, anim: false);
+    await settle(t);
+    expect(app.roomSheetHidden, isFalse);
+    app.hideRoomSheet();
+    await settle(t);
+    app.pick('Salle 2');
+    expect(app.roomSheetHidden, isFalse);
+    await finish(t, app);
+  });
+
+  testWidgets('a new student: empty Cours with the import button', (t) async {
+    final app = await pumpApp(
+      t,
+      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+    );
+    app.show(4);
+    await settle(t);
+    expect(find.text(S.aucunEdt), findsOneWidget);
+    expect(find.text(S.importerEdt.toUpperCase()), findsOneWidget);
+    expect(find.text('Graphe et optimisat'), findsNothing);
+    await t.tap(find.text(S.importerEdt.toUpperCase()));
+    await settle(t);
+    expect([app.screen, app.draft.step], [10, 2]);
+    await finish(t, app);
+  });
+
+  testWidgets('Matières: the gallery numbers each material', (t) async {
+    final app = await pumpApp(t);
+    app.supports.all.addAll([
+      Support(id: 'a', subject: 'Services des réseaux', path: 'a.jpg', ext: 'jpg', at: '2026-12-02T10:00:00'),
+      Support(id: 'b', subject: 'Services des réseaux', path: 'b.pdf', ext: 'pdf', at: '2026-12-02T11:00:00', text: 'Le hub'),
+    ]);
+    app.openMatieres();
+    await settle(t);
+    await t.tap(find.byKey(const ValueKey('matiere-Services des réseaux')));
+    await settle(t);
+    for (final n in ['1', '2']) {
+      expect(find.byKey(ValueKey('support-$n')), findsOneWidget);
+      expect(find.text(n), findsOneWidget);
+    }
+    expect(find.text(S.ajouterSupport.toUpperCase()), findsOneWidget);
     await finish(t, app);
   });
 }

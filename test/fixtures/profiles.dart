@@ -1,5 +1,6 @@
 // Test fixtures ONLY: profiles and an in-memory ProfileRepository.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:mon_campus/data/models.dart';
 import 'package:mon_campus/data/models/profile.dart';
@@ -19,15 +20,34 @@ const sitting = [
   ProfileExam(id: 'f-reseaux', fills: 'reseaux', mat: 'Services des réseaux'),
 ];
 
-/// The reference student, registered with "Plus tard" on both optional
-/// steps: the app falls back to the verified data of the group (§5.1).
-StudentProfile azizSkipped() => const StudentProfile(
+/// The week of SI2-Gr1 as the student's own timetable (what they would have
+/// imported from a photo). campus.json itself is never a student's week.
+List<ProfileEntry> si2Week() => [
+  for (final e in CampusData.fromJson(
+    jsonDecode(File('assets/data/campus.json').readAsStringSync())
+        as Map<String, dynamic>,
+  ).timetable)
+    if (e.group == 'SI2-Gr1')
+      ProfileEntry(
+        weekday: e.weekday,
+        slot: e.slot,
+        type: e.type,
+        mat: e.mat,
+        court: e.court,
+        room: e.room,
+        source: 'document',
+      ),
+];
+
+/// The reference student, with SI2-Gr1's week and the three campus exams.
+StudentProfile azizSkipped() => StudentProfile(
   createdAt: stamp,
   updatedAt: stamp,
   prenom: 'Aziz',
   groupe: 'SI2-Gr1',
+  timetable: si2Week(),
   exams: sitting,
-  skipped: Skipped(timetable: true, exams: true),
+  skipped: const Skipped(timetable: true, exams: true),
 );
 
 StudentProfile profileOf(

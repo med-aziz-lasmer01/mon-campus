@@ -26,8 +26,11 @@ List<Widget> stepReview(AppState app) {
   ];
   final unsaved = r.entries.where((e) => !e.complete).length;
   final head = T.mono(12, w: FontWeight.w600, c: K.muted);
+  // the week belongs to the Cours step; the Examens step shows its exams only
+  final o = app.ob!;
+  final grid = o.step == 2 || (o.step != 3 && r.entries.isNotEmpty);
   return [
-    const H1(S.maSemaine),
+    if (grid) const H1(S.maSemaine),
     if (r.detected != null)
       Text(
         Tpl.groupeDetecte(r.detected!),
@@ -35,7 +38,8 @@ List<Widget> stepReview(AppState app) {
       ),
     if (r.failed > 0)
       Text(Tpl.docEnEchec(r.failed), style: T.body(14, w: FontWeight.w600)),
-    SingleChildScrollView(
+    if (grid)
+      SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,6 +343,7 @@ class MismatchSheet extends StatelessWidget {
     final q = Tpl.autreGroupe(app.ob!.mismatch!.group!, app.draft.groupe ?? '');
     return FormSheet(
       label: q,
+      onDismiss: () => app.obMismatch(false),
       footer: [
         Btn(
           S.oui,

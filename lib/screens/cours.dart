@@ -43,10 +43,17 @@ class CoursScreen extends StatelessWidget {
                 Text(Tpl.coursSub(today, app.profile.group), style: T.sub()),
               ],
             ),
-            right: TextBtn(
-              S.modifier,
-              label: S.mesDonnees,
-              onTap: app.mesDonnees,
+            right: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                TextBtn(S.matieres, onTap: app.openMatieres),
+                TextBtn(
+                  S.modifier,
+                  label: S.mesDonnees,
+                  onTap: app.mesDonnees,
+                ),
+              ],
             ),
           ),
           ExamList(app),

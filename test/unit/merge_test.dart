@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import '../fixtures/profiles.dart';
+import '../helpers.dart';
 import 'package:mon_campus/ai/ai_client.dart';
 import 'package:mon_campus/ai/local_ai_client.dart';
 import 'package:mon_campus/data/models/profile.dart';
@@ -99,8 +101,8 @@ void main() {
       'Architecture des systèmes · MER. 16 DÉC · 10:00 · Salle B · J-14 · saisi par toi',
     );
     expect(f.contains('⟦'), isFalse);
-    // the verified timetable is still the one used ("Plus tard")
-    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.edtGroupe('SI2-Gr1'));
+    // the week is the student's own import
+    expect(ask(app, 'Chnowa 3andi lyoum ?').tool, Tpl.toolTonEdt);
     expect(app.draftMergedOf.filled, 1);
     app.dispose();
   });
@@ -183,20 +185,34 @@ void main() {
     },
   );
 
-  test(
-    'empty timetable, not skipped (SI2-Gr1): verified entries are used',
-    () async {
-      final app = await register('Aziz', 'SI2-Gr1');
-      expect(app.sp!.skipped.timetable, isFalse);
-      expect(app.sp!.timetable, isEmpty);
-      expect(app.merged.edtSource, EdtSource.verified);
-      expect(app.sday.classes(app.today).map((e) => e.label), [
-        'Conception',
-        'Ing. BD',
-      ]);
-      app.dispose();
-    },
-  );
+  test('a student with no import has an empty timetable', () async {
+    // campus.json holds SI2-Gr1's week, but it is shared data: never theirs
+    final app = await register('Sana', 'TIC3');
+    final other = await register(
+      'Aziz',
+      'SI2-Gr1',
+      courses: const [
+        ProfileEntry(weekday: 1, slot: 0, type: 'Cr', mat: 'Algo'),
+      ],
+    );
+    expect(other.sday.classes(other.today), isNotNull);
+    for (final a in [app, other]) {
+      a.sp!.timetable.isEmpty
+          ? expect(a.merged.edtSource, EdtSource.none)
+          : expect(a.merged.edtSource, EdtSource.profile);
+    }
+    final fresh = await makeApp(
+      profiles: MemProfiles(profileOf('Aziz', 'SI2-Gr1')),
+    );
+    expect(fresh.merged.own, isEmpty);
+    expect(fresh.sday.classes(fresh.today), isEmpty);
+    expect(fresh.merged.edtSource, EdtSource.none);
+    // the rooms still use the campus bookings
+    expect(fresh.st.status('Salle 4', fresh.now).name, isNotEmpty);
+    app.dispose();
+    other.dispose();
+    fresh.dispose();
+  });
 
   test(
     'a day without classes: next day with real entries, never guessed',
@@ -215,7 +231,7 @@ void main() {
 
   test('"Plus tard" + "Plus tard": verified data of the group', () async {
     final app = await register('Aziz', 'SI2-Gr1', skipTimetable: true);
-    expect(app.merged.edtSource, EdtSource.verified);
+    expect(app.merged.edtSource, EdtSource.profile);
     expect(app.sp!.skipped, const Skipped(timetable: true));
     expect(app.decRoom, 'Salle 7');
     app.dispose();

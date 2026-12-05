@@ -8,6 +8,7 @@ import 'screens/cours.dart';
 import 'screens/guide.dart';
 import 'screens/home.dart';
 import 'screens/infos.dart';
+import 'screens/matieres.dart';
 import 'screens/onboarding/onboarding.dart';
 import 'screens/salles.dart';
 import 'state/app_state.dart';
@@ -31,6 +32,7 @@ class ScreenRouter extends StatelessWidget {
     8 => CaptureScreen(app),
     10 => OnboardingScreen(app),
     11 => GuideScreen(app),
+    12 => MatieresScreen(app),
     _ => HomeScreen(app, HomeVariant.horsLigne),
   };
 
@@ -65,6 +67,8 @@ class ScreenRouter extends StatelessWidget {
             app.obBack();
           case 11:
             app.finishGuide();
+          case 12:
+            app.matiere != null ? app.openMatieres() : app.show(4);
           case 7 when app.campySheet != null:
             app.closeCampySheet();
           default:

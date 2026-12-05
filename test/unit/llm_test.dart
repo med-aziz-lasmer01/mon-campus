@@ -25,6 +25,7 @@ class FakeLlm implements LlmClient {
   List<ChatTurn> messages = const [];
   final retries = <bool>[];
   String? group, now;
+  String page = '';
   @override
   Future<LlmReply> chat(
     List<ChatTurn> messages,
@@ -40,6 +41,7 @@ class FakeLlm implements LlmClient {
     this.facts = facts;
     this.group = group;
     this.now = now;
+    this.page = page;
     return reply(messages.last.text);
   }
 }

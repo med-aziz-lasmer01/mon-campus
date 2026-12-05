@@ -122,7 +122,9 @@ void main() {
     app.startOnboarding();
     expect(app.step1Ok, isTrue);
     app.obLater();
-    await idle();
+    app.obLater();
+    app.obLater();
+    await app.obFinish();
     expect(app.screen, 11); // the guide, then Accueil
     app.finishGuide();
     final StudentProfile p = app.sp!;

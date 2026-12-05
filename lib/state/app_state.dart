@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ import '../ai/grading.dart' show normW;
 import '../data/models.dart';
 import '../data/models/profile.dart';
 import '../data/photo_source.dart';
+import '../data/supports.dart';
 import '../data/profile_repository.dart';
 import '../data/sync.dart';
 import '../data/user_repository.dart';
@@ -493,6 +495,7 @@ class AppState extends ChangeNotifier {
     _chatSeed = ownsSeed;
     chat = ChatEngine(items: quizItems, ai: ai, today: () => today);
     await history.load();
+    await supports.load();
     _restoreChat();
     capFor = _capSubject;
     final prefs = await SharedPreferences.getInstance();
@@ -679,6 +682,7 @@ class AppState extends ChangeNotifier {
       }
     }
     if (n == 2 || n == 3 || n == 9) n = _homeScreen;
+    if (n == 5) roomSheetHidden = false;
     screen = n;
     if (n == 6) {
       unreadAtEntry = {
@@ -1067,6 +1071,14 @@ class AppState extends ChangeNotifier {
 
   void pick(String room) {
     _selRoom = room;
+    roomSheetHidden = false;
+    _render();
+  }
+
+  /// The room sheet of Salles, pulled down by the student.
+  bool roomSheetHidden = false;
+  void hideRoomSheet() {
+    roomSheetHidden = true;
     _render();
   }
 
@@ -1110,6 +1122,183 @@ class AppState extends ChangeNotifier {
   /// Picked with "+", shown with a text field: nothing leaves before
   /// "Envoyer".
   List<PickedDoc> attached = [];
+
+  // ------------------------------------------------------------ matières
+  /// The course materials of the student, per subject.
+  final SupportStore supports = SupportStore();
+
+  /// The subject whose gallery is open (null = the list of subjects).
+  String? matiere;
+  bool matSheet = false, matBusy = false;
+  String? matMsg;
+
+  /// The subjects of the student's timetable, then any other holding materials.
+  List<String> get subjects {
+    final out = <String>[];
+    for (final e in merged.own) {
+      if (!out.contains(e.mat)) out.add(e.mat);
+    }
+    // a subject that left the timetable keeps its gallery (archived)
+    for (final s in supports.all) {
+      if (!out.contains(s.subject)) out.add(s.subject);
+    }
+    return [
+      for (final s in out)
+        if (!supports.hidden.contains(s)) s,
+    ];
+  }
+
+  /// In the timetable now (else its gallery is archived).
+  bool inTimetable(String subject) => merged.own.any((e) => e.mat == subject);
+
+  /// The deletion waiting for "Oui": 'one' (a material, [matIndex] 1-based),
+  /// 'gallery' or 'subject'.
+  String? matAsk;
+  int matIndex = 0;
+
+  void askMatDelete(String kind, [int index = 0]) {
+    matAsk = kind;
+    matIndex = index;
+    matSheet = false;
+    _render();
+  }
+
+  void cancelMatDelete() {
+    matAsk = null;
+    _render();
+  }
+
+  Future<void> confirmMatDelete() async {
+    final s = matiere, kind = matAsk;
+    matAsk = null;
+    if (s == null || kind == null) return _render();
+    final mine = supports.of(s);
+    final gone = switch (kind) {
+      'one' => [if (matIndex >= 1 && matIndex <= mine.length) mine[matIndex - 1]],
+      _ => mine,
+    };
+    for (final x in gone) {
+      try {
+        await File(x.path).delete();
+      } catch (_) {}
+    }
+    switch (kind) {
+      case 'one':
+        for (final x in gone) {
+          await supports.remove(x.id);
+        }
+      case 'gallery':
+        await supports.clearGallery(s);
+      case 'subject':
+        await supports.removeSubject(s);
+        matiere = null;
+    }
+    _render();
+  }
+
+  void openMatieres() {
+    matiere = null;
+    matSheet = false;
+    matMsg = null;
+    show(12);
+  }
+
+  void openMatiere(String s) {
+    matiere = s;
+    matMsg = null;
+    _render();
+  }
+
+  void openSupportSheet() {
+    matSheet = true;
+    _render();
+  }
+
+  void closeSupportSheet() {
+    matSheet = false;
+    _render();
+  }
+
+  /// "+" of a gallery: [source] 'camera' | 'gallery' | 'pdf'.
+  Future<void> addSupport(String source) async {
+    final s = matiere, src = docSource;
+    matSheet = false;
+    _render();
+    if (s == null || src == null) return;
+    PickedDoc? doc;
+    await _pendingPick({'for': 'support', 'matiere': s});
+    try {
+      doc = switch (source) {
+        'camera' => await src.camera(),
+        'pdf' => await src.pdf(),
+        _ => await src.gallery(),
+      };
+    } catch (e) {
+      debugPrint('support: $e');
+    }
+    await _pendingPick(null);
+    if (doc != null) await _addSupportDoc(s, doc);
+  }
+
+  /// A file goes into the gallery of [subject] (numbered by its place), and
+  /// is read so that Campy can answer from it.
+  Future<void> _addSupportDoc(
+    String subject,
+    PickedDoc doc, {
+    String from = 'gallery',
+  }) async {
+    matBusy = true;
+    matMsg = null;
+    _render();
+    final kept = await user.storeImport(doc.path, doc.ext) ?? doc.path;
+    var text = '';
+    if (!docs.active) {
+      matMsg = S.docReseau;
+    } else {
+      final json = await _readNotesOf(doc, kept: kept);
+      final t = json['text'];
+      if (json['unreadable'] != true && t is String) text = t.trim();
+      if (text.isEmpty) matMsg = _serviceNotice(json) ?? S.supportIllisible;
+    }
+    await supports.add(
+      Support(
+        id: newLocalId(),
+        subject: subject,
+        path: kept,
+        ext: doc.ext,
+        at: clock.now().toIso8601String(),
+        text: text,
+        from: from,
+      ),
+    );
+    matBusy = false;
+    _render();
+  }
+
+  /// The subject a sentence names (its name or abbreviation), if any.
+  String? subjectIn(String q) {
+    final t = normW(q);
+    for (final e in merged.own) {
+      for (final n in [e.mat, ?e.court]) {
+        final k = normW(n);
+        if (k.trim().length >= 3 && t.contains(k)) return e.mat;
+      }
+    }
+    return null;
+  }
+
+  /// What Campy answers from: the materials of the subject the question is
+  /// about, numbered as in the gallery.
+  String supportPage(String q) {
+    final s = subjectIn(q);
+    if (s == null) return '';
+    final b = StringBuffer();
+    for (final (i, x) in supports.of(s).indexed) {
+      if (x.text.isNotEmpty) b.write('[Support ${i + 1}] ${x.text}\n\n');
+    }
+    final all = b.toString().trim();
+    return all.length > maxPage ? all.substring(0, maxPage) : all;
+  }
 
   /// Campy's "+": photos and PDFs (several at once), or one camera shot.
   Future<void> attach({bool camera = false}) async {
@@ -1165,9 +1354,11 @@ class AppState extends ChangeNotifier {
       chat.say(S.campyHorsLigne);
       return _render();
     }
-    final read = <Map<String, dynamic>>[];
+    final read = <Map<String, dynamic>>[], keptAs = <String>[];
     for (final d in docs0) {
-      read.add(await _readNotesOf(d));
+      final kept = await user.storeImport(d.path, d.ext) ?? d.path;
+      keptAs.add(kept);
+      read.add(await _readNotesOf(d, kept: kept));
       if (epoch != _askEpoch) return;
     }
     final texts = [
@@ -1180,6 +1371,25 @@ class AppState extends ChangeNotifier {
       final pdf = docs0.every((d) => d.ext == 'pdf');
       chat.say(service ?? (pdf ? S.docCoursIllisible : S.imageIllisible));
       return _render();
+    }
+    // the files join the gallery of the subject the message names
+    final subject = subjectIn(msg) ?? S.autres;
+    for (final (i, j) in read.indexed) {
+      final t = j['text'];
+      if (j['unreadable'] == true || t is! String || t.trim().isEmpty) continue;
+      unawaited(
+        supports.add(
+          Support(
+            id: newLocalId(),
+            subject: subject,
+            path: keptAs[i],
+            ext: docs0[i].ext,
+            at: clock.now().toIso8601String(),
+            text: t.trim(),
+            from: 'campy',
+          ),
+        ),
+      );
     }
     final page = texts.join('\n\n');
     chat.page = page.length > maxPage ? page.substring(0, maxPage) : page;
@@ -1276,6 +1486,18 @@ class AppState extends ChangeNotifier {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final age = clock.now().difference(DateTime.parse(j['at'] as String));
       if (age.isNegative || age > const Duration(minutes: 30)) return;
+      if (j['for'] == 'support') {
+        final s = j['matiere'] as String;
+        matiere = s;
+        show(12);
+        var found = await src.lost();
+        if (found.isEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+          found = await src.lost();
+        }
+        if (found.isNotEmpty) await _addSupportDoc(s, found.first);
+        return;
+      }
       final campy = j['for'] == 'campy';
       if (campy) {
         show(7);
@@ -1310,8 +1532,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// doc-extract, kind "notes": the student's own course page or PDF.
-  Future<Map<String, dynamic>> _readNotesOf(PickedDoc doc) async {
-    final kept = await user.storeImport(doc.path, doc.ext);
+  Future<Map<String, dynamic>> _readNotesOf(PickedDoc doc, {String? kept}) async {
+    kept ??= await user.storeImport(doc.path, doc.ext);
     try {
       return await docs
           .extract(
@@ -1455,7 +1677,7 @@ class AppState extends ChangeNotifier {
     if (history.isNotEmpty && history.last.role == 'student') {
       history[history.length - 1] = (role: 'student', text: cut(q));
     }
-    final page = chat.page;
+    final page = chat.page.isNotEmpty ? chat.page : supportPage(q);
     final at = '${today.iso}T${F.hm(now.min)}:00+01:00';
 
     Future<(LlmReply, GuardResult)> attempt({bool retry = false}) async {
@@ -1967,7 +2189,8 @@ class AppState extends ChangeNotifier {
       _keepPage(m, quiz: false);
       return showToast(service);
     }
-    _countPage(m);
+    final read = json['text'];
+    _countPage(m, text: read is String ? read.trim() : '');
     cap = 'shoot';
     _revising = m;
     if (chat.chat != Chat.ask) wa9f();
@@ -1981,13 +2204,27 @@ class AppState extends ChangeNotifier {
   }
 
   /// The captured page: counted, kept on the phone and in the cloud.
-  void _countPage(String m) {
+  void _countPage(String m, {String text = ''}) {
     user.pageCounts[m] = (user.pageCounts[m] ?? 0) + 1;
     final path = photoPath;
     if (path != null) {
       final page = revPage;
       final recognised = reading?.recognised;
       user.storePhoto(path, m).then((stored) {
+        // the page joins the gallery of its subject
+        unawaited(
+          supports.add(
+            Support(
+              id: newLocalId(),
+              subject: m,
+              path: stored ?? path,
+              ext: 'jpg',
+              at: clock.now().toIso8601String(),
+              text: text,
+              from: 'capture',
+            ),
+          ),
+        );
         outbox.add(
           CloudTables.files,
           {

@@ -129,6 +129,23 @@ abstract final class Tpl {
     return '📎 ${[if (photos > 0) '$photos photo${photos > 1 ? 's' : ''}', if (pdf > 0) '$pdf PDF'].join(' · ')}';
   }
 
+  static String nSupports(int n) =>
+      n == 0 ? 'Aucun support' : '$n support${n > 1 ? 's' : ''}';
+  static String supprimerUn(bool pdf) =>
+      pdf ? 'Supprimer ce PDF ?' : 'Supprimer cette photo ?';
+  static String supprimerGalerieQ(int n) =>
+      'Es-tu sûr ? Cela supprime les $n supports de cette matière.';
+  static String supprimerMatiereQ(int n) =>
+      'Es-tu sûr ? Cela supprime la matière et tous ses supports ($n photos/PDF).';
+  static String supportLabel(int n, bool pdf) =>
+      'Support $n, ${pdf ? 'PDF' : 'photo'}';
+  static String supportDate(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    return t == null
+        ? ''
+        : '${F.dayCaps(Day(t.year, t.month, t.day))} · ${F.hm(t.hour * 60 + t.minute)}';
+  }
+
   static String revientLe(Day d) => 'Revient le ${F.dayCaps(d)} (J+2)';
   static String revisionPageTitre(String mat) => 'Révision · $mat';
   static String revisionPageCorps(String question) =>

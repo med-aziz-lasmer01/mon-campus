@@ -1,4 +1,4 @@
-# MON CAMPUS · Abda
+# MON CAMPUS
 
 **Une décision, pas un tableau de bord.** The Android app of team NEXORA for Tech Day FST Sidi Bouzid, *Smart Campus × App Mobile*.
 
@@ -316,12 +316,16 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 
 ## Final round (5 Dec 2026) — what changed
 
-- **Exams belong to the student:** a new student starts with none. A `campus.json` exam appears once they add or import that subject (verified values still win).
+- **Timetable is the student's own:** a new student has an empty Cours (« Aucun emploi du temps pour le moment » + « Importer ton emploi du temps (photo) »). `campus.json` holds shared data for the rooms only; it is never a student's week.
+- **Exams are the student's own** too: a campus exam appears once they add or import that subject (verified values still win).
+- **Matières:** each subject of the timetable has a gallery of its course materials (Capture pages, Campy « + » files, and « + Ajouter » in the gallery: camera, gallery photo or PDF), in the order added and numbered from 1. A question that names a subject is answered from that subject's materials (`page` sent to `campy-chat`). Stored on the phone only.
 - **Cours:** the next exam as one orange card, every other as a short row by date; the six slots on two rows.
-- **Exam review:** each missing field is a row to fill; no « À CONFIRMER » bracket text in the exam flow.
+- **Exam review:** each missing field is a row to fill; the Examens review shows no week grid; no « À CONFIRMER » bracket text in the exam flow.
 - **Accueil:** the card shows the real decision, outside teaching hours that of the next teaching day; no placeholder. A long exam subject gets the full width.
-- **Mes données:** Profil → Données → Compte → Danger; changes save as you go.
+- **Toi:** both « Créer un compte » and « J’ai déjà un compte » are buttons in an optional « Compte » card; « Plus tard » skips.
+- **Mes données:** Profil → Données → Compte → Danger; changes save as you go. Every sheet follows the finger on its handle.
 - **Campy:** explains first, then asks once « T7eb nquizik 3lih ? »; another subject or « Changer de sujet » stops a quiz; « + » shows up to 4 files with a message field before anything is sent; a conversation can be deleted (hold or swipe).
+- « 2 min bark » is Derja for « just 2 minutes » (the quick-revision link of the decision card), not a typo.
 - Guide pictures: `assets/onboarding/` holds app renders with sample data; replace them with real screenshots under the same names.
 
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
@@ -363,17 +367,17 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +283: All tests passed!   (5 Dec 2026)
+flutter test               → +290: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
-                             version 1.4.1+8 → versionCode 2008 (arm64)
+                             version 1.4.2+9 → versionCode 2009 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
 
 Gemini, on the emulator with `GEMINI_MODEL=gemini-3.5-flash`: 8 of 8 Campy messages (Derja general, French campus, English campus, refusal, twice each) were answered in the right language, 3 to 10 s each, with no overload; a **generated test image** (not the official timetable) was read into the week grid in 7 s. `gemini-3.5-flash-lite` was tried first and dropped: 4 of 10 chat calls ended on the fallback (`503 high demand`).
 
-Phone fixes (4 Dec, evening): the design is back to its state before the final round (home, Salles, Infos, Cours, Capture and quiz goldens equal the old ones pixel for pixel before « Abda » was removed); « Abda » and the Accueil camera are gone; Campy is a plain chatbot with « + ». The official SI2-Gr1 timetable photo was read 27/27 on the emulator; the exam calendar was tested with a generated image (4/4).
+Phone fixes (4 Dec, evening): the design is back to its state before the final round (home, Salles, Infos, Cours, Capture and quiz goldens equal the old ones pixel for pixel); the Accueil camera is gone; Campy is a plain chatbot with « + ». The official SI2-Gr1 timetable photo was read 27/27 on the emulator; the exam calendar was tested with a generated image (4/4).
 
 ## 7. Écarts
 

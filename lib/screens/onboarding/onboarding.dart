@@ -52,8 +52,7 @@ class OnboardingScreen extends StatelessWidget {
     return Scr(
       nav: hub ? Nav(app, '4') : null,
       top: [
-        // first launch: TOI then the guide, no four-step trail
-        if (!hub && !app.firstRun)
+        if (!hub)
           Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Trail(

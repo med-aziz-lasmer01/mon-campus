@@ -140,7 +140,10 @@ class _CampyScreenState extends State<CampyScreen> {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * .6,
               ),
-              child: SingleChildScrollView(child: _srcSheet(sheet.r, sheet.k)),
+              child: DragDismiss(
+                onDismiss: app.srcclose,
+                child: SingleChildScrollView(child: _srcSheet(sheet.r, sheet.k)),
+              ),
             ),
           ),
         ToastView(app, top: true),

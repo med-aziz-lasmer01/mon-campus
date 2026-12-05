@@ -23,6 +23,7 @@ class CourseSheet extends StatelessWidget {
     return FormSheet(
       key: ValueKey('course-${c.weekday}-${c.slot}'),
       label: S.coursSheet,
+      onDismiss: app.obCloseSheet,
       footer: [
         Row(
           spacing: 16,
