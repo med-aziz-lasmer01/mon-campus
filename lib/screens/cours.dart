@@ -130,6 +130,10 @@ class CoursScreen extends StatelessWidget {
               Tpl.prochainCreneau(Tpl.when(later.later.first, slots)),
               style: T.mono(14),
             ),
+          // no timetable yet: the button above says what to do, no placeholder
+          if (app.merged.edtSource == EdtSource.none)
+            const SizedBox.shrink()
+          else
           next == null
               ? Tx(Tpl.prochainAC, style: T.mono(14, c: K.muted))
               : Tx(
