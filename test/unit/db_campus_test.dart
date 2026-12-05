@@ -123,4 +123,21 @@ void main() {
     expect(app.publishedAnswer('Quelle salle est libre à 11:50 ?'), isNotNull);
     app.dispose();
   });
+
+  test('the admin decides which rooms are offered for revision', () {
+    final c = parse(
+      campusFromDb(base, (
+        groupes: [],
+        salles: [
+          {'id': 'Salle 1', 'revision': true},
+          {'id': 'Info 1', 'revision': false},
+        ],
+        seances: [],
+        examens: [],
+        annonces: [],
+      )),
+    );
+    expect(c.roomIds, containsAll(['Salle 1', 'Info 1']));
+    expect(c.studyRoomIds, ['Salle 1']);
+  });
 }

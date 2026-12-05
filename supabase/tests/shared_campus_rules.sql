@@ -69,8 +69,13 @@ begin
   execute format('set local role %I', owner_role);
   update public.user_roles set role = 'club' where user_id = u;
   execute 'set local role authenticated';
-  insert into public.annonces (titre, categorie) values ('Club test', 'Club');
-  r := r || 'club announcement accepted; ';
+  insert into public.annonces (titre, categorie) values ('Club test', 'Événement');
+  r := r || 'club event accepted; ';
+  begin
+    insert into public.annonces (titre, categorie) values ('x', 'Club');
+    r := r || 'FAIL club published outside Événement; ';
+  exception when insufficient_privilege then r := r || 'club non-event refused; ';
+  end;
   begin
     insert into public.annonces (titre, categorie) values ('x', 'Scolarité');
     r := r || 'FAIL club published Scolarité; ';

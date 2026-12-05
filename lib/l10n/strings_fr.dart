@@ -306,6 +306,7 @@ abstract final class S {
   static const libre = 'Libre';
   static const occupeeMot = 'Occupée';
   static const recents = 'Récents';
+  static const aucuneSalle = 'Aucune salle enregistrée pour le moment';
   static const toutes = 'Toutes';
   static const lienImpossible = 'Impossible d’ouvrir le lien';
   static const voirPost = 'Voir le post ↗';

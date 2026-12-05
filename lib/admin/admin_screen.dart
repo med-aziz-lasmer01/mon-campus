@@ -16,7 +16,6 @@ import 'admin_controller.dart';
 const _days = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
 const _types = ['Cr', 'TD', 'TP'];
 const _categories = ['Scolarité', 'Club', 'Événement'];
-const _roomTypes = ['SALLES', 'INFO', 'LABOS', 'AMPHI'];
 const _roles = {'etudiant': 'Étudiant', 'admin': 'Admin', 'club': 'Club'};
 const _statuts = {'prevu': '', 'deplace': 'Déplacé', 'annule': 'Annulé'};
 
@@ -162,7 +161,7 @@ class AdminScreen extends StatelessWidget {
       c.isAdmin ? 'Pour tous ou un groupe' : 'Les événements de ton club',
     ),
     if (c.isAdmin) ...[
-      _nav(c, 'salles', 'Salles', 'Bâtiment, capacité, liste'),
+      _nav(c, 'salles', 'Salles', 'Nom, révision ou cours seulement'),
       _nav(c, 'groupes', 'Groupes', 'Liste modifiable'),
       _nav(c, 'comptes', 'Comptes', 'Rôles des comptes'),
     ],
@@ -498,7 +497,8 @@ class AdminScreen extends StatelessWidget {
         'Catégorie',
         {
           for (final k in _categories)
-            if (c.isAdmin || k != 'Scolarité') k: k,
+            // a club publishes its events, nothing else
+            if (c.isAdmin || k == 'Événement') k: k,
         },
         f['categorie'] as String?,
         (k) => c.set('categorie', k),
@@ -551,15 +551,12 @@ class AdminScreen extends StatelessWidget {
     for (final r in c.salles)
       _tile(
         '${r['id']}',
-        [
-          r['type'],
-          r['batiment'] ?? 'bâtiment —',
-          r['capacite'] == null ? 'capacité —' : '${r['capacite']} places',
-        ].join(' · '),
+        r['revision'] == false ? 'Cours seulement' : 'Salle de révision',
         () => c.open('salle', {...r, 'old': r['id']}),
       ),
   ];
 
+  /// The name only, and whether students may revise there.
   List<Widget> _salle(AdminController c) {
     final f = c.form;
     final isNew = f['old'] == null;
@@ -568,32 +565,21 @@ class AdminScreen extends StatelessWidget {
         _text(c, 'id', 'Nom de la salle', caps: TextCapitalization.words)
       else
         Text('${f['id']}', style: T.title(20)),
-      _chips(
-        S.type,
-        {for (final t in _roomTypes) t: t},
-        f['type'] as String?,
-        (t) => c.set('type', t),
-      ),
-      _text(c, 'batiment', 'Bâtiment (facultatif)'),
-      _text(
-        c,
-        'capacite',
-        'Capacité (facultatif)',
-        keyboard: TextInputType.number,
+      _chips<bool>(
+        'Écran Salles (révision)',
+        const {true: 'Révision', false: 'Cours seulement'},
+        f['revision'] != false,
+        (v) => c.set('revision', v),
       ),
       _save(c, () {
         final id = _clean(f['id']);
-        final places = _clean(f['capacite']);
-        final n = places == null ? null : int.tryParse(places);
-        if (id == null || (places != null && (n == null || n <= 0))) {
-          return c.fail('Nom obligatoire ; capacité = un nombre');
+        if (id == null) {
+          return c.fail('Le nom de la salle est obligatoire');
         }
         c.save('salles', {
           'id': id,
           'nom': id,
-          'type': f['type'],
-          'batiment': _clean(f['batiment']),
-          'capacite': n,
+          'revision': f['revision'] != false,
         }, insert: isNew, list: 'salles');
       }),
       if (!isNew)

@@ -86,8 +86,8 @@ class AdminController extends ChangeNotifier {
   AdminRow _blank(String p) => switch (p) {
     'seance' => {'groupe_id': groupe, 'jour': 1, 'statut': 'prevu'},
     'examen' => {'groupe_id': groupe, 'statut': 'prevu'},
-    'annonce' => {'categorie': isAdmin ? 'Scolarité' : 'Club'},
-    'salle' => {'type': 'SALLES'},
+    'annonce' => {'categorie': isAdmin ? 'Scolarité' : 'Événement'},
+    'salle' => {'revision': true},
     _ => {},
   };
 

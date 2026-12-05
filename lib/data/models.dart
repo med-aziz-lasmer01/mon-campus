@@ -116,8 +116,12 @@ class Slot {
 }
 
 class Room {
-  const Room(this.id, this.group);
+  const Room(this.id, this.group, {bool? revision})
+    : revision = revision ?? (group != 'INFO' && group != 'LABOS');
   final String id, group;
+
+  /// Offered for revision (the Salles screen): the admin's choice.
+  final bool revision;
 }
 
 class TimetableEntry {
@@ -325,7 +329,7 @@ class CampusData {
   /// outside their TP sessions.
   List<String> get studyRoomIds => [
     for (final r in rooms)
-      if (!const {'INFO', 'LABOS'}.contains(r.group)) r.id,
+      if (r.revision) r.id,
   ];
 
   final List<Holiday> holidays;
@@ -368,6 +372,7 @@ class CampusData {
         Room(
           _req<String>(x, 'id', '$w.rooms'),
           _req<String>(x, 'group', '$w.rooms'),
+          revision: _opt<bool>(x, 'revision', '$w.rooms'),
         ),
       );
     }

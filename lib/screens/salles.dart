@@ -132,11 +132,12 @@ class SallesScreen extends StatelessWidget {
       );
     }
 
-    // revision rooms only: no computer room, no lab
+    // the revision rooms only (the admin marks them)
     final study = app.campus.studyRoomIds.toSet();
     final groups = [
       for (final g in app.campus.roomGroups)
-        if (g.value.every(study.contains)) g,
+        if (g.value.any(study.contains))
+          MapEntry(g.key, g.value.where(study.contains).toList()),
     ];
     final grid = <Widget>[for (final g in groups) roomGroup(g, tile)];
 
@@ -271,6 +272,8 @@ class SallesScreen extends StatelessWidget {
             S.salleRegle,
             style: T.mono(12, w: FontWeight.w600, c: K.muted, h: 1.4),
           ),
+          if (study.isEmpty)
+            Text(S.aucuneSalle, style: T.body(16, w: FontWeight.w600)),
           ...grid,
           legend,
           Text(

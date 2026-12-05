@@ -52,7 +52,12 @@ String campusFromDb(String base, DbRows db) {
     });
   final rooms = {for (final r in salles) '${r['id']}'};
   j['rooms'] = [
-    for (final r in salles) {'id': r['id'], 'group': r['type']},
+    for (final r in salles)
+      {
+        'id': r['id'],
+        'group': r['type'] ?? 'SALLES',
+        'revision': r['revision'] != false,
+      },
   ];
   final settings = j['settings'] as Map<String, dynamic>;
   settings['roomRank'] = [
