@@ -1,3 +1,4 @@
+import 'package:mon_campus/data/cloud_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/admin/admin_repo.dart';
@@ -21,6 +22,7 @@ Future<AppState> pumpApp(
   ProfileRepository? profiles,
   Reminders reminders = const NoReminders(),
   LlmClient llm = const NoLlm(),
+  CloudRepository cloud = const NoCloud(),
   CampusSync Function(FileCampusRepository repo)? sync,
   AdminRepo adminRepo = const NoAdmin(),
   Future<String> Function()? campusJson,
@@ -32,6 +34,7 @@ Future<AppState> pumpApp(
       profiles: profiles,
       reminders: reminders,
       llm: llm,
+      cloud: cloud,
       sync: sync,
       adminRepo: adminRepo,
       campusJson: campusJson,

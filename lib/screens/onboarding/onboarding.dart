@@ -52,7 +52,8 @@ class OnboardingScreen extends StatelessWidget {
     return Scr(
       nav: hub ? Nav(app, '4') : null,
       top: [
-        if (!hub)
+        // the four-step trail belongs to the setup without accounts
+        if (!hub && app.studentEntry)
           Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Trail(

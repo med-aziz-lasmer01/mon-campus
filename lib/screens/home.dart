@@ -47,8 +47,12 @@ class HomeScreen extends StatelessWidget {
     switch (view.kind) {
       case DayKind.noWeek:
         return [
-          Text(Tpl.importePourSavoir, style: big),
-          Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
+          Text(
+            app.studentEntry ? Tpl.importePourSavoir : S.aucunCoursPublie,
+            style: big,
+          ),
+          if (app.studentEntry)
+            Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
         ];
       case DayKind.trou:
         return [Text(Tpl.aucuneSalle, style: big)];
@@ -431,7 +435,9 @@ class _Chips extends StatelessWidget {
     final exam = ChipBtn(
       key: const ValueKey('exam-chip'),
       or: true,
-      onTap: ex == null ? () => app.coursExam() : app.capalgo,
+      onTap: ex == null
+          ? (app.studentEntry ? () => app.coursExam() : () => app.show(4))
+          : app.capalgo,
       padding: wide
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
           : _pad,
@@ -444,7 +450,7 @@ class _Chips extends StatelessWidget {
         children: [
           if (ex == null)
             Text(
-              S.ajouterUnExamen,
+              app.studentEntry ? S.ajouterUnExamen : S.aucunExamenCourt,
               textAlign: TextAlign.center,
               style: T.body(14, w: FontWeight.w700, h: 1.2),
             )

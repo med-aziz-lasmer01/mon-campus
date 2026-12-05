@@ -94,13 +94,17 @@ void main() {
     app.authSet(mail: 'gg@exemple.test', password: 'motdepasse');
     await app.authSubmit();
     expect(app.auth!.error, S.errPrenomVide);
-    app.authSet(nom: 'Gg');
+    app.authSet(nom: 'Gg', groupe: 'XYZ'); // not in the list
     await app.authSubmit();
     expect(app.auth!.error, S.errClasseVide);
     app.authSet(groupe: 'SI2-Gr1');
     await app.authSubmit();
     await idle();
     expect([app.screen, app.sp!.prenom, app.sp!.groupe], [11, 'Gg', 'SI2-Gr1']);
+    // the student enters nothing: the class's published week and exams
+    expect(app.studentEntry, isFalse);
+    expect(app.merged.own, isNotEmpty);
+    expect(app.exams, hasLength(3));
     app.finishGuide();
     await idle();
     expect(cloud.guided, contains('gg@exemple.test'));

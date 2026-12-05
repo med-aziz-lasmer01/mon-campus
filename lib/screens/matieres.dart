@@ -55,7 +55,8 @@ class MatieresScreen extends StatelessWidget {
       ),
       if (subjects.isEmpty) ...[
         Text(S.aucuneMatiere, style: T.body(16, w: FontWeight.w600)),
-        Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
+        if (app.studentEntry)
+          Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
       ],
       for (final m in subjects)
         Press(

@@ -43,7 +43,7 @@ class ExamList extends StatelessWidget {
 
   Widget? _action(Exam e) {
     final f = missing(e);
-    return f == null
+    return f == null || !app.studentEntry
         ? null
         : TextBtn(
             _ask(f),
@@ -220,7 +220,7 @@ class ExamList extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (f != null)
+                if (f != null && app.studentEntry)
                   SizedBox(
                     width: 92,
                     child: TextBtn(
@@ -271,11 +271,12 @@ class ExamList extends StatelessWidget {
         children: [
           if (all.isEmpty) ...[
             Text(S.aucunExamen, style: T.body(16, w: FontWeight.w600)),
-            Btn(
-              S.ajouterUnExamen,
-              wide: true,
-              onTap: () => app.coursExam(),
-            ),
+            if (app.studentEntry)
+              Btn(
+                S.ajouterUnExamen,
+                wide: true,
+                onTap: () => app.coursExam(),
+              ),
           ],
           if (next != null) _hero(next),
           if (others.isNotEmpty) ...[

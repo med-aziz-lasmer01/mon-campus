@@ -234,6 +234,12 @@ extension Onboarding on AppState {
     if (needsSignIn) return openAuth();
     // a signed-in admin or club goes to its space, never to a student setup
     if (account != null && staff) return show(13);
+    // a signed-in student with no profile: the name and the class only
+    if (account != null) {
+      if (sp != null) return goTo('now');
+      auth = AuthDraft(create: false, profileOnly: true);
+      return show(14);
+    }
     ob ??= ObState(ProfileDraft(createdAt: clock.now().toIso8601String()));
     final wd = today.weekday;
     ob!.day = formDays.contains(wd) ? wd : 1;
@@ -257,7 +263,8 @@ extension Onboarding on AppState {
     final d = draft;
     if (d.step == 1 && !step1Ok) return _render();
     if (d.step >= 4) return;
-    d.step++;
+    // with accounts only the profile is the student's to edit
+    d.step = studentEntry ? d.step + 1 : 4;
     if (d.step == 4) Future.delayed(const Duration(milliseconds: 40), buzz);
     _obChanged(anim: true);
     if (ob!.editing && d.step == 4) unawaited(obSave());
@@ -351,7 +358,7 @@ extension Onboarding on AppState {
         }));
         return;
       }
-      return obGoto(o.step == 1 ? 4 : o.step - 1);
+      return obGoto(o.step == 1 || !studentEntry ? 4 : o.step - 1);
     }
     if (o.step == 1) return show(1);
     obGoto(o.step - 1);

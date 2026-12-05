@@ -20,14 +20,18 @@ List<Widget> stepToi(AppState app) => [
     capitalization: TextCapitalization.words,
     action: TextInputAction.next,
   ),
-  NoteField(
-    label: S.classe,
-    // an example class taken from the campus data
-    hint: app.campus.timetable.firstOrNull?.group ?? '',
-    value: app.draft.groupe ?? '',
-    onChanged: app.obGroupe,
-    capitalization: TextCapitalization.none,
-  ),
+  // typed only in a build without accounts; else picked from the list
+  if (app.studentEntry)
+    NoteField(
+      label: S.classe,
+      // an example class taken from the campus data
+      hint: app.campus.timetable.firstOrNull?.group ?? '',
+      value: app.draft.groupe ?? '',
+      onChanged: app.obGroupe,
+      capitalization: TextCapitalization.none,
+    )
+  else
+    const Label(S.classe),
   // picked from the groups the admin published; typing stays for another one
   Wrap(
     spacing: 8,
@@ -87,6 +91,7 @@ Widget footerToi(AppState app) => Column(
   children: [
     // never disabled: a badly written prénom says why under its field
     Btn(S.suivant, wide: true, minHeight: 56, fontSize: 16, onTap: app.obNext),
-    Row(children: [TextBtn(S.plusTard, onTap: app.obLater)]),
+    if (app.studentEntry)
+      Row(children: [TextBtn(S.plusTard, onTap: app.obLater)]),
   ],
 );

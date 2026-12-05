@@ -103,6 +103,10 @@ class AppState extends ChangeNotifier {
     _adminFrom == 10 ? goTo('now') : show(_adminFrom);
   }
 
+  /// Only a build without accounts lets the student enter a timetable or
+  /// exams: with accounts, they are the admin's.
+  bool get studentEntry => account == null;
+
   /// The sign-in screen's fields.
   AuthDraft? auth;
 
@@ -253,7 +257,20 @@ class AppState extends ChangeNotifier {
     if (!identical(_mergedFor, campus) || !identical(_mergedProfile, sp)) {
       _mergedFor = campus;
       _mergedProfile = sp;
-      _merged = merge(campus, sp);
+      final p = sp;
+      _merged = merge(
+        campus,
+        p == null || studentEntry
+            ? p
+            : StudentProfile(
+                createdAt: p.createdAt,
+                updatedAt: p.updatedAt,
+                prenom: p.prenom,
+                groupe: p.groupe,
+                timetable: const [],
+                exams: const [],
+              ),
+      );
     }
     return _merged;
   }

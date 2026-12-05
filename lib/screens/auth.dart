@@ -109,7 +109,9 @@ class AuthScreen extends StatelessWidget {
               action: TextInputAction.next,
             ),
             const Label(S.classe),
-            if (app.campus.groups.isNotEmpty)
+            if (app.campus.groups.isEmpty)
+              Text(S.aucunGroupe, style: T.body(14, w: FontWeight.w600))
+            else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -123,14 +125,6 @@ class AuthScreen extends StatelessWidget {
                     ),
                 ],
               ),
-            NoteField(
-              key: const ValueKey('auth-groupe'),
-              label: S.autreClasse,
-              hint: '',
-              value: app.campus.groups.contains(a.groupe) ? '' : a.groupe,
-              onChanged: (v) => app.authSet(groupe: v),
-              capitalization: TextCapitalization.none,
-            ),
           ],
         ],
       ),

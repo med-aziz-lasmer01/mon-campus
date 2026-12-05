@@ -62,8 +62,11 @@ extension AuthFlow on AppState {
       }
     }
     if (why == null && askProfile) {
-      why = PV.prenom(a.nom) ?? PV.groupeOpt(a.groupe);
-      if (why == null && a.groupe.trim().isEmpty) why = S.errClasseVide;
+      why = PV.prenom(a.nom);
+      // the class is picked from the admin's list, never typed
+      if (why == null && !campus.groups.contains(a.groupe)) {
+        why = S.errClasseVide;
+      }
     }
     if (why != null) {
       a.error = why;

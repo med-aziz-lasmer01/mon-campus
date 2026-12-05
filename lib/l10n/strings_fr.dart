@@ -280,7 +280,10 @@ abstract final class S {
   static const nomComplet = 'Nom complet';
   static const nomHint = 'Ton nom et ton prénom';
   static const autreClasse = 'Autre classe';
-  static const errClasseVide = 'Classe : obligatoire';
+  static const errClasseVide = 'Classe : choisis-la dans la liste';
+  static const aucunExamenCourt = 'Aucun examen';
+  static const aucunGroupe =
+      'Aucun groupe pour le moment : l’administration doit les créer.';
   static const suivantCompte = 'Continuer';
   static const montrer = 'Montrer le mot de passe';
   static const cacher = 'Cacher le mot de passe';
@@ -409,7 +412,7 @@ abstract final class S {
     (
       'cours',
       'Ton emploi, tes examens',
-      'Importe ton emploi du temps (photo) et tes examens. Rappels J-1, H-2.',
+      'Ton emploi et tes examens, publiés par ta faculté. Rappels J-1, H-2.',
     ),
     (
       'campy',

@@ -109,7 +109,7 @@ List<Widget> _mesDonnees(AppState app) {
       Row(
         spacing: 8,
         children: [
-          for (var i = 0; i < S.sections.length; i++)
+          for (var i = 0; i < (app.studentEntry ? S.sections.length : 1); i++)
             Expanded(
               child: ChipBtn(
                 text: S.sections[i],
@@ -120,7 +120,7 @@ List<Widget> _mesDonnees(AppState app) {
       ),
     ]),
     _section(S.mesDonnees, [
-      DocImportBar(app),
+      if (app.studentEntry) DocImportBar(app),
       if (app.linkLine != null) Text(app.linkLine!, style: mono),
       Text(app.cloudLine, style: mono),
       if (app.outbox.enabled)

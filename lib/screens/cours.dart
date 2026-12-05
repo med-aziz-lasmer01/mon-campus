@@ -134,8 +134,17 @@ class CoursScreen extends StatelessWidget {
             ),
           if (classes.isEmpty && !complete) ...[
             if (app.merged.edtSource == EdtSource.none) ...[
-              Text(S.aucunEdt, style: T.body(16, w: FontWeight.w600)),
-              Btn(S.importerEdt, kind: BtnKind.sec, wide: true, onTap: app.setupEdt),
+              Text(
+                app.studentEntry ? S.aucunEdt : S.aucunCoursPublie,
+                style: T.body(16, w: FontWeight.w600),
+              ),
+              if (app.studentEntry)
+                Btn(
+                  S.importerEdt,
+                  kind: BtnKind.sec,
+                  wide: true,
+                  onTap: app.setupEdt,
+                ),
             ] else
               const TbcBox(L.acEdt),
             if (app.sday.nextDayWithClasses(day) case final d?)
