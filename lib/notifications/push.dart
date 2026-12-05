@@ -15,6 +15,9 @@ abstract class Push {
   Future<void> unregister();
 }
 
+/// Opens a notification's link outside the app (web links only).
+typedef LinkOpener = void Function(String url);
+
 class NoPush implements Push {
   const NoPush();
   @override

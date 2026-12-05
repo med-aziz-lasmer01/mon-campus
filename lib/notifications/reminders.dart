@@ -95,10 +95,19 @@ abstract class NotifPlugin {
     required String body,
     required bool exact,
   });
-  Future<void> show(int id, {required String title, required String body});
+  Future<void> show(
+    int id, {
+    required String title,
+    required String body,
+    String? payload,
+  });
 }
 
 class FlnPlugin implements NotifPlugin {
+  FlnPlugin({this.onOpen});
+
+  /// A tap on a notification that carries a link.
+  final void Function(String payload)? onOpen;
   final _p = FlutterLocalNotificationsPlugin();
 
   static const _details = NotificationDetails(
@@ -122,6 +131,10 @@ class FlnPlugin implements NotifPlugin {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_mc'),
       ),
+      onDidReceiveNotificationResponse: (r) {
+        final p = r.payload;
+        if (p != null) onOpen?.call(p);
+      },
     );
     // the server push uses this channel, even before any local notification
     await _android?.createNotificationChannel(
@@ -168,8 +181,18 @@ class FlnPlugin implements NotifPlugin {
   );
 
   @override
-  Future<void> show(int id, {required String title, required String body}) =>
-      _p.show(id: id, title: title, body: body, notificationDetails: _details);
+  Future<void> show(
+    int id, {
+    required String title,
+    required String body,
+    String? payload,
+  }) => _p.show(
+    id: id,
+    title: title,
+    body: body,
+    notificationDetails: _details,
+    payload: payload,
+  );
 }
 
 /// Ids: exams 1000 + exam × 3 + tag, announcements 5000+, revisions 7000+.
@@ -209,9 +232,14 @@ class LocalReminders implements Reminders {
 
   /// A server push received while the app is open.
   int _pushed = 0;
-  Future<void> push(String title, String body) async {
+  Future<void> push(String title, String body, [String? url]) async {
     if (!_ready) return;
-    await _p.show(9000 + (_pushed++ % 100), title: title, body: body);
+    await _p.show(
+      9000 + (_pushed++ % 100),
+      title: title,
+      body: body,
+      payload: url,
+    );
   }
 
   tz.TZDateTime _tz(DateTime wall) => tz.TZDateTime(

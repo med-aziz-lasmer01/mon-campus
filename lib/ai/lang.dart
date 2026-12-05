@@ -69,7 +69,7 @@ const _greetEn = {'hello', 'hi', 'hey'};
 const _filler = {'campy', 'ya', 'there', 'toi', 'tous', 'everyone', 'all'};
 
 const greetDj =
-    'Tnejem ts3elni 3la el emploi mta3ek, el examens, wela el 9a3at el fargha. Ektebli su2elek.';
+    'Tnejem ts3elni 3la el emploi mta3ek, el examens, wela el 9a3at el fargha.';
 const greetFr =
     'Tu peux me demander ton emploi du temps, tes examens ou les salles libres. Écris ta question.';
 const greetEn =

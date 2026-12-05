@@ -6,6 +6,8 @@ export interface Note {
   /** null = everyone */
   groupe: string | null;
   screen: "cours" | "infos";
+  /** The announcement's source: a tap on the notification opens it. */
+  url?: string;
 }
 
 type Row = Record<string, unknown>;
@@ -103,6 +105,7 @@ export function messagesFor(
         body: String(r.texte ?? r.categorie ?? "").slice(0, 200),
         groupe: r.cible ? String(r.cible) : null,
         screen: "infos",
+        ...(r.source_url ? { url: String(r.source_url) } : {}),
       }]
       : [];
   }

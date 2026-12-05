@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin/admin_repo.dart';
@@ -50,12 +51,22 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   unawaited(scheduleAnnouncementCheck(cloud: cloud is SupabaseCloudRepository));
   final clock = RealClock();
-  final reminders = LocalReminders(clock.location);
+  void openLink(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null || !const {'http', 'https'}.contains(u.scheme)) return;
+    unawaited(launchUrl(u, mode: LaunchMode.externalApplication));
+  }
+
+  final reminders = LocalReminders(
+    clock.location,
+    plugin: FlnPlugin(onOpen: openLink),
+  );
   final Push push = cloud is SupabaseCloudRepository
       ? FcmPush(
           Supabase.instance.client,
           signIn: cloud.signIn,
           show: reminders.push,
+          open: openLink,
         )
       : const NoPush();
   // a build with the cloud starts with nothing published: the rooms and the

@@ -15,4 +15,6 @@ assert.equal(ex.body, "Algo · 08/12");
 assert.equal(of("annonces", "INSERT", { titre: "T", texte: "x", cible: null })[0].groupe, null);
 assert.equal(of("annonces", "UPDATE", { titre: "T" }, {}).length, 0);
 assert.equal(messagesFor({ kind: "rappel" }, [{ groupe_id: "SI3", matiere: "Algo", date: "2026-12-08" }])[0].title, "Examen demain");
+const linked = of("annonces", "INSERT", { titre: "T", texte: "x", cible: null, source_url: "https://facebook.com/p/1" })[0];
+assert.equal(linked.url, "https://facebook.com/p/1");
 console.log("messages: all assertions passed");

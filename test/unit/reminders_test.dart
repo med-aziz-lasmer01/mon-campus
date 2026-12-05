@@ -45,6 +45,7 @@ class FakePlugin implements NotifPlugin {
     int id, {
     required String title,
     required String body,
+    String? payload,
   }) async {}
 }
 

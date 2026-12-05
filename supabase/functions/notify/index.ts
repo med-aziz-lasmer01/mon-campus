@@ -91,7 +91,7 @@ async function send(a: Account, bearer: string, note: Note) {
           message: {
             token,
             notification: { title: note.title, body: note.body },
-            data: { screen: note.screen },
+            data: { screen: note.screen, ...(note.url ? { url: note.url } : {}) },
             android: {
               priority: "HIGH",
               notification: { channel_id: "mon_campus" },

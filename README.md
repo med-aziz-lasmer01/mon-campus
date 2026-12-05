@@ -19,8 +19,8 @@ Images rendues par les tests (mercredi 2 décembre, 11:30).
 | Rôle | Ce qu'il fait |
 |---|---|
 | **Étudiant** | Crée son compte (e-mail, mot de passe, nom, groupe), voit le guide une seule fois. Voit l'emploi du temps (cours déplacés / annulés) et les examens publiés, lit les annonces (Scolarité, Club, Événement), cherche une salle libre pour un créneau, reçoit les notifications, interroge Campy. |
-| **Admin** | Se connecte au même écran (le rôle ouvre le bon espace) : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles, groupes et rôles ; cherche une salle libre. |
-| **Club** | Publie les annonces de ses événements ; cherche une salle libre. |
+| **Admin** | Se connecte au même écran (le rôle ouvre le bon espace) : crée, déplace ou annule séances et examens ; publie des annonces pour tous ou un groupe ; gère salles (nom, révision ou cours seulement), groupes et rôles ; importe l’emploi du temps d’un groupe ou les examens depuis une photo / un PDF, vérifié avant d’être enregistré ; cherche une salle libre. |
+| **Club** | Publie les annonces de ses événements (catégorie Événement) avec le lien du post ; cherche une salle libre. |
 
 **Les salles, les groupes, les emplois du temps et les annonces viennent tous de l'admin** : l'application ne suppose pas les salles d'une faculté. Une base vide donne une application vide. La session reste ouverte jusqu'à « Se déconnecter ».
 
@@ -43,7 +43,7 @@ flowchart LR
   S -- "question + faits de la base" --> C
 ```
 
-- **Salle libre** = ni séance ni examen sur le créneau, parmi les 15 salles de révision (les salles info et les labos sont fermés hors TP).
+- **Salle libre** = ni séance ni examen sur le créneau, parmi les salles que l’admin a marquées « révision » (à la FST : 15 ; les salles info et les labos non).
 - **« Salle ou horaire déjà pris ? »** : la base refuse l'écriture (« Salle déjà prise : … », « Groupe déjà occupé : … »).
 - **Hors ligne** : la dernière lecture de la base reste en cache sur le téléphone.
 - **Campy** répond sur le téléphone à « J'ai cours demain ? » et « Quelle salle est libre à 11:50 ? » à partir des données publiées ; les autres questions passent par un modèle dont chaque réponse est vérifiée contre ces données.
@@ -55,7 +55,7 @@ flowchart LR
 |---|---|
 | `user_roles` | `user_id`, `role` (etudiant · admin · club) — à part du profil : un étudiant ne peut pas se donner un rôle |
 | `groupes` | `id`, `filiere`, `niveau`, `nom` |
-| `salles` | `id`, `nom`, `type`, `batiment`, `capacite` |
+| `salles` | `id`, `nom`, `revision` (écran Salles ou non) |
 | `seances` | `groupe_id`, `matiere`, `type`, `enseignant`, `salle_id`, `jour`, `debut`, `fin`, `statut` (prevu · deplace · annule) |
 | `examens` | `groupe_id`, `matiere`, `date`, `debut`, `fin`, `salle_id`, `statut` |
 | `annonces` | `titre`, `texte`, `categorie`, `cible` (vide = tous), `auteur_id`, `date`, `source_url` |
@@ -79,11 +79,11 @@ Pas de serveur REST écrit à la main : l'API est celle de Supabase (REST sur le
 
 ## Notifications
 
-Envoyées par le serveur (triggers + `pg_cron` → fonction `notify` → FCM) : séance ou examen créé, déplacé ou annulé → le groupe ; annonce publiée → tous ou le groupe ; chaque soir à 18:00, les examens du lendemain.
+Un appui sur la notification d’une annonce ouvre son post. Envoyées par le serveur (triggers + `pg_cron` → fonction `notify` → FCM) : séance ou examen créé, déplacé ou annulé → le groupe ; annonce publiée → tous ou le groupe ; chaque soir à 18:00, les examens du lendemain.
 
 ## Installer l'APK
 
-1. Téléphone récent : `MonCampus-2.1.0-arm64.apk`. Sinon : `MonCampus-2.1.0-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
+1. Téléphone récent : `MonCampus-2.2.0-arm64.apk`. Sinon : `MonCampus-2.2.0-universel.apk` (installation neuve seulement, par-dessus la version arm64 Android la refuse).
 2. Autoriser l'installation depuis cette source, ouvrir le fichier.
 3. Accepter les notifications, « C'est parti », créer son compte ou se connecter.
 
@@ -114,7 +114,7 @@ Fichiers à fournir, **jamais dans le dépôt** : `supabase.env.json` (`SUPABASE
 
 ## En plus de la conception
 
-Salle proposée pendant un trou (avec Plan B), relevés « Libre maintenant / Occupée » partagés entre étudiants, Matières (photos et PDF de cours), quiz à partir de ses propres notes, import de l'emploi du temps depuis une photo.
+Salle proposée pendant un trou (avec Plan B), relevés « Libre maintenant / Occupée » partagés entre étudiants, Matières (photos et PDF de cours), quiz à partir de ses propres notes, étudiant sans aucune saisie : tout vient de l’admin.
 
 Notes d'ingénierie détaillées : [docs/DETAILS.md](docs/DETAILS.md) · script de la vidéo : [docs/VIDEO.md](docs/VIDEO.md).
 

@@ -108,6 +108,12 @@ void main() {
     await t.tapAt(const Offset(350, 300)); // outside the panel
     await settle(t);
     expect(app.campySheet, isNull);
+    // Android back closes the drawer first, the app stays
+    await t.tap(find.byKey(const ValueKey('campy-menu')));
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect([app.campySheet, app.screen], [null, 7]);
     await t.tap(find.byKey(const ValueKey('campy-home')));
     await settle(t);
     expect(app.screen, anyOf(2, 3, 9));

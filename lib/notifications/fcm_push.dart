@@ -9,14 +9,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'push.dart';
 
 class FcmPush implements Push {
-  FcmPush(this.client, {required this.signIn, required this.show});
+  FcmPush(
+    this.client, {
+    required this.signIn,
+    required this.show,
+    required this.open,
+  });
+
+  /// A tap on a notification carrying a link: it opens the source.
+  final void Function(String url) open;
   final SupabaseClient client;
 
   /// Opens the student's session when there is none.
   final Future<bool> Function() signIn;
 
   /// A message received while the app is open (Android shows nothing then).
-  final Future<void> Function(String title, String body) show;
+  final Future<void> Function(String title, String body, String? url) show;
+
+  void _tapped(RemoteMessage? m) {
+    final url = m?.data['url'];
+    if (url is String) open(url);
+  }
 
   bool _ready = false;
   String? _groupe;
@@ -28,8 +41,14 @@ class FcmPush implements Push {
     await Firebase.initializeApp();
     FirebaseMessaging.onMessage.listen((m) {
       final n = m.notification;
-      if (n != null) unawaited(show(n.title ?? '', n.body ?? ''));
+      if (n != null) {
+        final url = m.data['url'];
+        unawaited(show(n.title ?? '', n.body ?? '', url is String ? url : null));
+      }
     });
+    // tapped while the app was in the background, or closed
+    FirebaseMessaging.onMessageOpenedApp.listen(_tapped);
+    _tapped(await FirebaseMessaging.instance.getInitialMessage());
     // the token stays the send target of the HTTP v1 API the server uses
     // ignore: deprecated_member_use
     FirebaseMessaging.instance.onTokenRefresh.listen(
