@@ -51,6 +51,7 @@ import '../notifications/background.dart' show bgNotifiedKey;
 import '../notifications/push.dart';
 import '../notifications/reminders.dart';
 
+part 'auth.dart';
 part 'onboarding.dart';
 
 class ToastMsg {
@@ -86,7 +87,8 @@ class AppState extends ChangeNotifier {
 
   /// Server push (FCM) for the student's class.
   final Push push;
-  late final AdminController admin = AdminController(adminRepo);
+  late final AdminController admin = AdminController(adminRepo)
+    ..onSignOut = account == null ? null : signOut;
   int _adminFrom = 1;
 
   void openAdmin() {
@@ -95,6 +97,14 @@ class AppState extends ChangeNotifier {
   }
 
   void leaveAdmin() => _adminFrom == 10 ? goTo('now') : show(_adminFrom);
+
+  /// The sign-in screen's fields.
+  AuthDraft? auth;
+
+  /// 'admin' | 'club' when the signed-in account is one.
+  String? staffRole;
+
+  static String _accountErrorOf(String code) => Onboarding._accountError(code);
 
   /// Reads a timetable / exam list in the student's document (server-side).
   final DocExtractor docs;
@@ -477,7 +487,8 @@ class AppState extends ChangeNotifier {
   bool animate = true;
   bool offline = false;
   String? _selRoom;
-  String? get selRoom => _selRoom ?? decRoom ?? campus.studyRoomIds.first;
+  String? get selRoom =>
+      _selRoom ?? decRoom ?? campus.studyRoomIds.firstOrNull;
   int? renderTrailHit;
   bool slipVisible = false; // "Bouclé" slip, for this home visit only
   Set<String> unreadAtEntry = {};
@@ -545,6 +556,20 @@ class AppState extends ChangeNotifier {
       if (d != null) {
         ob = ObState(d);
         screen = 10;
+      }
+    }
+    // with the cloud: signed in once, kept across launches
+    if (account != null) {
+      staffRole = prefs.getString(roleKey);
+      if (accountEmail == null) {
+        screen = 1;
+        ob = null;
+      } else if (staff) {
+        admin.resume(staffRole!);
+        screen = 13;
+      } else if (!profiles.onboarded) {
+        auth = AuthDraft(create: false, profileOnly: true);
+        screen = 14;
       }
     }
     final lost = await _resumeCapture();
@@ -885,9 +910,10 @@ class AppState extends ChangeNotifier {
     _render();
   }
 
-  /// "Passer" or "Commencer": the guide never comes back on this phone.
+  /// "Passer" or "Commencer": the guide never comes back for this account.
   void finishGuide() {
     unawaited(_setGuide(seen: true));
+    unawaited(account?.setGuideSeen());
     guideSeen = true;
     show(_homeScreen);
   }

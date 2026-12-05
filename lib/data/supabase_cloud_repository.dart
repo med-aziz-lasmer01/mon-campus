@@ -97,6 +97,40 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
     }
   }
 
+  @override
+  Future<String> role() async => '${await client.rpc('my_role')}';
+
+  @override
+  Future<bool> guideSeen() async {
+    final id = uid;
+    if (id == null) return false;
+    try {
+      final row = await client
+          .from(CloudTables.profiles)
+          .select('guide_seen')
+          .eq('id', id)
+          .maybeSingle();
+      return row?['guide_seen'] == true;
+    } catch (e) {
+      debugPrint('guide: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> setGuideSeen() async {
+    final id = uid;
+    if (id == null) return;
+    try {
+      await client.from(CloudTables.profiles).upsert({
+        'id': id,
+        'guide_seen': true,
+      });
+    } catch (e) {
+      debugPrint('guide: $e');
+    }
+  }
+
   Future<String?> _auth(Future<String?> Function() op) async {
     try {
       return await op();

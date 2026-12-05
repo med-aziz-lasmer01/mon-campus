@@ -23,10 +23,20 @@ String _tunis(Object iso) {
   return '${d.year}-${two(d.month)}-${two(d.day)}T${two(d.hour)}:${two(d.minute)}:00+01:00';
 }
 
-/// campus.json built from [db] over the bundled [base].
+/// Nothing published yet: no room, group, class, exam or announcement.
+const DbRows noRows = (
+  groupes: [],
+  salles: [],
+  seances: [],
+  examens: [],
+  annonces: [],
+);
+
+/// campus.json built from [db] over the bundled [base]. Only the official
+/// hours and holidays come from the file: the rooms and groups are those the
+/// faculty's admin entered, even none.
 String campusFromDb(String base, DbRows db) {
   final j = jsonDecode(base) as Map<String, dynamic>;
-  if (db.salles.isEmpty || db.groupes.isEmpty) return base;
 
   // rooms keep the bundled order; new ones follow
   final order = [for (final r in j['rooms'] as List) (r as Map)['id']];
@@ -119,6 +129,7 @@ String campusFromDb(String base, DbRows db) {
           'title': a['titre'],
           'body': a['texte'],
           'cible': a['cible'],
+          if (a['source_url'] != null) 'url': a['source_url'],
           if (a['date_limite'] != null) 'deadline': a['date_limite'],
         },
   ];

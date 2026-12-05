@@ -35,6 +35,16 @@ class AccountCloud extends FakeCloud implements CloudAccount {
 
   @override
   Future<void> logOut() async => mail = null;
+
+  /// The role of each address (students unless said).
+  final roles = <String, String>{};
+  final guided = <String>{};
+  @override
+  Future<String> role() async => roles[mail] ?? 'etudiant';
+  @override
+  Future<bool> guideSeen() async => guided.contains(mail);
+  @override
+  Future<void> setGuideSeen() async => guided.add(mail!);
 }
 
 void main() {
@@ -57,23 +67,72 @@ void main() {
     app.dispose();
 
     final other = await makeApp(cloud: cloud, profiles: MemProfiles());
+    cloud.guided.add('essai@exemple.test'); // it saw the guide before
     other.startOnboarding();
-    other.obAccount(create: false); // "J'ai déjà un compte"
+    expect(other.screen, 14, reason: 'one sign-in screen');
+    other.authMode(false);
 
-    other.obAccountMail('essai@exemple.test');
-    other.obAccountPassword('mauvais-mot');
-    await other.obAccountSubmit();
-    expect(other.ob!.account!.error, S.errIdentifiants);
-    other.obAccountPassword('motdepasse');
-    await other.obAccountSubmit();
+    other.authSet(mail: 'essai@exemple.test', password: 'mauvais-mot');
+    await other.authSubmit();
+    expect(other.auth!.error, S.errIdentifiants);
+    other.authSet(password: 'motdepasse');
+    await other.authSubmit();
     await idle();
-    // an account with data: straight to Accueil, never the guide
-    expect(other.screen, isNot(11));
+    // an account with data: straight to Accueil, never the guide again
+    expect(other.screen, isNot(anyOf(11, 14)));
     expect(other.guideSeen, isTrue);
     expect(other.sp!.prenom, name);
     expect(other.sp!.timetable.length, courses);
     expect(other.history.all.single.lines.first.text, 'aslema');
     other.dispose();
+  });
+
+  test('sign up asks name and class; the guide once per account', () async {
+    final cloud = AccountCloud()..up = true;
+    final app = await makeApp(cloud: cloud, profiles: MemProfiles());
+    app.startOnboarding();
+    app.authSet(mail: 'gg@exemple.test', password: 'motdepasse');
+    await app.authSubmit();
+    expect(app.auth!.error, S.errPrenomVide);
+    app.authSet(nom: 'Gg');
+    await app.authSubmit();
+    expect(app.auth!.error, S.errClasseVide);
+    app.authSet(groupe: 'SI2-Gr1');
+    await app.authSubmit();
+    await idle();
+    expect([app.screen, app.sp!.prenom, app.sp!.groupe], [11, 'Gg', 'SI2-Gr1']);
+    app.finishGuide();
+    await idle();
+    expect(cloud.guided, contains('gg@exemple.test'));
+    // the next launch: signed in already, no login, no guide
+    final profiles = app.profiles;
+    app.dispose();
+    final again = await makeApp(cloud: cloud, profiles: profiles);
+    expect(again.screen, anyOf(2, 3, 9));
+    await again.signOut();
+    expect([again.screen, again.sp, again.accountEmail], [1, null, null]);
+    again.dispose();
+  });
+
+  test('an admin account opens the admin space, and again after a restart',
+      () async {
+    final cloud = AccountCloud()..up = true;
+    cloud.accounts['admin@exemple.test'] = 'motdepasse';
+    cloud.roles['admin@exemple.test'] = 'admin';
+    final app = await makeApp(cloud: cloud, profiles: MemProfiles());
+    app.startOnboarding();
+    app.authMode(false);
+    app.authSet(mail: 'admin@exemple.test', password: 'motdepasse');
+    await app.authSubmit();
+    expect([app.screen, app.admin.page, app.admin.role], [13, 'home', 'admin']);
+    app.dispose();
+    final again = await makeApp(
+      cloud: cloud,
+      profiles: MemProfiles(),
+      prefs: {roleKey: 'admin'}, // kept on the phone
+    );
+    expect([again.screen, again.staff], [13, true]);
+    again.dispose();
   });
 
   test('a conversation survives a restart; the list reopens it', () async {

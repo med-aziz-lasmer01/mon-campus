@@ -230,6 +230,8 @@ extension Onboarding on AppState {
   // ------------------------------------------------------------ navigation
   /// Accueil · "C'est parti →".
   void startOnboarding() {
+    // with the cloud, the first setup is the account itself
+    if (needsSignIn) return openAuth();
     ob ??= ObState(ProfileDraft(createdAt: clock.now().toIso8601String()));
     final wd = today.weekday;
     ob!.day = formDays.contains(wd) ? wd : 1;
@@ -1196,10 +1198,8 @@ extension Onboarding on AppState {
     'updated_at': p.updatedAt,
   });
 
-  /// After "Se connecter": the account's data takes the phone's place.
-  Future<void> _recoverAccount() async {
-    final first = firstRun;
-    try {
+  /// The account's data takes the phone's place.
+  Future<void> _restoreAccountData() async {
       await outbox.reset();
       for (final row in await cloud.rows(CloudTables.profiles)) {
         final data = row['data'];
@@ -1247,6 +1247,13 @@ extension Onboarding on AppState {
       _chatSeed = ownsSeed;
       _restoreChat();
       capFor = _capSubject;
+  }
+
+  /// After "Se connecter" from Mes données.
+  Future<void> _recoverAccount() async {
+    final first = firstRun;
+    try {
+      await _restoreAccountData();
       final p = sp;
       if (p != null && first) {
         // an account with data: straight to Accueil, never the guide
@@ -1266,14 +1273,11 @@ extension Onboarding on AppState {
   }
 
   Future<void> obLogOut() async {
-    final acc = account;
-    if (acc == null) return;
+    if (account == null) return;
     await outbox.flush();
     if (outbox.pending > 0) return showToast(S.attendreSauvegarde);
-    await acc.logOut();
-    await outbox.reset();
+    await signOut();
     showToast(S.compteDeconnecte);
-    _render();
   }
 
   void obEraseCloud() {

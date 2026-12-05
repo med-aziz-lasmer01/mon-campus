@@ -42,10 +42,7 @@ Future<void> main() async {
       cloud = SupabaseCloudRepository(Supabase.instance.client);
       llm = SupabaseLlm(Supabase.instance.client);
       docs = SupabaseDocExtractor(Supabase.instance.client, cloud);
-      admin = SupabaseAdminRepo(
-        SupabaseCloudRepository.url,
-        SupabaseCloudRepository.key,
-      );
+      admin = SupabaseAdminRepo(Supabase.instance.client);
     } catch (e) {
       debugPrint('cloud indisponible: $e');
     }
@@ -61,8 +58,16 @@ Future<void> main() async {
           show: reminders.push,
         )
       : const NoPush();
+  // a build with the cloud starts with nothing published: the rooms and the
+  // groups are the ones the faculty's admin enters, never those of the file
   final campus = FileCampusRepository(
     cacheDir: getApplicationDocumentsDirectory,
+    bundled: cloud is SupabaseCloudRepository
+        ? () async => campusFromDb(
+            await rootBundle.loadString('assets/data/campus.json'),
+            noRows,
+          )
+        : null,
   );
   final user = LocalUserRepository();
   runApp(

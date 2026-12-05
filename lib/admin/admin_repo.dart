@@ -75,15 +75,10 @@ class NoAdmin implements AdminRepo {
 }
 
 class SupabaseAdminRepo implements AdminRepo {
-  SupabaseAdminRepo(this.url, this.anonKey);
-  final String url, anonKey;
-
-  // in memory only: the admin signs in again after a restart
-  late final SupabaseClient _client = SupabaseClient(
-    url,
-    anonKey,
-    authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-  );
+  /// The app's own client: one session, kept across launches; the account's
+  /// role opens the right space.
+  SupabaseAdminRepo(this._client);
+  final SupabaseClient _client;
 
   @override
   bool get configured => true;
@@ -129,7 +124,7 @@ class SupabaseAdminRepo implements AdminRepo {
   @override
   Future<void> signOut() async {
     try {
-      await _client.auth.signOut();
+      await _client.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
   }
 

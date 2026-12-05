@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import 'admin/admin_screen.dart';
 import 'screens/accueil.dart';
+import 'screens/auth.dart';
 import 'screens/campy.dart';
 import 'screens/capture.dart';
 import 'screens/cours.dart';
@@ -35,6 +37,7 @@ class ScreenRouter extends StatelessWidget {
     11 => GuideScreen(app),
     12 => MatieresScreen(app),
     13 => AdminScreen(app),
+    14 => AuthScreen(app),
     _ => HomeScreen(app, HomeVariant.horsLigne),
   };
 
@@ -60,6 +63,7 @@ class ScreenRouter extends StatelessWidget {
     if (!app.ready) return const ColoredBox(color: K.paper);
     return PopScope(
       canPop: app.screen == 1 || const {2, 3, 9}.contains(app.screen),
+      // (the staff dashboard leaves the app from its first page)
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         switch (app.screen) {
@@ -70,7 +74,11 @@ class ScreenRouter extends StatelessWidget {
           case 11:
             app.finishGuide();
           case 13:
-            if (!app.admin.back()) app.leaveAdmin();
+            if (!app.admin.back()) {
+              app.staff ? SystemNavigator.pop() : app.leaveAdmin();
+            }
+          case 14:
+            app.show(1);
           case 12:
             app.viewAt != null
                 ? app.closeViewer()

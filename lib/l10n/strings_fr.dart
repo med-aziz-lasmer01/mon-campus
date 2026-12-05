@@ -276,8 +276,15 @@ abstract final class S {
   // Inscription
   static const obTrail = ['Toi', 'Cours', 'Examens', "C'est noté"];
   static const obTrailLabel = "Inscription : toi, cours, examens, c'est noté";
-  static const toiTitre = 'Toi';
-  static const prenom = 'Prénom';
+  static const toiTitre = 'Profil';
+  static const nomComplet = 'Nom complet';
+  static const nomHint = 'Ton nom et ton prénom';
+  static const autreClasse = 'Autre classe';
+  static const errClasseVide = 'Classe : obligatoire';
+  static const suivantCompte = 'Continuer';
+  static const montrer = 'Montrer le mot de passe';
+  static const cacher = 'Cacher le mot de passe';
+  static const prenom = 'Nom complet';
   static const prenomHint = 'Ton prénom';
   static const groupe = 'Groupe';
   static const classe = 'Ta classe / ton groupe';
@@ -319,7 +326,7 @@ abstract final class S {
   static const fDate = 'date';
   static const fHeure = 'heure';
   static const fSalle = 'salle';
-  static const sections = ['Toi', 'Cours', 'Examens'];
+  static const sections = ['Profil', 'Cours', 'Examens'];
   static const type = 'Type';
   static const salle = 'Salle';
   static const jeNeSaisPas = 'Je ne sais pas';
@@ -411,9 +418,9 @@ abstract final class S {
   static const commencerGuide = 'Commencer';
 
   // Validation (inline errors, ink text)
-  static const errPrenomVide = 'Prénom : obligatoire';
-  static const errPrenomLong = 'Prénom : 30 caractères au plus';
-  static const errPrenomLettres = 'Prénom : lettres uniquement';
+  static const errPrenomVide = 'Nom : obligatoire';
+  static const errPrenomLong = 'Nom : 40 caractères au plus';
+  static const errPrenomLettres = 'Nom : lettres uniquement';
   static const errGroupe = 'Classe : 30 caractères au plus';
   static const errMatVide = 'Matière : obligatoire';
   static const errMatLong = 'Matière : 60 caractères au plus';

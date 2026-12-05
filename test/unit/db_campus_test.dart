@@ -7,6 +7,9 @@ import 'package:mon_campus/data/db_campus.dart';
 import 'package:mon_campus/data/models.dart';
 import 'package:mon_campus/logic/status.dart';
 
+import '../fixtures/profiles.dart';
+import '../helpers.dart';
+
 final base = File('assets/data/campus.json').readAsStringSync();
 
 DbRows rows({String statut = 'prevu'}) => (
@@ -100,16 +103,24 @@ void main() {
     );
   });
 
-  test('an empty database keeps the bundled file', () {
-    expect(
-      campusFromDb(base, (
-        groupes: [],
-        salles: [],
-        seances: [],
-        examens: [],
-        annonces: [],
-      )),
-      base,
+  test('a wiped database means no room, group, class or announcement', () {
+    final c = parse(campusFromDb(base, noRows));
+    expect([c.roomIds, c.groups, c.timetable, c.exams], [[], [], [], []]);
+    expect(c.announcements, isEmpty);
+    expect(c.slots, isNotEmpty);
+  });
+
+  test('the app runs on a wiped database', () async {
+    final app = await makeApp(
+      profiles: MemProfiles(profileOf('Gg', 'SI2-Gr1')),
+      campusJson: () async => campusFromDb(base, noRows),
     );
+    for (final n in [2, 4, 5, 6, 7]) {
+      app.show(n);
+    }
+    expect(app.selRoom, isNull);
+    expect(app.factPack, isNotNull);
+    expect(app.publishedAnswer('Quelle salle est libre à 11:50 ?'), isNotNull);
+    app.dispose();
   });
 }
