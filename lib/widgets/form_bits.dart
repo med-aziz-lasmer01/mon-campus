@@ -32,7 +32,11 @@ class NoteField extends StatefulWidget {
     this.action = TextInputAction.done,
     this.obscure = false,
     this.keyboard,
+    this.suffix,
   });
+
+  /// Shown at the end of the field (the password's eye).
+  final Widget? suffix;
   final bool obscure;
   final TextInputType? keyboard;
   final String label, hint, value;
@@ -89,7 +93,9 @@ class _NoteFieldState extends State<NoteField> {
             borderRadius: BorderRadius.circular(K.r10),
             boxShadow: _focus.hasFocus ? K.shadow : null,
           ),
-          child: TextField(
+          child: Row(
+            children: [
+              Expanded(child: TextField(
             controller: _ctl,
             focusNode: _focus,
             onChanged: widget.onChanged,
@@ -116,6 +122,9 @@ class _NoteFieldState extends State<NoteField> {
               hintText: widget.hint,
               hintStyle: T.body(16, h: 1.4, c: K.muted),
             ),
+          )),
+              ?widget.suffix,
+            ],
           ),
         ),
       ),

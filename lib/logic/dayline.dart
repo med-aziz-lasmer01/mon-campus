@@ -97,13 +97,16 @@ DayLineModel dayline(
   if (cur != null) {
     times.add(DlTime(F.hm(a0), 0, 'l'));
     times.add(DlTime(F.hm(a1), w[0], 'start'));
-    times.add(
-      DlTime(
-        F.hm(b0),
-        next != null ? w[0] + w[1] : 100,
-        next != null ? 'start' : 'r',
-      ),
-    );
+    // the last class ends with the day: its end hour is written once
+    if (next != null || b0 != a1) {
+      times.add(
+        DlTime(
+          F.hm(b0),
+          next != null ? w[0] + w[1] : 100,
+          next != null ? 'start' : 'r',
+        ),
+      );
+    }
   } else {
     times.add(DlTime(F.hm(a1), 0, 'l'));
     times.add(

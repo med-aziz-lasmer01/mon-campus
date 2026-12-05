@@ -82,6 +82,13 @@ abstract class CloudAccount {
   Future<String?> signUp(String email, String password);
   Future<String?> logIn(String email, String password);
   Future<void> logOut();
+
+  /// 'etudiant' | 'admin' | 'club' of the signed-in account.
+  Future<String> role();
+
+  /// The first guide, kept per account on the server.
+  Future<bool> guideSeen();
+  Future<void> setGuideSeen();
 }
 
 /// Cloud OFF (no config, and in tests): the app behaves exactly as without

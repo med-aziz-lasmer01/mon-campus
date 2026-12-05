@@ -177,7 +177,7 @@ abstract final class S {
   static const aucuneConv = 'Aucune conversation pour le moment';
   static const demanderCampy = 'Demander à Campy';
   static const fallback =
-      'Ma na3rafch. Je réponds seulement avec les données du campus.';
+      'Je n’ai pas pu répondre à ça. Demande-moi ton emploi, tes examens, les salles, les annonces ou une question sur tes cours.';
   static const raccourcis = 'Raccourcis';
   static const campyReflechit = 'Campy réfléchit';
   static const trail = ['Photo', 'Classée', 'Quiz', 'Ekteb'];
@@ -276,8 +276,15 @@ abstract final class S {
   // Inscription
   static const obTrail = ['Toi', 'Cours', 'Examens', "C'est noté"];
   static const obTrailLabel = "Inscription : toi, cours, examens, c'est noté";
-  static const toiTitre = 'Toi';
-  static const prenom = 'Prénom';
+  static const toiTitre = 'Profil';
+  static const nomComplet = 'Nom complet';
+  static const nomHint = 'Ton nom et ton prénom';
+  static const autreClasse = 'Autre classe';
+  static const errClasseVide = 'Classe : obligatoire';
+  static const suivantCompte = 'Continuer';
+  static const montrer = 'Montrer le mot de passe';
+  static const cacher = 'Cacher le mot de passe';
+  static const prenom = 'Nom complet';
   static const prenomHint = 'Ton prénom';
   static const groupe = 'Groupe';
   static const classe = 'Ta classe / ton groupe';
@@ -298,7 +305,10 @@ abstract final class S {
   static const niCoursNiExamen = 'Ni cours ni examen sur ce créneau.';
   static const libre = 'Libre';
   static const occupeeMot = 'Occupée';
+  static const recents = 'Récents';
   static const toutes = 'Toutes';
+  static const lienImpossible = 'Impossible d’ouvrir le lien';
+  static const voirPost = 'Voir le post ↗';
   static const categories = ['Scolarité', 'Club', 'Événement'];
   static const jourChoisi = 'Jour';
   static const creneauChoisi = 'Créneau';
@@ -319,7 +329,7 @@ abstract final class S {
   static const fDate = 'date';
   static const fHeure = 'heure';
   static const fSalle = 'salle';
-  static const sections = ['Toi', 'Cours', 'Examens'];
+  static const sections = ['Profil', 'Cours', 'Examens'];
   static const type = 'Type';
   static const salle = 'Salle';
   static const jeNeSaisPas = 'Je ne sais pas';
@@ -411,9 +421,9 @@ abstract final class S {
   static const commencerGuide = 'Commencer';
 
   // Validation (inline errors, ink text)
-  static const errPrenomVide = 'Prénom : obligatoire';
-  static const errPrenomLong = 'Prénom : 30 caractères au plus';
-  static const errPrenomLettres = 'Prénom : lettres uniquement';
+  static const errPrenomVide = 'Nom : obligatoire';
+  static const errPrenomLong = 'Nom : 40 caractères au plus';
+  static const errPrenomLettres = 'Nom : lettres uniquement';
   static const errGroupe = 'Classe : 30 caractères au plus';
   static const errMatVide = 'Matière : obligatoire';
   static const errMatLong = 'Matière : 60 caractères au plus';

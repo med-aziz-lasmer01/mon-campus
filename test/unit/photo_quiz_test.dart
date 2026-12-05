@@ -118,7 +118,7 @@ void main() {
       expect(line, isNot(matches(RegExp(r'\d+\s*/\s*\d+'))), reason: line);
     }
     // the revision is over: a message goes to Campy again
-    app.submit('aslema');
+    app.submit('merci barcha');
     await idle();
     expect(llm.calls, 1);
     app.dispose();

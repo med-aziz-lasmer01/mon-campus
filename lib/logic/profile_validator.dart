@@ -67,7 +67,7 @@ abstract final class PV {
   static String? prenom(String v) {
     final t = v.trim();
     if (t.isEmpty) return S.errPrenomVide;
-    if (t.length > 30) return S.errPrenomLong;
+    if (t.length > 40) return S.errPrenomLong;
     if (!_letters.hasMatch(t)) return S.errPrenomLettres;
     return null;
   }

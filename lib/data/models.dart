@@ -228,8 +228,12 @@ class Announcement {
     this.deadline,
     this.body,
     this.cible,
+    this.url,
   });
   final String id, kind, title;
+
+  /// The source of the announcement (the Facebook post).
+  final String? url;
 
   /// The group it is for; null = everyone.
   final String? cible;
@@ -525,6 +529,7 @@ class CampusData {
           deadline: _opt<String>(x, 'deadline', '$w.announcements'),
           body: _opt<String>(x, 'body', '$w.announcements'),
           cible: _opt<String>(x, 'cible', '$w.announcements'),
+          url: _opt<String>(x, 'url', '$w.announcements'),
         ),
       );
     }

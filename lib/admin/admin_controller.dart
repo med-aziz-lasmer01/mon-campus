@@ -10,6 +10,19 @@ class AdminController extends ChangeNotifier {
   AdminController(this.repo);
   final AdminRepo repo;
 
+  /// The app's own sign-out when the account is the app's session.
+  Future<void> Function()? onSignOut;
+
+  /// An admin or club account already signed in: its space.
+  void resume(String r) {
+    role = r;
+    _stack
+      ..clear()
+      ..add('home');
+    touch();
+    load('home');
+  }
+
   final List<String> _stack = ['login'];
   String get page => _stack.last;
   String role = 'etudiant';
@@ -124,7 +137,8 @@ class AdminController extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await repo.signOut();
+    final out = onSignOut;
+    out == null ? await repo.signOut() : await out();
     role = 'etudiant';
     password = '';
     _stack

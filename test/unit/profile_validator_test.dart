@@ -50,7 +50,7 @@ void main() {
     });
     test('empty / too long rejected', () {
       expect(PV.prenom('  '), S.errPrenomVide);
-      expect(PV.prenom('a' * 31), S.errPrenomLong);
+      expect(PV.prenom('a' * 41), S.errPrenomLong);
     });
   });
 

@@ -54,7 +54,9 @@ class AccueilScreen extends StatelessWidget {
           Btn(
             S.cestParti,
             wide: true,
-            onTap: app.sp == null ? app.startOnboarding : () => app.goTo('now'),
+            onTap: app.sp == null || app.needsSignIn
+                ? app.startOnboarding
+                : () => app.goTo('now'),
           ),
           // The preview needs a profile: hidden until the student registers.
           if (d != null && room != null)
@@ -88,7 +90,8 @@ class AccueilScreen extends StatelessWidget {
               ),
             ),
           const Spacer(),
-          if (app.adminRepo.configured)
+          // with accounts, the one sign-in screen serves every role
+          if (app.adminRepo.configured && app.account == null)
             Center(child: TextBtn(S.compteAdmin, onTap: app.openAdmin)),
           Center(
             child: Text(S.foot, style: T.mono(12, c: K.muted)),
