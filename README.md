@@ -333,13 +333,21 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - **Database** (`supabase/migrations/20261205153000_shared_campus.sql`): roles (`user_roles`), groups, rooms, sessions, exams, announcements, push tokens. Row Level Security: everyone signed in reads; an admin writes; a club writes its own « Club » / « Événement » announcements. A room or a group already taken is refused by the server. Proof: `supabase/tests/shared_campus_rules.sql` (rolled back).
 - **In the app:** « Compte admin ou club » (first screen, or Mes données). The account’s role opens the admin dashboard (sessions: create, move, cancel; exams; announcements; rooms; groups; accounts; free room for a slot) or the club space. Its session is separate from the student’s and is not kept after a restart.
 - **Accounts** are created in the Supabase dashboard (« Confirm email » off); the first role is set in the SQL editor on `public.user_roles`.
-- **Not yet:** there is no server push yet.
+- Push notifications: see below.
 
 ## The student reads the shared database (5 Dec 2026)
 
 - With the cloud built in, groups, rooms, sessions, exams and announcements come from the database (`lib/data/db_campus.dart`), live through Supabase Realtime; hours, surveys and holidays stay from the bundled `campus.json`. The last read is cached: the app works offline. This replaces the earlier « empty timetable for a new student » rule.
 - **Timetable and exams** are those published for the student's class (picked from the list, or typed). A course of the student's own import is added only for another subject at a free time.
 - **Cours:** day tabs; « Cours déplacé » and « Annulé ». **Accueil:** the next class under the decision card. **Salles:** now, or a chosen day and slot (free = no class and no exam; the 15 revision rooms). **Infos:** categories Scolarité / Club / Événement; an announcement for one class is shown to it only.
+
+## Push notifications (5 Dec 2026)
+
+- **What is sent:** a session or an exam published, moved or cancelled → its class; an announcement → everyone, or its class (not to a phone that switched « Annonces en notification » off); every day at 18:00 (Tunis), tomorrow's exams → their class.
+- **How:** database triggers and a `pg_cron` job call the Edge Function `notify` (`supabase/migrations/20261205180000_push.sql`), which sends through FCM. The database proves itself with a secret generated in `push_config`, readable by no user. The phone stores its token and class in `push_tokens`.
+- **Needed to activate:** `android/app/google-services.json` (package `tn.nexora.moncampus`, git-ignored) before building, and the project secret `FCM_SERVICE_ACCOUNT`. Without them nothing is pushed: the app keeps its local exam reminders and the live update while open, and the function answers « skipped ».
+- **State on 5 Dec:** server side deployed and reached from the database; **no push received on a phone yet** (Firebase files not set).
+- A build with the cloud no longer reads the online `campus.json` in the background.
 
 ## Revision rules (5 Dec 2026, afternoon)
 
@@ -388,7 +396,7 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +313: All tests passed!   (5 Dec 2026)
+flutter test               → +315: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
                              version 1.6.0+12 → versionCode 2012 (arm64)
