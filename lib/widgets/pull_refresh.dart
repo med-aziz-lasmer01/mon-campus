@@ -1,7 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../l10n/strings_fr.dart';
-import '../theme/text.dart';
 import '../theme/tokens.dart';
 
 /// Pull down from the top of a screen and release: [onRefresh] runs and a
@@ -48,7 +46,6 @@ class _PullRefreshState extends State<PullRefresh> {
 
   @override
   Widget build(BuildContext context) {
-    final armed = _pull >= PullRefresh.trigger;
     final show = widget.busy || _pull > 8;
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
@@ -57,32 +54,14 @@ class _PullRefreshState extends State<PullRefresh> {
           widget.child,
           if (show)
             Positioned(
-              top: 6,
+              top: 8,
               left: 0,
               right: 0,
               child: IgnorePointer(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: K.paper,
-                        border: Border.all(color: K.ink, width: 2),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        widget.busy
-                            ? S.actualisation
-                            : armed
-                            ? S.relacher
-                            : S.tirer,
-                        style: T.mono(12, w: FontWeight.w700),
-                      ),
-                    ),
+                child: Center(
+                  child: _Spinner(
+                    spinning: widget.busy,
+                    pull: (_pull / PullRefresh.trigger).clamp(0, 1).toDouble(),
                   ),
                 ),
               ),
@@ -91,4 +70,87 @@ class _PullRefreshState extends State<PullRefresh> {
       ),
     );
   }
+}
+
+/// The standard circle: a small ring that spins while it loads, and turns with
+/// the finger while it is pulled.
+class _Spinner extends StatefulWidget {
+  const _Spinner({required this.spinning, required this.pull});
+  final bool spinning;
+  final double pull;
+  @override
+  State<_Spinner> createState() => _SpinnerState();
+}
+
+class _SpinnerState extends State<_Spinner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Spinner old) {
+    super.didUpdateWidget(old);
+    if (widget.spinning && !_c.isAnimating) _c.repeat();
+    if (!widget.spinning && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    label: widget.spinning ? 'Actualisation' : null,
+    child: Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: K.paper,
+        shape: BoxShape.circle,
+        border: Border.all(color: K.ink, width: 1.5),
+      ),
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => CustomPaint(
+          painter: _Ring(
+            widget.spinning ? _c.value * 2 * 3.14159 : widget.pull * 3.14159,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Ring extends CustomPainter {
+  const _Ring(this.turn);
+  final double turn;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromCircle(center: size.center(Offset.zero), radius: 11);
+    canvas.drawArc(
+      r,
+      turn,
+      4.4,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = K.ink,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.turn != turn;
 }

@@ -328,13 +328,6 @@ abstract final class S {
   static const heures = 'Heures';
   static const minutes = 'Minutes';
 
-  // Actualisation
-  static const actualiser = 'Actualiser';
-  static const actualisation = 'Actualisation…';
-  static const tirer = '↓ Tire pour actualiser';
-  static const relacher = '↑ Relâche pour actualiser';
-  static const actualise = 'Actualisé';
-
   // Matières
   static const matieres = 'Matières';
   static const autres = 'Autres';

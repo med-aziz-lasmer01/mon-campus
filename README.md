@@ -367,7 +367,7 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +293: All tests passed!   (5 Dec 2026)
+flutter test               → +295: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
                              version 1.4.2+9 → versionCode 2009 (arm64)

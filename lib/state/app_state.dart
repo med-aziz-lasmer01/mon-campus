@@ -66,7 +66,7 @@ class AppState extends ChangeNotifier {
     this.photos,
     this.reduceMotion = false,
     this.cloud = const NoCloud(),
-    this.syncPeriod = const Duration(minutes: 2),
+    this.syncPeriod = const Duration(seconds: 45),
     this.syncDebounce = const Duration(seconds: 30),
     this.llm = const NoLlm(),
     this.docs = const NoDocExtractor(),
@@ -97,13 +97,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// One campus sync: new data → reminders + announcement notifications.
-  Future<bool> runSync() async {
+  Future<bool> runSync({Duration? timeout}) async {
     final s = sync;
     if (s == null || !s.enabled || _syncBusy || !foreground) return false;
     _syncBusy = true;
     _syncAt = DateTime.now();
     try {
-      final ok = await s.run();
+      final ok = timeout == null ? await s.run() : await s.run(timeout: timeout);
       if (ok) {
         await _dataChanged();
         notifyListeners();
@@ -716,29 +716,43 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ refresh
-  /// A refresh is running (pull down, « Actualiser », or opening a screen).
+  /// A pull-down refresh is running (the spinner shows).
   bool refreshing = false;
   DateTime? refreshedAt;
 
-  /// Everything that can have changed elsewhere: the campus data
-  /// (announcements, surveys, timetables, exams), the other students'
-  /// relevés, and the student's own data of another phone. The latest data
-  /// wins, as in the sync.
-  Future<void> refresh({bool quiet = false}) async {
+  /// The spinner never outlasts this: after it the cached data stays and the
+  /// work goes on in the background.
+  static const refreshCap = Duration(seconds: 5);
+
+  /// Pulling the current screen down: only the data that screen shows.
+  /// Campus data (rooms, announcements, exams) = one conditional request;
+  /// relevés = one small query; the student's own profile = one query.
+  Future<void> refresh() async {
     if (refreshing) return;
     refreshing = true;
     notifyListeners();
+    final sw = Stopwatch()..start();
+    final scr = screen;
+    Future<void> work() async {
+      switch (scr) {
+        case 1 || 2 || 3 || 5 || 9:
+          await Future.wait([runSync(timeout: refreshCap), refreshCrowd(force: true)]);
+        case 4:
+          await Future.wait([runSync(timeout: refreshCap), _restoreProfile()]);
+        case 6:
+          await runSync(timeout: refreshCap);
+        default:
+          break; // Campy, Matières: all on the phone
+      }
+    }
+
+    final job = work();
     try {
-      await Future.wait([
-        runSync(),
-        refreshCrowd(force: true),
-        if (outbox.enabled)
-          (() async {
-            await outbox.flush();
-            await cloudRestore(quiet: true);
-          })(),
-      ]);
-      await _dataChanged();
+      await job.timeout(refreshCap);
+    } on TimeoutException {
+      // slow network: the cached data stays, the work retries quietly
+      unawaited(job.then((_) {}, onError: (_) {}));
+      Timer(const Duration(seconds: 10), () => unawaited(runSync()));
     } catch (e) {
       debugPrint('refresh: $e');
     } finally {
@@ -746,7 +760,7 @@ class AppState extends ChangeNotifier {
       refreshedAt = clock.now();
       notifyListeners();
     }
-    if (!quiet) showToast(Tpl.actualiseA(F.hm(now.min)));
+    debugPrint('refresh screen $scr: ${sw.elapsedMilliseconds} ms');
   }
 
   /// Opening a screen: a quiet campus sync when the last one is old.

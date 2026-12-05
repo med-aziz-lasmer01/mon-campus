@@ -1065,18 +1065,7 @@ extension Onboarding on AppState {
     if (!outbox.enabled) return;
     try {
       if (cloud.uid == null && !await cloud.signIn()) throw StateError('auth');
-      for (final row in await cloud.rows(CloudTables.profiles)) {
-        final data = row['data'];
-        if (data is! Map<String, dynamic>) continue;
-        final p = PV.load(data, campus).profile;
-        final local = sp;
-        if (local == null || p.updatedAt.compareTo(local.updatedAt) > 0) {
-          await profiles.save(p);
-          if (ob?.editing ?? false) {
-            ob = ObState(ProfileDraft.of(p), editing: true);
-          }
-        }
-      }
+      await _restoreProfile();
       final known = {for (final r in user.releves) r.id};
       for (final row in await outbox.missing(CloudTables.releves)) {
         final id = row['local_id'] as String;
@@ -1106,6 +1095,24 @@ extension Onboarding on AppState {
     } catch (e) {
       debugPrint('restore: $e');
       showToast(S.cloudInjoignable);
+    }
+  }
+
+  /// The student's profile of another phone, when newer (one query).
+  Future<void> _restoreProfile() async {
+    if (!outbox.enabled || cloud.uid == null) return;
+    for (final row in await cloud.rows(CloudTables.profiles)) {
+      final data = row['data'];
+      if (data is! Map<String, dynamic>) continue;
+      final p = PV.load(data, campus).profile;
+      final local = sp;
+      if (local == null || p.updatedAt.compareTo(local.updatedAt) > 0) {
+        await profiles.save(p);
+        if (ob?.editing ?? false) {
+          ob = ObState(ProfileDraft.of(p), editing: true);
+        }
+        _render();
+      }
     }
   }
 

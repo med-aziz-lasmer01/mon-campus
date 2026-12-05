@@ -183,10 +183,6 @@ class SallesScreen extends StatelessWidget {
               children: [
                 const H1(S.salles),
                 if (sv != null) SurveyChip(Tpl.releve(sv.at.day, sv.at.min)),
-                TextBtn(
-                  app.refreshing ? S.actualisation : S.actualiser,
-                  onTap: app.refreshing ? null : () => app.refresh(),
-                ),
               ],
             ),
             Semantics(

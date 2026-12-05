@@ -20,16 +20,26 @@ class CampusSync {
 
   bool get enabled => url != null;
 
-  /// Fetches, validates and caches. Returns true when new data was applied.
-  Future<bool> run() async {
+  String? _etag, _last;
+
+  /// Fetches, validates and caches. Only what changed is downloaded (the
+  /// server answers 304 to the ETag of the last copy) and a body equal to the
+  /// last one is not applied again. Returns true when new data was applied.
+  Future<bool> run({Duration timeout = const Duration(seconds: 12)}) async {
     if (url == null) return false;
     try {
       final c = client ?? http.Client();
       final res = await c
-          .get(Uri.parse(url!))
-          .timeout(const Duration(seconds: 12));
-      if (res.statusCode != 200) return false;
+          .get(
+            Uri.parse(url!),
+            headers: {'If-None-Match': ?_etag},
+          )
+          .timeout(timeout);
+      if (res.statusCode != 200) return false; // 304: nothing changed
+      _etag = res.headers['etag'];
+      if (res.body == _last) return false;
       await repo.applyJson(res.body);
+      _last = res.body;
       return true;
     } catch (_) {
       return false; // offline or invalid: the cached copy stays

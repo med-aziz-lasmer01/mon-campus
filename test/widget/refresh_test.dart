@@ -41,7 +41,11 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 300));
       await settle(t);
-      expect(requests, greaterThan(before), reason: 'screen $n');
+      // Campy and Matières hold nothing remote: they only must not get stuck
+      n == 7 || n == 12
+          ? expect(requests, before, reason: 'screen $n')
+          : expect(requests, greaterThan(before), reason: 'screen $n');
+      expect(app.refreshing, isFalse, reason: 'screen $n is not stuck');
     }
     expect(app.refreshedAt, isNotNull);
     await finish(t, app);
@@ -74,14 +78,58 @@ void main() {
     app.dispose();
   });
 
-  test('refresh(): one run at a time, stamps the time, toast', () async {
+  test('refresh(): one run at a time, never stuck, stamps the time', () async {
     final app = await makeApp();
     final a = app.refresh();
     final b = app.refresh(); // ignored: already running
     await Future.wait([a, b]);
     expect(app.refreshing, isFalse);
     expect(app.refreshedAt, isNotNull);
-    expect(app.toast?.msg, startsWith('Actualisé'));
+    app.dispose();
+  });
+
+  test('a slow network: the spinner stops after the cap, cached data stays',
+      () async {
+    final body = File('assets/data/campus.json').readAsStringSync();
+    final client = MockClient((_) async {
+      await Future<void>.delayed(const Duration(seconds: 9));
+      return http.Response.bytes(utf8.encode(body), 200);
+    });
+    final app = await makeApp(
+      sync: (repo) =>
+          CampusSync(repo, url: 'https://campus.test/c.json', client: client),
+      syncPeriod: const Duration(hours: 1),
+    );
+    app.show(6, anim: false);
+    final sw = Stopwatch()..start();
+    await app.refresh();
+    expect(app.refreshing, isFalse);
+    expect(sw.elapsed, lessThan(const Duration(seconds: 7)));
+    expect(app.campus.announcements, isNotEmpty); // the cached copy
+    app.dispose();
+  });
+
+  test('only what changed is downloaded: the ETag, then the same body', () async {
+    final body = File('assets/data/campus.json').readAsStringSync();
+    final sent = <String?>[];
+    final client = MockClient((req) async {
+      sent.add(req.headers['If-None-Match']);
+      return req.headers['If-None-Match'] == 'v1'
+          ? http.Response('', 304)
+          : http.Response.bytes(
+              utf8.encode(body),
+              200,
+              headers: {'etag': 'v1'},
+            );
+    });
+    final app = await makeApp(
+      sync: (repo) =>
+          CampusSync(repo, url: 'https://campus.test/c.json', client: client),
+      syncPeriod: const Duration(hours: 1),
+    );
+    await app.runSync();
+    await app.runSync();
+    expect(sent.where((x) => x == 'v1'), isNotEmpty, reason: '304 asked for');
     app.dispose();
   });
 }
