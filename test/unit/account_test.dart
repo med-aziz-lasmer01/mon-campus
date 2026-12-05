@@ -196,6 +196,25 @@ void main() {
     app.dispose();
   });
 
+  test('stuck on the profile page: the sign-in link works', () async {
+    final cloud = AccountCloud()..up = true;
+    cloud.accounts['admin@exemple.test'] = 'motdepasse';
+    cloud.roles['admin@exemple.test'] = 'admin';
+    cloud.mail = 'autre@exemple.test'; // signed in, no profile on the phone
+    final app = await makeApp(cloud: cloud, profiles: MemProfiles());
+    app.startOnboarding();
+    expect(app.auth!.profileOnly, isTrue);
+    await app.authOtherAccount();
+    expect(
+      [cloud.mail, app.screen, app.auth!.create, app.auth!.profileOnly],
+      [null, 14, false, false],
+    );
+    app.authSet(mail: 'admin@exemple.test', password: 'motdepasse');
+    await app.authSubmit();
+    expect([app.screen, app.admin.page], [13, 'groupes']);
+    app.dispose();
+  });
+
   test('a conversation survives a restart; the list reopens it', () async {
     final app = await makeApp();
     app.reduceMotion = true;

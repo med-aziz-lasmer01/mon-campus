@@ -50,7 +50,9 @@ class AuthScreen extends StatelessWidget {
                 minHeight: 56,
                 onTap: app.authSubmit,
               ),
-              if (!a.profileOnly)
+              if (a.profileOnly)
+                TextBtn(S.dejaCompteConnecter, onTap: app.authOtherAccount)
+              else
                 TextBtn(
                   a.create ? S.dejaCompte : S.creerCompte,
                   onTap: () => app.authMode(!a.create),

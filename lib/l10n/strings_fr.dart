@@ -281,6 +281,7 @@ abstract final class S {
   static const autreClasse = 'Autre classe';
   static const errClasseVide = 'Classe : choisis-la dans la liste';
   static const aucunExamenCourt = 'Aucun examen';
+  static const dejaCompteConnecter = 'J’ai déjà un compte ? Se connecter';
   static const motDePasseOublie = 'Mot de passe oublié ?';
   static const motDePasseOublieTitre = 'Mot de passe oublié';
   static const emailInvalide = 'Entre une adresse email valide';

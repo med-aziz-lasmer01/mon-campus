@@ -99,6 +99,14 @@ extension AuthFlow on AppState {
     showToast(S.motDePasseChange);
   }
 
+  /// "J'ai déjà un compte" on the profile page: leaves the session that has
+  /// no profile and opens the sign-in form.
+  Future<void> authOtherAccount() async {
+    await account?.logOut();
+    await _setRole(null);
+    openAuth(create: false);
+  }
+
   void authMode(bool create) {
     auth!
       ..create = create
