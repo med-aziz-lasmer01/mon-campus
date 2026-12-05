@@ -88,6 +88,8 @@ class AccueilScreen extends StatelessWidget {
               ),
             ),
           const Spacer(),
+          if (app.adminRepo.configured)
+            Center(child: TextBtn(S.compteAdmin, onTap: app.openAdmin)),
           Center(
             child: Text(S.foot, style: T.mono(12, c: K.muted)),
           ),

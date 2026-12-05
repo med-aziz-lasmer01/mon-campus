@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin/admin_repo.dart';
 import 'ai/doc_extractor.dart';
 import 'ai/llm_client.dart';
 import 'ai/local_ai_client.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
   CloudRepository cloud = const NoCloud();
   LlmClient llm = const NoLlm();
   DocExtractor docs = const NoDocExtractor();
+  AdminRepo admin = const NoAdmin();
   if (SupabaseCloudRepository.configured) {
     try {
       await Supabase.initialize(
@@ -37,6 +39,10 @@ Future<void> main() async {
       cloud = SupabaseCloudRepository(Supabase.instance.client);
       llm = SupabaseLlm(Supabase.instance.client);
       docs = SupabaseDocExtractor(Supabase.instance.client, cloud);
+      admin = SupabaseAdminRepo(
+        SupabaseCloudRepository.url,
+        SupabaseCloudRepository.key,
+      );
     } catch (e) {
       debugPrint('cloud indisponible: $e');
     }
@@ -62,6 +68,7 @@ Future<void> main() async {
       llm: llm,
       docs: docs,
       docSource: DeviceDocSource(),
+      adminRepo: admin,
     ),
   );
 }

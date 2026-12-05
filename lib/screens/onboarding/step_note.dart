@@ -126,6 +126,8 @@ List<Widget> _mesDonnees(AppState app) {
         ] else
           _left(TextBtn(S.seDeconnecter, onTap: app.obLogOut)),
       ]),
+    if (app.adminRepo.configured)
+      _left(TextBtn(S.compteAdmin, onTap: app.openAdmin)),
     _section(S.danger, danger: true, [
       _left(TextBtn(S.effacerDonnees, color: K.red, onTap: app.obErase)),
       if (app.outbox.enabled) ...[

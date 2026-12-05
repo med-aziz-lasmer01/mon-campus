@@ -1,0 +1,730 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../data/models.dart' show Day;
+import '../l10n/strings_fr.dart';
+import '../l10n/templates.dart';
+import '../state/app_state.dart';
+import '../theme/text.dart';
+import '../theme/tokens.dart';
+import '../widgets/basics.dart';
+import '../widgets/chrome.dart';
+import '../widgets/exam_sheet.dart' show notebookDate;
+import '../widgets/form_bits.dart';
+import 'admin_controller.dart';
+
+const _days = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+const _types = ['Cr', 'TD', 'TP'];
+const _categories = ['Scolarité', 'Club', 'Événement'];
+const _roomTypes = ['SALLES', 'INFO', 'LABOS', 'AMPHI'];
+const _roles = {'etudiant': 'Étudiant', 'admin': 'Admin', 'club': 'Club'};
+const _statuts = {'prevu': '', 'deplace': 'Déplacé', 'annule': 'Annulé'};
+
+String _hm(Object? t) => t == null ? '—' : '$t'.substring(0, 5);
+
+/// Screen 13 · the admin space, or the club space: the account's role opens
+/// the right one.
+class AdminScreen extends StatelessWidget {
+  const AdminScreen(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = app.admin;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => Scr(
+        body: Body(
+          refresh: false,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          gap: 12,
+          children: [
+            _head(c),
+            if (c.error != null)
+              Semantics(
+                liveRegion: true,
+                child: NoteCard(
+                  shadow: false,
+                  border: K.red,
+                  child: Text(c.error!, style: T.body(16, w: FontWeight.w600)),
+                ),
+              ),
+            if (c.done != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(c.done!, style: T.mono(14, w: FontWeight.w700)),
+              ),
+            if (c.busy) Text('…', style: T.title(20)),
+            ..._page(context, c),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _head(AdminController c) {
+    final title = switch (c.page) {
+      'login' => 'Compte admin ou club',
+      'home' => c.isAdmin ? 'Tableau de bord' : 'Espace club',
+      'seances' => 'Emploi du temps',
+      'seance' => 'Séance',
+      'examens' => 'Examens',
+      'examen' => 'Examen',
+      'annonces' => 'Annonces',
+      'annonce' => 'Publier une annonce',
+      'salles' => 'Salles',
+      'salle' => 'Salle',
+      'groupes' => 'Groupes',
+      'groupe' => 'Groupe',
+      'comptes' => 'Comptes',
+      _ => 'Salle libre',
+    };
+    return TopH(
+      left: Semantics(
+        header: true,
+        child: Text(title, style: T.title(28, h: 1.1)),
+      ),
+      right: TextBtn(
+        S.retour,
+        onTap: () {
+          if (!c.back()) app.leaveAdmin();
+        },
+      ),
+    );
+  }
+
+  List<Widget> _page(BuildContext context, AdminController c) =>
+      switch (c.page) {
+        'login' => _login(c),
+        'home' => _home(c),
+        'seances' => _seances(c),
+        'seance' => _seance(c),
+        'examens' => _examens(c),
+        'examen' => _examen(context, c),
+        'annonces' => _annonces(c),
+        'annonce' => _annonce(c),
+        'salles' => _salles(c),
+        'salle' => _salle(c),
+        'groupes' => _groupes(c),
+        'groupe' => _groupe(c),
+        'comptes' => _comptes(c),
+        _ => _libre(context, c),
+      };
+
+  // ------------------------------------------------------------ login, home
+  List<Widget> _login(AdminController c) => [
+    NoteField(
+      label: S.email,
+      hint: S.emailHint,
+      value: c.mail,
+      onChanged: (v) => c.mail = v,
+      capitalization: TextCapitalization.none,
+      keyboard: TextInputType.emailAddress,
+      action: TextInputAction.next,
+    ),
+    NoteField(
+      label: S.motDePasse,
+      hint: S.motDePasseHint,
+      value: c.password,
+      onChanged: (v) => c.password = v,
+      capitalization: TextCapitalization.none,
+      obscure: true,
+    ),
+    Btn(
+      S.seConnecter,
+      wide: true,
+      minHeight: 56,
+      enabled: !c.busy,
+      onTap: c.signIn,
+    ),
+    Text(
+      'Les comptes admin et club sont créés par l’administration.',
+      style: T.body(14, h: 1.4, c: K.muted),
+    ),
+  ];
+
+  List<Widget> _home(AdminController c) => [
+    Text(
+      '${c.repo.email ?? ''} · ${_roles[c.role]}',
+      style: T.mono(14, c: K.muted),
+    ),
+    if (c.isAdmin) ...[
+      _nav(c, 'seances', 'Emploi du temps', 'Créer, déplacer, annuler'),
+      _nav(c, 'examens', 'Examens', 'Planifier un examen et sa salle'),
+    ],
+    _nav(
+      c,
+      'annonces',
+      'Publier une annonce',
+      c.isAdmin ? 'Pour tous ou un groupe' : 'Les événements de ton club',
+    ),
+    if (c.isAdmin) ...[
+      _nav(c, 'salles', 'Salles', 'Bâtiment, capacité, liste'),
+      _nav(c, 'groupes', 'Groupes', 'Liste modifiable'),
+      _nav(c, 'comptes', 'Comptes', 'Rôles des comptes'),
+    ],
+    _nav(c, 'libre', 'Salle libre', 'Choisir un jour et un créneau'),
+    TextBtn(S.seDeconnecter, onTap: c.signOut),
+  ];
+
+  Widget _nav(AdminController c, String page, String title, String sub) =>
+      _tile(title, sub, () => c.open(page), key: ValueKey('admin-$page'));
+
+  Widget _tile(String title, String sub, VoidCallback onTap, {Key? key}) =>
+      Press(
+        key: key,
+        onTap: onTap,
+        align: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: T.body(16, w: FontWeight.w700, h: 1.3)),
+              if (sub.isNotEmpty)
+                Text(sub, style: T.mono(12, c: K.muted, h: 1.4)),
+            ],
+          ),
+        ),
+      );
+
+  /// A row of chips: one value chosen.
+  Widget _chips<V>(
+    String label,
+    Map<V, String> items,
+    V? selected,
+    ValueChanged<V> onPick,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      FieldLabel(label),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final e in items.entries)
+            PickChip(
+              e.value,
+              on: e.key == selected,
+              onTap: () => onPick(e.key),
+            ),
+        ],
+      ),
+    ],
+  );
+
+  Map<String, String> _groupItems(AdminController c) => {
+    for (final g in c.groupes) '${g['id']}': '${g['id']}',
+  };
+
+  Widget _text(
+    AdminController c,
+    String field,
+    String label, {
+    String hint = '',
+    TextCapitalization caps = TextCapitalization.sentences,
+    TextInputType? keyboard,
+  }) => NoteField(
+    key: ValueKey('${c.page}-$field'),
+    label: label,
+    hint: hint,
+    value: '${c.form[field] ?? ''}',
+    onChanged: (v) => c.form[field] = v,
+    capitalization: caps,
+    keyboard: keyboard,
+  );
+
+  String? _clean(Object? v) {
+    final s = '${v ?? ''}'.trim();
+    return s.isEmpty ? null : s;
+  }
+
+  Widget _save(AdminController c, VoidCallback onTap, [String? label]) => Btn(
+    label ?? S.enregistrer,
+    wide: true,
+    minHeight: 56,
+    enabled: !c.busy,
+    onTap: onTap,
+  );
+
+
+  // ------------------------------------------------------------ sessions
+  List<Widget> _seances(AdminController c) {
+    final mine = [
+      for (final s in c.seances)
+        if (s['groupe_id'] == c.groupe) s,
+    ];
+    return [
+      _chips('Groupe', _groupItems(c), c.groupe, (g) {
+        c.groupe = g;
+        c.touch();
+      }),
+      if (c.groupe == null)
+        Text('Choisis un groupe.', style: T.body(16))
+      else ...[
+        Btn('+ Nouvelle séance', wide: true, onTap: () => c.open('seance')),
+        if (mine.isEmpty && !c.busy)
+          Text('Aucune séance.', style: T.body(16)),
+        for (final s in mine)
+          _tile(
+            '${_days[(s['jour'] as int) - 1]} ${_hm(s['debut'])}–${_hm(s['fin'])} · ${s['matiere']}',
+            [
+              s['type'],
+              s['salle_id'] ?? 'salle —',
+              if (s['sous_groupe'] != null) 'sous-groupe ${s['sous_groupe']}',
+              if (s['statut'] != 'prevu') _statuts[s['statut']],
+            ].nonNulls.join(' · '),
+            () => c.open('seance', s),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _seance(AdminController c) {
+    final f = c.form;
+    final slots = app.campus.slots;
+    final old = f['id'] == null
+        ? null
+        : c.seances.where((s) => s['id'] == f['id']).firstOrNull;
+    final slot = slots.indexWhere((s) => F.hm(s.start) == _hm(f['debut']));
+    void send({String? statut}) {
+      final matiere = _clean(f['matiere']);
+      if (f['groupe_id'] == null || matiere == null || f['debut'] == null) {
+        return c.fail('Groupe, matière et créneau sont obligatoires');
+      }
+      final moved =
+          old != null &&
+          (old['jour'] != f['jour'] ||
+              _hm(old['debut']) != _hm(f['debut']) ||
+              old['salle_id'] != f['salle_id']);
+      c.save('seances', {
+        if (f['id'] != null) 'id': f['id'],
+        'groupe_id': f['groupe_id'],
+        'matiere': matiere,
+        'type': f['type'],
+        'enseignant': _clean(f['enseignant']),
+        'salle_id': f['salle_id'],
+        'jour': f['jour'],
+        'debut': _hm(f['debut']),
+        'fin': _hm(f['fin']),
+        'statut': statut ?? (moved ? 'deplace' : f['statut'] ?? 'prevu'),
+      }, list: 'seances', ok: moved ? 'Séance déplacée' : 'Enregistré');
+    }
+
+    return [
+      if (f['statut'] != null && f['statut'] != 'prevu')
+        Text(_statuts[f['statut']]!, style: T.mono(14, w: FontWeight.w700)),
+      _chips(
+        'Groupe',
+        _groupItems(c),
+        f['groupe_id'] as String?,
+        (g) => c.set('groupe_id', g),
+      ),
+      _text(c, 'matiere', S.matiere, hint: S.matHint),
+      _chips(
+        S.type,
+        {for (final t in _types) t: t},
+        f['type'] as String?,
+        (t) => c.set('type', t),
+      ),
+      _text(
+        c,
+        'enseignant',
+        'Enseignant (facultatif)',
+        caps: TextCapitalization.words,
+      ),
+      _chips(
+        'Jour',
+        {for (var i = 0; i < _days.length; i++) i + 1: _days[i]},
+        f['jour'] as int?,
+        (d) => c.set('jour', d),
+      ),
+      _chips(
+        'Créneau',
+        {for (var i = 0; i < slots.length; i++) i: F.slot(slots[i])},
+        slot < 0 ? null : slot,
+        (i) {
+          f['debut'] = F.hm(slots[i].start);
+          c.set('fin', F.hm(slots[i].end));
+        },
+      ),
+      _chips(S.salle, {
+        for (final r in c.salles) '${r['id']}': '${r['id']}',
+      }, f['salle_id'] as String?, (r) => c.set('salle_id', r)),
+      _save(c, send),
+      if (f['id'] != null) ...[
+        Btn(
+          f['statut'] == 'annule' ? 'Rétablir la séance' : 'Annuler la séance',
+          kind: BtnKind.sec,
+          wide: true,
+          onTap: () =>
+              send(statut: f['statut'] == 'annule' ? 'prevu' : 'annule'),
+        ),
+        TextBtn(
+          S.supprimer,
+          color: K.red,
+          onTap: () => c.remove('seances', f['id'] as Object, list: 'seances'),
+        ),
+      ],
+    ];
+  }
+
+  // ------------------------------------------------------------ exams
+  List<Widget> _examens(AdminController c) => [
+    Btn('+ Planifier un examen', wide: true, onTap: () => c.open('examen')),
+    if (c.examens.isEmpty && !c.busy)
+      Text(S.aucunExamen, style: T.body(16)),
+    for (final e in c.examens)
+      _tile(
+        '${e['matiere']} · ${e['groupe_id']}',
+        [
+          e['date'] == null ? 'date —' : F.dayCaps(Day.parse('${e['date']}')),
+          _hm(e['debut']),
+          e['salle_id'] ?? 'salle —',
+          if (e['statut'] != 'prevu') _statuts[e['statut']],
+        ].join(' · '),
+        () => c.open('examen', e),
+      ),
+  ];
+
+  List<Widget> _examen(BuildContext context, AdminController c) {
+    final f = c.form;
+    final slots = app.campus.slots;
+    final old = f['id'] == null
+        ? null
+        : c.examens.where((e) => e['id'] == f['id']).firstOrNull;
+    final slot = slots.indexWhere((s) => F.hm(s.start) == _hm(f['debut']));
+    void send({String? statut}) {
+      final matiere = _clean(f['matiere']);
+      if (f['groupe_id'] == null || matiere == null) {
+        return c.fail('Groupe et matière sont obligatoires');
+      }
+      final moved =
+          old != null &&
+          (old['date'] != f['date'] ||
+              _hm(old['debut']) != _hm(f['debut']) ||
+              old['salle_id'] != f['salle_id']);
+      c.save('examens', {
+        if (f['id'] != null) 'id': f['id'],
+        'groupe_id': f['groupe_id'],
+        'matiere': matiere,
+        'date': f['date'],
+        'debut': f['debut'] == null ? null : _hm(f['debut']),
+        'fin': f['fin'] == null ? null : _hm(f['fin']),
+        'salle_id': f['salle_id'],
+        'statut': statut ?? (moved ? 'deplace' : f['statut'] ?? 'prevu'),
+      }, list: 'examens');
+    }
+
+    return [
+      _chips(
+        'Groupe',
+        _groupItems(c),
+        f['groupe_id'] as String?,
+        (g) => c.set('groupe_id', g),
+      ),
+      _text(c, 'matiere', S.matiere, hint: S.matHint),
+      const FieldLabel(S.date),
+      Btn(
+        f['date'] == null
+            ? S.choisirDate
+            : F.dayCaps(Day.parse('${f['date']}')),
+        kind: BtnKind.sec,
+        wide: true,
+        onTap: () async {
+          final d = await notebookDate(context, app.today, f['date'] as String?);
+          if (d != null) c.set('date', d);
+        },
+      ),
+      _chips(
+        'Heure',
+        {for (var i = 0; i < slots.length; i++) i: F.slot(slots[i])},
+        slot < 0 ? null : slot,
+        (i) {
+          f['debut'] = F.hm(slots[i].start);
+          c.set('fin', F.hm(slots[i].end));
+        },
+      ),
+      _chips(S.salle, {
+        for (final r in c.salles) '${r['id']}': '${r['id']}',
+      }, f['salle_id'] as String?, (r) => c.set('salle_id', r)),
+      _save(c, send),
+      if (f['id'] != null) ...[
+        Btn(
+          f['statut'] == 'annule' ? 'Rétablir l’examen' : 'Annuler l’examen',
+          kind: BtnKind.sec,
+          wide: true,
+          onTap: () =>
+              send(statut: f['statut'] == 'annule' ? 'prevu' : 'annule'),
+        ),
+        TextBtn(
+          S.supprimer,
+          color: K.red,
+          onTap: () => c.remove('examens', f['id'] as Object, list: 'examens'),
+        ),
+      ],
+    ];
+  }
+
+  // ------------------------------------------------------------ announcements
+  List<Widget> _annonces(AdminController c) {
+    final shown = [
+      for (final a in c.annonces)
+        if (c.isAdmin || a['auteur_id'] == c.repo.uid) a,
+    ];
+    return [
+      Btn('+ Publier une annonce', wide: true, onTap: () => c.open('annonce')),
+      if (shown.isEmpty && !c.busy) Text(S.aucuneAnnonce, style: T.body(16)),
+      for (final a in shown)
+        _tile(
+          '${a['titre']}',
+          '${a['categorie']} · ${a['cible'] ?? 'tous'}',
+          () => c.open('annonce', a),
+        ),
+    ];
+  }
+
+  List<Widget> _annonce(AdminController c) {
+    final f = c.form;
+    return [
+      _text(c, 'titre', 'Titre'),
+      _text(c, 'texte', 'Texte'),
+      _chips(
+        'Catégorie',
+        {
+          for (final k in _categories)
+            if (c.isAdmin || k != 'Scolarité') k: k,
+        },
+        f['categorie'] as String?,
+        (k) => c.set('categorie', k),
+      ),
+      _chips<String>(
+        'Cible',
+        {'': 'Tous', ..._groupItems(c)},
+        (f['cible'] as String?) ?? '',
+        (g) => c.set('cible', g.isEmpty ? null : g),
+      ),
+      _save(c, () {
+        final titre = _clean(f['titre']);
+        if (titre == null) {
+          return c.fail('Le titre est obligatoire');
+        }
+        c.save('annonces', {
+          if (f['id'] != null) 'id': f['id'],
+          'titre': titre,
+          'texte': _clean(f['texte']),
+          'categorie': f['categorie'],
+          'cible': f['cible'],
+        }, list: 'annonces', ok: 'Annonce publiée');
+      }, f['id'] == null ? 'Publier' : null),
+      if (f['id'] != null)
+        TextBtn(
+          S.supprimer,
+          color: K.red,
+          onTap: () =>
+              c.remove('annonces', f['id'] as Object, list: 'annonces'),
+        ),
+    ];
+  }
+
+  // ------------------------------------------------------------ rooms, groups
+  List<Widget> _salles(AdminController c) => [
+    Btn('+ Nouvelle salle', wide: true, onTap: () => c.open('salle')),
+    for (final r in c.salles)
+      _tile(
+        '${r['id']}',
+        [
+          r['type'],
+          r['batiment'] ?? 'bâtiment —',
+          r['capacite'] == null ? 'capacité —' : '${r['capacite']} places',
+        ].join(' · '),
+        () => c.open('salle', {...r, 'old': r['id']}),
+      ),
+  ];
+
+  List<Widget> _salle(AdminController c) {
+    final f = c.form;
+    final isNew = f['old'] == null;
+    return [
+      if (isNew)
+        _text(c, 'id', 'Nom de la salle', caps: TextCapitalization.words)
+      else
+        Text('${f['id']}', style: T.title(20)),
+      _chips(
+        S.type,
+        {for (final t in _roomTypes) t: t},
+        f['type'] as String?,
+        (t) => c.set('type', t),
+      ),
+      _text(c, 'batiment', 'Bâtiment (facultatif)'),
+      _text(
+        c,
+        'capacite',
+        'Capacité (facultatif)',
+        keyboard: TextInputType.number,
+      ),
+      _save(c, () {
+        final id = _clean(f['id']);
+        final places = _clean(f['capacite']);
+        final n = places == null ? null : int.tryParse(places);
+        if (id == null || (places != null && (n == null || n <= 0))) {
+          return c.fail('Nom obligatoire ; capacité = un nombre');
+        }
+        c.save('salles', {
+          'id': id,
+          'nom': id,
+          'type': f['type'],
+          'batiment': _clean(f['batiment']),
+          'capacite': n,
+        }, insert: isNew, list: 'salles');
+      }),
+      if (!isNew)
+        TextBtn(
+          S.supprimer,
+          color: K.red,
+          onTap: () => c.remove('salles', f['id'] as Object, list: 'salles'),
+        ),
+    ];
+  }
+
+  List<Widget> _groupes(AdminController c) => [
+    Btn('+ Nouveau groupe', wide: true, onTap: () => c.open('groupe')),
+    for (final g in c.groupes)
+      _tile(
+        '${g['id']}',
+        [
+          g['filiere'] ?? 'filière —',
+          g['niveau'] == null ? 'niveau —' : 'niveau ${g['niveau']}',
+        ].join(' · '),
+        () => c.open('groupe', {...g, 'old': g['id']}),
+      ),
+  ];
+
+  List<Widget> _groupe(AdminController c) {
+    final f = c.form;
+    final isNew = f['old'] == null;
+    return [
+      if (isNew)
+        _text(c, 'id', 'Nom du groupe', caps: TextCapitalization.none)
+      else
+        Text('${f['id']}', style: T.title(20)),
+      _text(c, 'filiere', 'Filière (facultatif)'),
+      _text(
+        c,
+        'niveau',
+        'Niveau (facultatif)',
+        keyboard: TextInputType.number,
+      ),
+      _save(c, () {
+        final id = _clean(f['id']);
+        if (id == null) {
+          return c.fail('Le nom du groupe est obligatoire');
+        }
+        c.save('groupes', {
+          'id': id,
+          'nom': id,
+          'filiere': _clean(f['filiere']),
+          'niveau': int.tryParse('${f['niveau'] ?? ''}'),
+        }, insert: isNew, list: 'groupes');
+      }),
+      if (!isNew) ...[
+        Text(
+          'Supprimer un groupe supprime aussi ses séances et examens.',
+          style: T.body(14, c: K.muted),
+        ),
+        TextBtn(
+          S.supprimer,
+          color: K.red,
+          onTap: () => c.remove('groupes', f['id'] as Object, list: 'groupes'),
+        ),
+      ],
+    ];
+  }
+
+  // ------------------------------------------------------------ accounts
+  List<Widget> _comptes(AdminController c) => [
+    for (final a in c.comptes)
+      NoteCard(
+        shadow: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Text('${a['email']}', style: T.body(16, w: FontWeight.w600)),
+            if (a['groupe'] != null && '${a['groupe']}'.isNotEmpty)
+              Text('${a['groupe']}', style: T.mono(12, c: K.muted)),
+            if (a['user_id'] == c.repo.uid)
+              Text(
+                '${_roles[a['role']]} · ton compte',
+                style: T.mono(14, w: FontWeight.w700),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final r in _roles.entries)
+                    PickChip(
+                      r.value,
+                      on: a['role'] == r.key,
+                      onTap: () => c.setRole('${a['user_id']}', r.key),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+  ];
+
+  // ------------------------------------------------------------ free rooms
+  List<Widget> _libre(BuildContext context, AdminController c) {
+    final slots = app.campus.slots;
+    final t = app.today;
+    final day = c.libreDate ?? DateTime(t.y, t.m, t.d);
+    final slot = slots[c.libreSlot];
+    final free = c.freeRooms(day, slot.start, slot.end);
+    final d = Day(day.year, day.month, day.day);
+    return [
+      Btn(
+        F.dayCaps(d),
+        kind: BtnKind.sec,
+        wide: true,
+        onTap: () async {
+          final iso = await notebookDate(context, app.today, d.iso);
+          if (iso == null) return;
+          c.libreDate = DateTime.parse(iso);
+          c.touch();
+        },
+      ),
+      _chips(
+        'Créneau',
+        {for (var i = 0; i < slots.length; i++) i: F.slot(slots[i])},
+        c.libreSlot,
+        (i) {
+          c.libreSlot = i;
+          c.touch();
+        },
+      ),
+      Text(
+        '${free.length} salles libres · sans séance ni examen',
+        style: T.mono(14, w: FontWeight.w700),
+      ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final r in free)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border.all(color: K.ink, width: 2),
+                borderRadius: BorderRadius.circular(K.r6),
+              ),
+              child: Text(r, style: T.mono(14, w: FontWeight.w600)),
+            ),
+        ],
+      ),
+    ];
+  }
+}

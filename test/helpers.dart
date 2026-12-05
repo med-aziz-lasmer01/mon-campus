@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mon_campus/admin/admin_repo.dart';
 import 'package:mon_campus/ai/doc_extractor.dart';
 import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/data/doc_source.dart';
@@ -57,6 +58,7 @@ Future<AppState> makeApp({
   LlmClient llm = const NoLlm(),
   DocExtractor docs = const NoDocExtractor(),
   DocSource? docSource,
+  AdminRepo adminRepo = const NoAdmin(),
   CampusSync Function(FileCampusRepository repo)? sync,
   Duration syncPeriod = const Duration(minutes: 2),
   Duration syncDebounce = const Duration(seconds: 30),
@@ -84,6 +86,7 @@ Future<AppState> makeApp({
     llm: llm,
     docs: docs,
     docSource: docSource,
+    adminRepo: adminRepo,
     sync: sync?.call(campus),
     syncPeriod: syncPeriod,
     syncDebounce: syncDebounce,

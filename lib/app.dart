@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'admin/admin_repo.dart';
 import 'ai/ai_client.dart';
 import 'ai/doc_extractor.dart';
 import 'ai/llm_client.dart';
@@ -37,7 +38,9 @@ class App extends StatefulWidget {
     this.llm = const NoLlm(),
     this.docs = const NoDocExtractor(),
     this.docSource,
+    this.adminRepo = const NoAdmin(),
   });
+  final AdminRepo adminRepo;
   final CloudRepository cloud;
   final LlmClient llm;
   final DocExtractor docs;
@@ -84,6 +87,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         llm: widget.llm,
         docs: widget.docs,
         docSource: widget.docSource,
+        adminRepo: widget.adminRepo,
       )..init());
 
   @override

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../admin/admin_controller.dart';
+import '../admin/admin_repo.dart';
 import '../ai/ai_client.dart';
 import '../ai/llm_client.dart';
 import '../ai/local_ai_client.dart' show examFact;
@@ -72,7 +74,20 @@ class AppState extends ChangeNotifier {
     this.llm = const NoLlm(),
     this.docs = const NoDocExtractor(),
     this.docSource,
+    this.adminRepo = const NoAdmin(),
   });
+
+  /// The admin / club side of the campus database (its own session).
+  final AdminRepo adminRepo;
+  late final AdminController admin = AdminController(adminRepo);
+  int _adminFrom = 1;
+
+  void openAdmin() {
+    _adminFrom = screen;
+    show(13);
+  }
+
+  void leaveAdmin() => _adminFrom == 10 ? goTo('now') : show(_adminFrom);
 
   /// Reads a timetable / exam list in the student's document (server-side).
   final DocExtractor docs;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import 'admin/admin_screen.dart';
 import 'screens/accueil.dart';
 import 'screens/campy.dart';
 import 'screens/capture.dart';
@@ -33,6 +34,7 @@ class ScreenRouter extends StatelessWidget {
     10 => OnboardingScreen(app),
     11 => GuideScreen(app),
     12 => MatieresScreen(app),
+    13 => AdminScreen(app),
     _ => HomeScreen(app, HomeVariant.horsLigne),
   };
 
@@ -67,6 +69,8 @@ class ScreenRouter extends StatelessWidget {
             app.obBack();
           case 11:
             app.finishGuide();
+          case 13:
+            if (!app.admin.back()) app.leaveAdmin();
           case 12:
             app.viewAt != null
                 ? app.closeViewer()

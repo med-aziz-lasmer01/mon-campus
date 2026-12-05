@@ -216,6 +216,7 @@ abstract final class S {
   static const cloudOff = 'Cloud désactivé';
   static const linkOk = 'Cloud · Connecté (anonyme)';
   static const compte = 'Compte (facultatif)';
+  static const compteAdmin = 'Compte admin ou club';
   static const compteAide =
       'Pour retrouver tes données sur un autre téléphone.';
   static const creerCompte = 'Créer un compte';

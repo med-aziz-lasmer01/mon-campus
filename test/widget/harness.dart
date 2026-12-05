@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/admin/admin_repo.dart';
 import 'package:mon_campus/ai/llm_client.dart';
 import 'package:mon_campus/app.dart';
 import 'package:mon_campus/data/file_campus_repository.dart';
@@ -21,6 +22,7 @@ Future<AppState> pumpApp(
   Reminders reminders = const NoReminders(),
   LlmClient llm = const NoLlm(),
   CampusSync Function(FileCampusRepository repo)? sync,
+  AdminRepo adminRepo = const NoAdmin(),
 }) async {
   late AppState app;
   await t.runAsync(
@@ -30,6 +32,7 @@ Future<AppState> pumpApp(
       reminders: reminders,
       llm: llm,
       sync: sync,
+      adminRepo: adminRepo,
     ),
   );
   t.view.physicalSize = size * 3;

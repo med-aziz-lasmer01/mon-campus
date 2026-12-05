@@ -328,6 +328,13 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - « 2 min bark » is Derja for « just 2 minutes » (the quick-revision link of the decision card), not a typo.
 - Guide pictures: `assets/onboarding/` holds app renders with sample data; replace them with real screenshots under the same names.
 
+## Admin and club spaces (5 Dec 2026)
+
+- **Database** (`supabase/migrations/20261205153000_shared_campus.sql`): roles (`user_roles`), groups, rooms, sessions, exams, announcements, push tokens. Row Level Security: everyone signed in reads; an admin writes; a club writes its own « Club » / « Événement » announcements. A room or a group already taken is refused by the server. Proof: `supabase/tests/shared_campus_rules.sql` (rolled back).
+- **In the app:** « Compte admin ou club » (first screen, or Mes données). The account’s role opens the admin dashboard (sessions: create, move, cancel; exams; announcements; rooms; groups; accounts; free room for a slot) or the club space. Its session is separate from the student’s and is not kept after a restart.
+- **Accounts** are created in the Supabase dashboard (« Confirm email » off); the first role is set in the SQL editor on `public.user_roles`.
+- **Not yet:** the student screens still read the bundled `campus.json`; there is no server push yet.
+
 ## Revision rules (5 Dec 2026, afternoon)
 
 - **Salles** lists the 15 revision rooms only; computer rooms and labs are locked outside TP sessions (they stay in timetables and room pickers).
@@ -375,10 +382,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +301: All tests passed!   (5 Dec 2026)
+flutter test               → +304: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
-                             version 1.4.3+10 → versionCode 2010 (arm64)
+                             version 1.5.0+11 → versionCode 2011 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.
