@@ -346,7 +346,7 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - **What is sent:** a session or an exam published, moved or cancelled → its class; an announcement → everyone, or its class (not to a phone that switched « Annonces en notification » off); every day at 18:00 (Tunis), tomorrow's exams → their class.
 - **How:** database triggers and a `pg_cron` job call the Edge Function `notify` (`supabase/migrations/20261205180000_push.sql`), which sends through FCM. The database proves itself with a secret generated in `push_config`, readable by no user. The phone stores its token and class in `push_tokens`.
 - **Needed to activate:** `android/app/google-services.json` (package `tn.nexora.moncampus`, git-ignored) before building, and the project secret `FCM_SERVICE_ACCOUNT`. Without them nothing is pushed: the app keeps its local exam reminders and the live update while open, and the function answers « skipped ».
-- **State on 5 Dec:** server side deployed and reached from the database; **no push received on a phone yet** (Firebase files not set).
+- **Checked on 5 Dec** (Galaxy A16, app in the background): a test announcement for SI2-Gr1 reached the phone as an FCM notification (then deleted). **Not checked:** app swiped away from the recent apps, a moved or cancelled session, an exam, the 18:00 reminder. Android stops push for a force-stopped app.
 - A build with the cloud no longer reads the online `campus.json` in the background.
 
 ## Revision rules (5 Dec 2026, afternoon)
