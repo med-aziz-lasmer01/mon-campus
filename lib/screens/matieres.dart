@@ -12,6 +12,7 @@ import '../widgets/basics.dart';
 import '../widgets/campy_bits.dart';
 import '../widgets/chrome.dart';
 import '../widgets/form_bits.dart';
+import '../widgets/support_viewer.dart';
 
 /// Screen 12 · Matières: the subjects of the student's timetable, and for
 /// each one its course materials, in order and numbered from 1.
@@ -24,7 +25,17 @@ class MatieresScreen extends StatelessWidget {
     final s = app.matiere;
     return Scr(
       nav: Nav(app, '4'),
-      overlay: [ToastView(app)],
+      overlay: [
+        ToastView(app),
+        if (s != null && app.viewAt != null)
+          Positioned.fill(
+            child: SupportViewer(
+              items: app.supports.of(s),
+              start: app.viewAt!.clamp(0, app.supports.of(s).length - 1),
+              onClose: app.closeViewer,
+            ),
+          ),
+      ],
       bottom: [
         if (app.matAsk != null && s != null)
           _Ask(app, s)
@@ -134,6 +145,7 @@ class MatieresScreen extends StatelessWidget {
     container: true,
     label: Tpl.supportLabel(n, x.isPdf),
     child: GestureDetector(
+      onTap: () => app.openViewer(n - 1),
       onLongPress: () => app.askMatDelete('one', n),
       child: NoteCard(
       key: ValueKey('support-$n'),
@@ -169,7 +181,7 @@ class MatieresScreen extends StatelessWidget {
                 : Image.file(
                     File(x.path),
                     fit: BoxFit.cover,
-                    cacheWidth: 216,
+                    cacheWidth: 216, // a thumbnail; the viewer shows the file
                     errorBuilder: (_, _, _) => Center(
                       child: Text('Photo', style: T.mono(12, c: K.muted)),
                     ),

@@ -68,7 +68,11 @@ class ScreenRouter extends StatelessWidget {
           case 11:
             app.finishGuide();
           case 12:
-            app.matiere != null ? app.openMatieres() : app.show(4);
+            app.viewAt != null
+                ? app.closeViewer()
+                : app.matiere != null
+                ? app.openMatieres()
+                : app.show(4);
           case 7 when app.campySheet != null:
             app.closeCampySheet();
           default:

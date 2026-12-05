@@ -13,6 +13,7 @@ import 'package:mon_campus/state/app_state.dart';
 import '../fixed_clock.dart';
 import '../fixtures/profiles.dart';
 import 'package:mon_campus/widgets/chrome.dart' show SheetBox;
+import 'package:mon_campus/widgets/support_viewer.dart';
 
 import 'harness.dart';
 
@@ -249,6 +250,21 @@ void main() {
       expect(find.text(n), findsOneWidget);
     }
     expect(find.text(S.ajouterSupport.toUpperCase()), findsOneWidget);
+
+    // a tap opens the material full screen; swipe to the next; X closes
+    await t.tapAt(
+      t.getTopLeft(find.byKey(const ValueKey('support-1'))) + const Offset(24, 24),
+    );
+    await settle(t);
+    expect(find.byType(SupportViewer), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await t.drag(find.byType(SupportViewer), const Offset(-300, 0));
+    await settle(t);
+    expect(find.text('2 / 2'), findsOneWidget);
+    await t.tap(find.text('✕'));
+    await settle(t);
+    expect(find.byType(SupportViewer), findsNothing);
+    expect(app.viewAt, isNull);
     await finish(t, app);
   });
 }

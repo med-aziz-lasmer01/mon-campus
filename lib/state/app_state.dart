@@ -1197,6 +1197,7 @@ class AppState extends ChangeNotifier {
   }
 
   void openMatieres() {
+    viewAt = null;
     matiere = null;
     matSheet = false;
     matMsg = null;
@@ -1206,6 +1207,18 @@ class AppState extends ChangeNotifier {
   void openMatiere(String s) {
     matiere = s;
     matMsg = null;
+    _render();
+  }
+
+  /// The material open full screen (index in the subject's gallery).
+  int? viewAt;
+  void openViewer(int i) {
+    viewAt = i;
+    _render();
+  }
+
+  void closeViewer() {
+    viewAt = null;
     _render();
   }
 
