@@ -609,6 +609,7 @@ class AppState extends ChangeNotifier {
 
   /// "C'est parti" tapped while loading: done as soon as the app is ready.
   bool startWanted = false;
+  StreamSubscription<void>? _recovery;
   bool _guidePending = false;
 
   void requestStart() => startWanted = true;
@@ -668,6 +669,8 @@ class AppState extends ChangeNotifier {
     });
     notifyListeners();
     if (startWanted && screen == 1) startOnboarding();
+    // the reset link of the e-mail opens the new password (also from closed)
+    _recovery = account?.passwordRecovery.listen((_) => openNewPassword());
     if (lost != null) unawaited(_readPhoto(lost));
     unawaited(_afterLoad());
     unawaited(_resumePick());
@@ -822,6 +825,7 @@ class AppState extends ChangeNotifier {
     _live?.cancel();
     _campusLive?.cancel();
     _campusSoon?.cancel();
+    _recovery?.cancel();
     _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();

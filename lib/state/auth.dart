@@ -3,8 +3,17 @@ part of 'app_state.dart';
 /// The sign-in screen: "Créer un compte" | "Se connecter", then — for an
 /// account with no profile yet — the name and the class only.
 class AuthDraft {
-  AuthDraft({this.create = true, this.profileOnly = false});
+  AuthDraft({
+    this.create = true,
+    this.profileOnly = false,
+    this.forgot = false,
+    this.newPassword = false,
+  });
   bool create, profileOnly;
+
+  /// "Mot de passe oublié" (the e-mail only) · the new password after the
+  /// link of the e-mail · the request was accepted.
+  bool forgot, newPassword, sent = false;
   bool show = false, busy = false;
   String mail = '', password = '', nom = '', groupe = '';
   String? error;
@@ -23,6 +32,71 @@ extension AuthFlow on AppState {
   void openAuth({bool create = true}) {
     auth = AuthDraft(create: create);
     show(14);
+  }
+
+  void authForgot() {
+    auth = AuthDraft(create: false, forgot: true)..mail = auth?.mail ?? '';
+    _render();
+  }
+
+  /// "Retour" of the forgotten password: the sign-in form again.
+  void authBackToSignIn() {
+    auth = AuthDraft(create: false)..mail = auth?.mail ?? '';
+    _render();
+  }
+
+  /// The reset link of the e-mail opened the app: the new password.
+  void openNewPassword() {
+    auth = AuthDraft(create: false, newPassword: true);
+    show(14);
+  }
+
+  Future<void> _submitForgot(AuthDraft a, CloudAccount acc) async {
+    final mail = a.mail.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail)) {
+      a.error = S.emailInvalide;
+      return _render();
+    }
+    a
+      ..busy = true
+      ..sent = false
+      ..error = null;
+    _render();
+    final failed = await acc.resetPassword(mail);
+    a.busy = false;
+    a.sent = failed == null;
+    a.error = switch (failed) {
+      null => null,
+      'email' => S.emailInvalide,
+      'rate' => S.tropDEmails,
+      'network' => S.errReseau,
+      _ => S.errEnvoi,
+    };
+    _render();
+  }
+
+  Future<void> _submitNewPassword(AuthDraft a, CloudAccount acc) async {
+    if (a.password.length < 6) {
+      a.error = S.errMotDePasse;
+      return _render();
+    }
+    a
+      ..busy = true
+      ..error = null;
+    _render();
+    final failed = await acc.updatePassword(a.password);
+    if (failed != null) {
+      a
+        ..busy = false
+        ..error = failed == 'network' ? S.errReseau : S.errLienExpire;
+      return _render();
+    }
+    // signs in again with the new password
+    await acc.logOut();
+    await _setRole(null);
+    auth = AuthDraft(create: false);
+    show(14);
+    showToast(S.motDePasseChange);
   }
 
   void authMode(bool create) {
@@ -51,6 +125,8 @@ extension AuthFlow on AppState {
   Future<void> authSubmit() async {
     final a = auth, acc = account;
     if (a == null || acc == null || a.busy) return;
+    if (a.forgot) return _submitForgot(a, acc);
+    if (a.newPassword) return _submitNewPassword(a, acc);
     final mail = a.mail.trim().toLowerCase();
     final askProfile = a.profileOnly || a.create;
     String? why;

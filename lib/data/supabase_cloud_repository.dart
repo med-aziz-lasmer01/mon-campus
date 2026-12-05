@@ -97,6 +97,40 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
     }
   }
 
+  /// The link of the reset e-mail (declared in the manifest, and allowed in
+  /// Supabase → Authentication → URL Configuration → Redirect URLs).
+  static const resetLink = 'tn.nexora.moncampus://reset';
+
+  @override
+  Future<String?> resetPassword(String email) async {
+    try {
+      await client.auth.resetPasswordForEmail(email, redirectTo: resetLink);
+      return null;
+    } on AuthException catch (e) {
+      debugPrint('cloud: réinitialisation (${e.statusCode} ${e.code})');
+      if (e.statusCode == '429') return 'rate';
+      return switch (e.code) {
+        'email_address_invalid' || 'validation_failed' => 'email',
+        'over_email_send_rate_limit' => 'rate',
+        _ => e.statusCode == null ? 'network' : 'other',
+      };
+    } catch (e) {
+      debugPrint('cloud: réinitialisation ($e)');
+      return 'network';
+    }
+  }
+
+  @override
+  Future<String?> updatePassword(String password) => _auth(() async {
+    await client.auth.updateUser(UserAttributes(password: password));
+    return null;
+  });
+
+  @override
+  Stream<void> get passwordRecovery => client.auth.onAuthStateChange
+      .where((s) => s.event == AuthChangeEvent.passwordRecovery)
+      .map((_) {});
+
   @override
   Future<String> role() async => '${await client.rpc('my_role')}';
 

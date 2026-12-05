@@ -83,6 +83,17 @@ abstract class CloudAccount {
   Future<String?> logIn(String email, String password);
   Future<void> logOut();
 
+  /// Sends the reset e-mail. Null when the server accepted the request (it
+  /// does not say whether the address has an account), else 'email' |
+  /// 'rate' | 'network' | 'other'.
+  Future<String?> resetPassword(String email);
+
+  /// The new password, after the reset link opened the app.
+  Future<String?> updatePassword(String password);
+
+  /// The reset link was opened on this phone.
+  Stream<void> get passwordRecovery;
+
   /// 'etudiant' | 'admin' | 'club' of the signed-in account.
   Future<String> role();
 

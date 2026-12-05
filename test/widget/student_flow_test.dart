@@ -83,4 +83,38 @@ void main() {
     await t.tap(find.text(S.cestParti.toUpperCase()));
     expect(taps, 1);
   });
+
+  testWidgets('"Mot de passe oublié": the e-mail only, "Envoyer", "Retour"', (
+    t,
+  ) async {
+    final h = t.ensureSemantics();
+    final app = await pumpApp(
+      t,
+      size: const Size(360, 640),
+      cloud: AccountCloud()..up = true,
+      profiles: MemProfiles(),
+    );
+    app.openAuth(create: false);
+    await settle(t);
+    await t.ensureVisible(find.text(S.motDePasseOublie));
+    await t.pump();
+    await t.tap(find.text(S.motDePasseOublie));
+    await settle(t);
+    expect(find.byType(EditableText), findsOneWidget);
+    expect(find.text(S.envoyer.toUpperCase()), findsOneWidget);
+    expect(find.text(S.retour), findsOneWidget);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await t.tap(find.text(S.envoyer.toUpperCase()));
+    await settle(t);
+    expect(find.text(S.emailInvalide), findsOneWidget);
+    await t.enterText(find.byType(EditableText), 'gg@exemple.test');
+    await t.tap(find.text(S.envoyer.toUpperCase()));
+    await settle(t);
+    expect(find.text(S.emailEnvoye), findsOneWidget);
+    await t.tap(find.text(S.retour));
+    await settle(t);
+    expect(find.byType(EditableText), findsNWidgets(2));
+    await finish(t, app);
+    h.dispose();
+  });
 }

@@ -1,5 +1,7 @@
 // The optional e-mail account: sign up keeps the data, sign in brings it
 // back. In-memory backend only.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/data/chat_history.dart';
 import 'package:mon_campus/data/cloud_repository.dart';
@@ -35,6 +37,24 @@ class AccountCloud extends FakeCloud implements CloudAccount {
 
   @override
   Future<void> logOut() async => mail = null;
+
+  final resets = <String>[];
+  final recovery = StreamController<void>.broadcast();
+  @override
+  Future<String?> resetPassword(String email) async {
+    resets.add(email);
+    return null;
+  }
+
+  @override
+  Future<String?> updatePassword(String password) async {
+    if (mail == null) return 'other';
+    accounts[mail!] = password;
+    return null;
+  }
+
+  @override
+  Stream<void> get passwordRecovery => recovery.stream;
 
   /// The role of each address (students unless said).
   final roles = <String, String>{};
@@ -146,6 +166,34 @@ void main() {
     again.startOnboarding();
     expect([again.screen, again.staff], [13, true]);
     again.dispose();
+  });
+
+  test('forgotten password: e-mail only, then the new one from the link',
+      () async {
+    final cloud = AccountCloud()..up = true;
+    cloud.accounts['gg@exemple.test'] = 'ancien-mot';
+    final app = await makeApp(cloud: cloud, profiles: MemProfiles());
+    app.startOnboarding();
+    app.authMode(false);
+    app.authForgot();
+    app.authSet(mail: 'pas-un-email');
+    await app.authSubmit();
+    expect([app.auth!.error, cloud.resets], [S.emailInvalide, isEmpty]);
+    app.authSet(mail: 'gg@exemple.test');
+    await app.authSubmit();
+    expect([app.auth!.sent, cloud.resets], [true, ['gg@exemple.test']]);
+    app.authBackToSignIn();
+    expect(app.auth!.forgot, isFalse);
+    // the link of the e-mail opens the app, signed in to reset
+    cloud.mail = 'gg@exemple.test';
+    cloud.recovery.add(null);
+    await idle();
+    expect([app.screen, app.auth!.newPassword], [14, true]);
+    app.authSet(password: 'nouveau-mot');
+    await app.authSubmit();
+    expect(cloud.accounts['gg@exemple.test'], 'nouveau-mot');
+    expect([cloud.mail, app.auth!.newPassword], [null, false]);
+    app.dispose();
   });
 
   test('a conversation survives a restart; the list reopens it', () async {

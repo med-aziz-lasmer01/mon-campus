@@ -20,6 +20,8 @@ class AuthScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = app.auth;
     if (a == null) return const Scr(body: SizedBox());
+    if (a.forgot) return _forgot(a);
+    if (a.newPassword) return _newPassword(a);
     final askProfile = a.create || a.profileOnly;
     final title = a.profileOnly
         ? S.toiTitre
@@ -97,6 +99,11 @@ class AuthScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (!a.create)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextBtn(S.motDePasseOublie, onTap: app.authForgot),
+              ),
           ],
           if (askProfile) ...[
             NoteField(
@@ -130,4 +137,95 @@ class AuthScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _footer(AuthDraft a, String label, [Widget? under]) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        if (a.error != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(a.error!, style: T.body(14, w: FontWeight.w600)),
+          ),
+        Btn(
+          a.busy ? '…' : label,
+          wide: true,
+          minHeight: 56,
+          onTap: app.authSubmit,
+        ),
+        ?under,
+      ],
+    ),
+  );
+
+  /// "Mot de passe oublié": the e-mail, "Envoyer", "Retour".
+  Widget _forgot(AuthDraft a) => Scr(
+    bottom: [
+      _footer(a, S.envoyer, TextBtn(S.retour, onTap: app.authBackToSignIn)),
+    ],
+    body: Body(
+      refresh: false,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        const H1(S.motDePasseOublieTitre),
+        NoteField(
+          key: const ValueKey('forgot-mail'),
+          label: S.email,
+          hint: S.emailHint,
+          value: a.mail,
+          onChanged: (v) => app.authSet(mail: v),
+          capitalization: TextCapitalization.none,
+          keyboard: TextInputType.emailAddress,
+        ),
+        if (a.sent)
+          Semantics(
+            liveRegion: true,
+            child: NoteCard(
+              shadow: false,
+              child: Text(
+                S.emailEnvoye,
+                style: T.body(16, w: FontWeight.w600, h: 1.4),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// After the link of the e-mail.
+  Widget _newPassword(AuthDraft a) => Scr(
+    bottom: [_footer(a, S.enregistrer)],
+    body: Body(
+      refresh: false,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        const H1(S.nouveauMotDePasse),
+        NoteField(
+          key: const ValueKey('new-password'),
+          label: S.motDePasse,
+          hint: S.motDePasseHint,
+          value: a.password,
+          onChanged: (v) => app.authSet(password: v),
+          capitalization: TextCapitalization.none,
+          obscure: !a.show,
+          suffix: Press(
+            key: const ValueKey('new-eye'),
+            onTap: app.authEye,
+            label: a.show ? S.cacher : S.montrer,
+            excludeSemantics: true,
+            color: null,
+            noBorder: true,
+            shadow: 0,
+            child: Icon(
+              a.show ? Icons.visibility_off : Icons.visibility,
+              size: 24,
+              color: K.ink,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

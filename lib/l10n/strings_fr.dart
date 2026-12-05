@@ -281,6 +281,16 @@ abstract final class S {
   static const autreClasse = 'Autre classe';
   static const errClasseVide = 'Classe : choisis-la dans la liste';
   static const aucunExamenCourt = 'Aucun examen';
+  static const motDePasseOublie = 'Mot de passe oublié ?';
+  static const motDePasseOublieTitre = 'Mot de passe oublié';
+  static const emailInvalide = 'Entre une adresse email valide';
+  static const emailEnvoye =
+      'Si ce compte existe, un email est envoyé — vérifie ta boîte mail (et les indésirables). Ouvre le lien sur ce téléphone.';
+  static const tropDEmails = 'Trop de demandes : réessaie plus tard';
+  static const errEnvoi = 'Email non envoyé : réessaie plus tard';
+  static const errLienExpire = 'Lien expiré : refais « Mot de passe oublié »';
+  static const nouveauMotDePasse = 'Nouveau mot de passe';
+  static const motDePasseChange = 'Mot de passe changé : connecte-toi';
   static const aucunGroupe =
       'Aucun groupe pour le moment : l’administration doit les créer.';
   static const suivantCompte = 'Continuer';
