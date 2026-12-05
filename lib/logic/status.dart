@@ -274,7 +274,7 @@ class StatusEngine {
 
   Counts counts(Wall t) {
     var l = 0, o = 0, nv = 0;
-    for (final r in campus.roomIds) {
+    for (final r in campus.studyRoomIds) {
       switch (status(r, t)) {
         case RoomStatus.ok || RoomStatus.soon || RoomStatus.me:
           l++;

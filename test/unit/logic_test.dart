@@ -17,7 +17,7 @@ void main() {
   final day = StudentDay(campus, 'SI2-Gr1');
   test('counts at 11:30', () {
     final c = StatusEngine(campus).counts(at(11, 30));
-    expect([c.libres, c.occ, c.nv], [14, 11, 1]);
+    expect([c.libres, c.occ, c.nv], [8, 6, 1]);
   });
   test('decision Salle 7 dès 11:40, Salle 4 avoided, Plan B Salle 8', () {
     final st = StatusEngine(campus);
@@ -38,7 +38,7 @@ void main() {
     expect(d.room, 'Salle 8');
     expect(d.reportedFirst, 'Salle 7');
     final c = st.counts(at(11, 30));
-    expect([c.libres, c.occ], [13, 12]);
+    expect([c.libres, c.occ], [7, 7]);
   });
   test('11:50: Salle 4 occ, stale survey → only the known timetables', () {
     final st = StatusEngine(campus);

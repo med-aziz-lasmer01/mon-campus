@@ -188,7 +188,15 @@ class _CampyScreenState extends State<CampyScreen> {
             ),
           ],
         ),
-        if (chat.strip != 'none')
+        if (app.quickLeft case final left?)
+          Row(
+            spacing: 8,
+            children: [
+              Ring(left),
+              Text(S.barkStrip, style: T.mono(12, w: FontWeight.w700, ls: .48)),
+            ],
+          )
+        else if (chat.strip != 'none')
           Enter(
             key: ValueKey('strip${app.stripKey}'),
             always: true,

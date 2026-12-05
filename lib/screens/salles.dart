@@ -118,7 +118,12 @@ class SallesScreen extends StatelessWidget {
       );
     }
 
-    final groups = app.campus.roomGroups;
+    // revision rooms only: no computer room, no lab
+    final study = app.campus.studyRoomIds.toSet();
+    final groups = [
+      for (final g in app.campus.roomGroups)
+        if (g.value.every(study.contains)) g,
+    ];
     final grid = <Widget>[for (final g in groups) roomGroup(g, tile)];
 
     Widget leg(RoomStatus s, String l) => Row(
@@ -232,7 +237,11 @@ class SallesScreen extends StatelessWidget {
             Tpl.sfoot(
               sv == null
                   ? 0
-                  : sv.occupied.length + sv.free.length + sv.unverified.length,
+                  : [
+                      ...sv.occupied,
+                      ...sv.free,
+                      ...sv.unverified,
+                    ].where(study.contains).length,
             ),
             textAlign: TextAlign.center,
             style: T.mono(12, c: K.muted),

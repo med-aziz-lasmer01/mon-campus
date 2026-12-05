@@ -129,6 +129,17 @@ abstract final class Tpl {
     return '📎 ${[if (photos > 0) '$photos photo${photos > 1 ? 's' : ''}', if (pdf > 0) '$pdf PDF'].join(' · ')}';
   }
 
+  static String prochainJourCours(Day d) =>
+      'Prochain jour de cours : ${F.dayCaps(d)}';
+  static String reprise(Day d) => 'Reprise : ${F.dayCaps(d)}';
+  static String trouPlusTard(int a, int b) =>
+      'Trou pour réviser : ${F.hm(a)}–${F.hm(b)}';
+  static String enCours(String mat) => 'En cours : $mat';
+  static String aVenir(int start, String mat) =>
+      'Prochain cours ${F.hm(start)} : $mat';
+  static String salleJusqua(String? room, int end) =>
+      [?room, 'jusqu’à ${F.hm(end)}'].join(' · ');
+  static String trouJusqua(int end) => 'Trou jusqu’à ${F.hm(end)}';
   static String nSupports(int n) =>
       n == 0 ? 'Aucun support' : '$n support${n > 1 ? 's' : ''}';
   static String supprimerUn(bool pdf) =>

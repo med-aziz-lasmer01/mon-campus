@@ -328,6 +328,14 @@ Before the demo, on the phone: Settings › Developer options › Window/Transit
 - « 2 min bark » is Derja for « just 2 minutes » (the quick-revision link of the decision card), not a typo.
 - Guide pictures: `assets/onboarding/` holds app renders with sample data; replace them with real screenshots under the same names.
 
+## Revision rules (5 Dec 2026, afternoon)
+
+- **Salles** lists the 15 revision rooms only; computer rooms and labs are locked outside TP sessions (they stay in timetables and room pickers).
+- **« Va en Salle X pour réviser »** appears only during a trou: at least an hour free between two classes of the day. In class, in a short break or before the first class the card says what comes next. After the last class it previews the next teaching day. Without an imported timetable it asks for one.
+- **Holidays** (`campus.json` → `holidays`): no room; « Reprise : … » and the next exam. An online copy without the key keeps the bundled dates.
+- **« 2 min quiz »:** one question from the student's own materials, two minutes, « Juste » / « Pas tout à fait ».
+- **Infos:** « ✕ » removes an announcement from this phone's list only.
+
 ## 4. DATA TO FILL BEFORE FILMING (in priority order)
 
 The app runs on the phone's real clock. Without the data below (or, for the timetable and exams, the student's own entries) it honestly shows "Va en [À CONFIRMER · salle]". SI2-Gr1's full week is now in `campus.json`, so every course shows its room; but one group's timetable proves no room free, so **the home decision still needs a survey or a relevé for the slot you film.**
@@ -367,10 +375,10 @@ The app runs on the phone's real clock. Without the data below (or, for the time
 
 ```
 flutter analyze            → No issues found!
-flutter test               → +295: All tests passed!   (5 Dec 2026)
+flutter test               → +301: All tests passed!   (5 Dec 2026)
 flutter build apk --release --split-per-abi --dart-define-from-file=supabase.env.json
                            → app-arm64-v8a-release.apk (34.6 MB, the one to submit)
-                             version 1.4.2+9 → versionCode 2009 (arm64)
+                             version 1.4.3+10 → versionCode 2010 (arm64)
 ```
 
 Live checks of the final round (4 Dec 2026): « Cloud · Connecté (anonyme) », « Don't keep activities » capture and the animations were checked on an Android emulator with the release APK. On the phone, a fresh install created one anonymous user and the registration worked.

@@ -58,6 +58,10 @@
     {"id":"archi","mat":"Architecture des systèmes","court":null,"djName":null,"date":"2026-12-16","time":"10:00","room":null,"groups":["SI2-Gr1"]},
     {"id":"reseaux","mat":"Services des réseaux","court":null,"djName":null,"date":null,"time":null,"room":null,"groups":["SI2-Gr1"]}
   ],
+  "holidays": [
+    {"from":"2026-12-14","to":"2026-12-27"},
+    {"from":"2027-03-22","to":"2027-04-04"}
+  ],
   "announcements": [
     {"id":"a1","kind":"ADMIN","at":"2026-12-02T09:15:00+01:00","title":"Inscription session S1 ouverte","deadline":null,"body":null},
     {"id":"a2","kind":"ÉVÉNEMENT","at":"2026-12-01T14:00:00+01:00","title":"Hackathon Smart Campus — 5-6 déc.","body":null}

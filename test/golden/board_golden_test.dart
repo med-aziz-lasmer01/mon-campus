@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/app.dart';
 
 import '../fixtures/presets.dart';
+import '../fixtures/profiles.dart';
 import '../widget/harness.dart';
 
 String _name((int, String, String) e) =>
@@ -10,7 +11,7 @@ String _name((int, String, String) e) =>
 void main() {
   for (final (set, list) in [('board', board), ('loop', loop)]) {
     testWidgets('golden $set 390×844', (t) async {
-      final app = await pumpApp(t);
+      final app = await pumpApp(t, profiles: MemProfiles(azizTrou()));
       for (final e in list) {
         showEntry(app, e);
         await t.pump();

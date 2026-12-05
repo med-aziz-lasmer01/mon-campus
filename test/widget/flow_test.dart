@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/profiles.dart';
 import '../flows.dart';
 import 'harness.dart';
 
 void main() {
   testWidgets('§11 flow by taps (FixedClock, Wed 2 Dec 2026 11:30)', (t) async {
-    final app = await pumpApp(t);
+    // a trou at 11:30: the revision decision is on the card
+    final app = await pumpApp(t, profiles: MemProfiles(azizTrou()));
     await runFlow(t, app);
     await finish(t, app);
   });

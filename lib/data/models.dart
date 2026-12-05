@@ -232,6 +232,12 @@ class Announcement {
   final String? deadline, body;
 }
 
+/// No classes from [from] to [to], both included.
+class Holiday {
+  const Holiday(this.from, this.to);
+  final Day from, to;
+}
+
 class CampusData {
   CampusData({
     required this.version,
@@ -245,6 +251,7 @@ class CampusData {
     required this.surveys,
     required this.exams,
     required this.announcements,
+    this.holidays = const [],
   });
   final int version;
   final Settings settings;
@@ -268,6 +275,20 @@ class CampusData {
   }
 
   List<String> get roomIds => [for (final r in rooms) r.id];
+
+  /// Rooms a student may go and revise in: computer rooms and labs are locked
+  /// outside their TP sessions.
+  List<String> get studyRoomIds => [
+    for (final r in rooms)
+      if (!const {'INFO', 'LABOS'}.contains(r.group)) r.id,
+  ];
+
+  final List<Holiday> holidays;
+
+  /// The holiday [d] falls in, if any.
+  Holiday? holidayOn(Day d) => holidays
+      .where((h) => d.compareTo(h.from) >= 0 && d.compareTo(h.to) <= 0)
+      .firstOrNull;
 
   /// Parses AND validates. Throws [SchemaError] on any invalid value.
   static CampusData fromJson(Map<String, dynamic> j) {
@@ -462,6 +483,16 @@ class CampusData {
       surveys: surveys,
       exams: exams,
       announcements: anns,
+      holidays: [
+        for (final x in j['holidays'] as List? ?? const [])
+          if (x is Map<String, dynamic>)
+            Holiday(
+              Day.parse(_req<String>(x, 'from', '$w.holidays'), '$w.holidays'),
+              Day.parse(_req<String>(x, 'to', '$w.holidays'), '$w.holidays'),
+            )
+          else
+            throw SchemaError('$w.holidays: objet attendu'),
+      ],
     );
   }
 }

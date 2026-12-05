@@ -130,16 +130,18 @@ void main() {
     }
   });
 
-  testWidgets('Friday night: the real decision of Saturday', (t) async {
+  testWidgets('Friday night: Saturday is previewed, no trou, no room', (
+    t,
+  ) async {
     final app = await pumpApp(
       t,
       clock: FixedClock(DateTime(2026, 12, 4, 23, 59)),
     );
     await settle(t);
-    // Graphe 08:30–10:00: free from 10:00, as the line of that day shows
-    expect(app.cardDecision!.room, 'Salle 7');
-    expect(anyText('DEMAIN DÈS 10:00'), findsOneWidget);
-    expect(find.text('SALLE 7'), findsOneWidget);
+    // Saturday's classes follow each other: nothing to revise between them
+    expect(app.cardDecision, isNull);
+    expect(anyText('PROCHAIN JOUR DE COURS : SAM. 5 DÉC'), findsWidgets);
+    expect(find.text('VA EN'), findsNothing);
     await finish(t, app);
   });
 

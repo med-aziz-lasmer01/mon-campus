@@ -72,7 +72,7 @@ void main() {
     ], clock: refClock());
     expect(app.st.status('Salle 1', app.now), RoomStatus.occ);
     expect(app.st.okSource('Salle 2', app.now), OkSource.survey);
-    expect([app.counts.libres, app.counts.occ, app.counts.nv], [14, 11, 1]);
+    expect([app.counts.libres, app.counts.occ, app.counts.nv], [8, 6, 1]);
     expect(app.decRoom, 'Salle 7');
     app.dispose();
   });

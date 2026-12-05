@@ -43,7 +43,7 @@ void main() {
       reportSeven(app);
       expect(app.decRoom, 'Salle 8');
       expect(dj(app, 'Fama salle fergha taw ?'), AC('phrase salles · Plan B'));
-      expect([app.counts.libres, app.counts.occ], [13, 12]);
+      expect([app.counts.libres, app.counts.occ], [7, 7]);
     },
   );
 
@@ -55,7 +55,7 @@ void main() {
     expect(a.tool, 'relevé des salles · 11:30');
     expect(a.facts, [
       'Salle 7 · libre tout le mercredi · vérifiée sur place 11:30',
-      '14 libres · 11 occupées · 1 non vérifiée',
+      '8 libres · 6 occupées · 1 non vérifiée',
       'Évitée : Salle 4 · réservée à 11:50',
     ]);
     final c = (app.ai as LocalAiClient).route(
@@ -96,7 +96,7 @@ void main() {
     expect(app.sday.nextClass(app.now), isNull);
     expect(dj(app, 'Chnowa 3andi lyoum ?'), AC('phrase cours'));
     expect(dj(app, 'Fama salle fergha taw ?'), AC('phrase salles'));
-    expect(app.counts.nv, 26);
+    expect(app.counts.nv, 15);
   });
 
   test(

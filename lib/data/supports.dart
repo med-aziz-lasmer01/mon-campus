@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../logic/photo_quiz.dart';
+
 /// One course material.
 class Support {
   Support({
@@ -16,6 +18,7 @@ class Support {
     required this.at,
     this.text = '',
     this.from = 'gallery',
+    this.questions = const [],
   });
   final String id, subject, path, ext;
 
@@ -28,6 +31,9 @@ class Support {
   /// 'capture' | 'campy' | 'gallery'.
   final String from;
 
+  /// Questions proposed from this material (the « 2 min quiz »).
+  List<PhotoQuestion> questions;
+
   bool get isPdf => ext == 'pdf';
 
   Map<String, dynamic> toJson() => {
@@ -38,6 +44,8 @@ class Support {
     'at': at,
     if (text.isNotEmpty) 'text': text,
     'from': from,
+    if (questions.isNotEmpty)
+      'questions': [for (final q in questions) q.toJson()],
   };
   static Support fromJson(Map<String, dynamic> j) => Support(
     id: j['id'] as String,
@@ -47,6 +55,10 @@ class Support {
     at: j['at'] as String,
     text: j['text'] as String? ?? '',
     from: j['from'] as String? ?? 'gallery',
+    questions: [
+      for (final q in j['questions'] as List? ?? const [])
+        PhotoQuestion.fromJson(q as Map<String, dynamic>),
+    ],
   );
 }
 

@@ -37,6 +37,7 @@ import '../logic/chat_engine.dart';
 import '../logic/clock.dart';
 import '../logic/countdown.dart';
 import '../logic/data_merge.dart';
+import '../logic/day_view.dart';
 import '../logic/dayline.dart';
 import '../logic/decision.dart';
 import '../logic/profile_validator.dart';
@@ -306,45 +307,48 @@ class AppState extends ChangeNotifier {
 
   /// Pages captured on this device, all subjects.
   int get capturedPages => user.pageCounts.values.fold(0, (a, b) => a + b);
-  List<Announcement> get annsSorted => [...campus.announcements]
+  /// The announcements of this student's list, newest first.
+  List<Announcement> get annsSorted => [
+    for (final a in campus.announcements)
+      if (!user.dismissedIds.contains(a.id)) a,
+  ]
     ..sort(
       (a, b) => (b.at.day.compareTo(a.at.day) != 0
           ? b.at.day.compareTo(a.at.day)
           : b.at.min.compareTo(a.at.min)),
     );
-  bool get hasUnread =>
-      campus.announcements.any((a) => !user.readIds.contains(a.id));
+  bool get hasUnread => annsSorted.any((a) => !user.readIds.contains(a.id));
+
+  /// Removed from this phone's list only; others still see it.
+  void dismiss(String id) {
+    user.dismissedIds.add(id);
+    unawaited(user.save());
+    _render();
+  }
   DayLineModel dayLine(String? room) => dayline(sday, now, room);
 
-  /// The day the decision card is about when it is not today's now: outside
-  /// teaching hours, or on a day without classes and without a known free
-  /// room, the next day with courses. Null = now (or no course is known).
-  Day? get previewDay {
-    final d = decision;
-    if (d != null && (d.room != null || sday.classes(today).isNotEmpty)) {
-      return null;
-    }
-    final t = now, first = campus.slots.first.start;
-    return t.min < first && sday.classes(t.day).isNotEmpty
-        ? t.day
-        : sday.nextDayWithClasses(t.day);
-  }
+  // ------------------------------------------------------------ the card
+  /// What the decision card is about now (trou, class, preview, holiday).
+  DayView get view => dayView(campus, sday, now);
 
-  /// What the decision card shows: today's decision, or the one at the start
-  /// of [previewDay] (the same engines, so it matches the line of that day).
+  /// The next teaching day, when the card is a preview of it.
+  Day? get previewDay => view.kind == DayKind.preview ? view.day : null;
+
+  /// The revision decision on the card: now during a trou, or the first trou
+  /// of the next teaching day. Null otherwise: no room is proposed.
   Decision? get cardDecision {
-    final day = previewDay;
-    return day == null
-        ? decision
-        : DecisionEngine(
-            campus,
-            sday,
-            st,
-          ).decide(Wall(day, campus.slots.first.start));
+    final v = view;
+    final engine = DecisionEngine(campus, sday, st);
+    return switch (v.kind) {
+      DayKind.trou => engine.decide(now),
+      DayKind.preview when v.day != null && v.trou != null => engine.decide(
+        Wall(v.day!, v.trou!.start),
+      ),
+      _ => null,
+    };
   }
 
-  /// The line of [previewDay] (the break after the morning class, as it will
-  /// be shown that day).
+  /// The line of the previewed day.
   DayLineModel? get nextDayLine {
     final day = previewDay;
     return day == null
@@ -429,7 +433,7 @@ class AppState extends ChangeNotifier {
           ? null
           : (room: d!.avoided!.room, at: d.avoided!.at),
       surveyMin: survey?.at.min,
-      annCount: campus.announcements.length,
+      annCount: annsSorted.length,
       latestUnread: annsSorted
           .where((a) => !user.readIds.contains(a.id))
           .firstOrNull
@@ -444,7 +448,7 @@ class AppState extends ChangeNotifier {
   bool animate = true;
   bool offline = false;
   String? _selRoom;
-  String? get selRoom => _selRoom ?? decRoom ?? campus.roomIds.first;
+  String? get selRoom => _selRoom ?? decRoom ?? campus.studyRoomIds.first;
   int? renderTrailHit;
   bool slipVisible = false; // "Bouclé" slip, for this home visit only
   Set<String> unreadAtEntry = {};
@@ -661,6 +665,7 @@ class AppState extends ChangeNotifier {
     _crowdTimer?.cancel();
     _choufTimer?.cancel();
     _barkTimer?.cancel();
+    _quickTimer?.cancel();
     _toastTimer?.cancel();
     _tick?.cancel();
     sync?.dispose();
@@ -1018,7 +1023,52 @@ class AppState extends ChangeNotifier {
     showToast(Tpl.verifieeParToi(room, F.hm(now.min)));
   }
 
-  void bark() => _startQuiz(bark: true);
+  /// Seconds left of the « 2 min quiz » (null: none running).
+  int? quickLeft;
+  Timer? _quickTimer;
+
+  /// « 2 min quiz »: one question of the student's own materials, two
+  /// minutes to answer, "Juste" or "Pas tout à fait".
+  void bark() {
+    final own = <PhotoQuestion>[
+      for (final s in supports.all) ...s.questions,
+      ...chat.pageQuiz,
+    ];
+    if (own.isEmpty && quizItems.isNotEmpty) return _startQuiz(bark: true);
+    if (chat.chat != Chat.ask) chat.wa9f();
+    newConversation();
+    if (own.isEmpty) {
+      chat.say(S.quizSansSupport);
+      show(7);
+      return;
+    }
+    chat.askBegin(S.bark);
+    chat.thinking = false;
+    chat.revient = Tpl.revientLe(today.add(2));
+    // another one each time: the least recently asked comes first
+    chat.photoStart([own[_quickAsked++ % own.length]]);
+    quickLeft = 120;
+    _quickTimer?.cancel();
+    _quickTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      final left = quickLeft;
+      if (left == null || !chat.photoQuiz) {
+        quickLeft = null;
+        t.cancel();
+      } else if (screen == 7) {
+        quickLeft = left - 1;
+        if (quickLeft == 0) {
+          quickLeft = null;
+          t.cancel();
+          chat.stopPhotoQuiz();
+          chat.say(S.barkFetet);
+        }
+        _render();
+      }
+    });
+    show(7);
+  }
+
+  int _quickAsked = 0;
   void raja3ni() => _startQuiz();
   void full() => _startQuiz();
   void commencer() => _startQuiz();
@@ -1336,12 +1386,14 @@ class AppState extends ChangeNotifier {
     _render();
     final kept = await user.storeImport(doc.path, doc.ext) ?? doc.path;
     var text = '';
+    var questions = <PhotoQuestion>[];
     if (!docs.active) {
       matMsg = S.docReseau;
     } else {
       final json = await _readNotesOf(doc, kept: kept);
       final t = json['text'];
       if (json['unreadable'] != true && t is String) text = t.trim();
+      questions = readNotes(json);
       if (text.isEmpty) matMsg = _serviceNotice(json) ?? S.supportIllisible;
     }
     await supports.add(
@@ -1353,6 +1405,7 @@ class AppState extends ChangeNotifier {
         at: clock.now().toIso8601String(),
         text: text,
         from: from,
+        questions: questions,
       ),
     );
     matBusy = false;
@@ -1471,6 +1524,7 @@ class AppState extends ChangeNotifier {
             at: clock.now().toIso8601String(),
             text: t.trim(),
             from: 'campy',
+            questions: readNotes(j),
           ),
         ),
       );
@@ -1871,7 +1925,8 @@ class AppState extends ChangeNotifier {
   /// data and the student's confirmed courses / exams ("moi:") — never the
   /// name, photos, notes, profile fields or history. At most [maxFacts].
   List<Fact> get factPack {
-    final t = now, d = decision, out = <Fact>[];
+    final t = now, out = <Fact>[];
+    final d = view.kind == DayKind.trou ? decision : null;
     out.add(
       Fact(
         'cal:now',
@@ -1884,7 +1939,7 @@ class AppState extends ChangeNotifier {
         'dec:now',
         'salles',
         d?.room == null
-            ? 'Ta décision · [À CONFIRMER]'
+            ? 'Ta décision · pas de trou maintenant : aucune salle à proposer'
             : _nul(
                 'Ta décision · Va en ${d!.room} · dès ${F.hm(d.freeFrom.min)} · ${trustTxt(d.room!)}',
               ),
@@ -1944,7 +1999,7 @@ class AppState extends ChangeNotifier {
     }
     final s = st;
     final known = <String>[], unknown = <String>[];
-    for (final r in campus.roomIds) {
+    for (final r in campus.studyRoomIds) {
       (s.status(r, t) == RoomStatus.nv ? unknown : known).add(r);
     }
     for (final r in [...known, ...unknown]) {
@@ -2015,6 +2070,10 @@ class AppState extends ChangeNotifier {
     final asked = chat.photoQuiz ? chat.photo[chat.photoAt].q : null;
     chat.revient = Tpl.revientLe(today.add(2));
     final r = chat.submit(v);
+    if (quickLeft != null && !chat.photoQuiz) {
+      quickLeft = null; // answered, or another subject
+      _quickTimer?.cancel();
+    }
     switch (r) {
       case 'photo' || 'photo:ko':
         _render();
@@ -2274,7 +2333,11 @@ class AppState extends ChangeNotifier {
       return showToast(service);
     }
     final read = json['text'];
-    _countPage(m, text: read is String ? read.trim() : '');
+    _countPage(
+      m,
+      text: read is String ? read.trim() : '',
+      questions: questions,
+    );
     cap = 'shoot';
     _revising = m;
     if (chat.chat != Chat.ask) wa9f();
@@ -2288,7 +2351,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// The captured page: counted, kept on the phone and in the cloud.
-  void _countPage(String m, {String text = ''}) {
+  void _countPage(
+    String m, {
+    String text = '',
+    List<PhotoQuestion> questions = const [],
+  }) {
     user.pageCounts[m] = (user.pageCounts[m] ?? 0) + 1;
     final path = photoPath;
     if (path != null) {
@@ -2306,6 +2373,7 @@ class AppState extends ChangeNotifier {
               at: clock.now().toIso8601String(),
               text: text,
               from: 'capture',
+              questions: questions,
             ),
           ),
         );

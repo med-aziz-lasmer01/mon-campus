@@ -39,6 +39,28 @@ List<ProfileEntry> si2Week() => [
       ),
 ];
 
+/// The reference student on a day with a trou at 11:30: Wednesday 08:30 and
+/// 13:30 only, so 10:00–13:30 is free to revise.
+StudentProfile azizTrou() {
+  final week = si2Week()..removeWhere((e) => e.weekday == 3 && e.slot == 1);
+  return profileOf(
+    'Aziz',
+    'SI2-Gr1',
+    timetable: [
+      ...week,
+      const ProfileEntry(
+        weekday: 3,
+        slot: 3,
+        type: 'TD',
+        mat: 'Anglais 3',
+        room: 'Salle 1',
+        source: 'document',
+      ),
+    ],
+    exams: sitting,
+  );
+}
+
 /// The reference student, with SI2-Gr1's week and the three campus exams.
 StudentProfile azizSkipped() => StudentProfile(
   createdAt: stamp,

@@ -1,10 +1,16 @@
 // The last round: history delete, exams owned by the student, explain then
 // quiz, attachments confirmed before sending, first-launch guide.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/logic/day_view.dart';
+
 import 'package:mon_campus/data/doc_source.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/state/app_state.dart';
 
+import '../fixed_clock.dart';
 import '../fixtures/profiles.dart';
 import '../helpers.dart';
 import 'llm_test.dart' show FakeLlm, rep;
@@ -305,6 +311,103 @@ void main() {
     await app.confirmMatDelete();
     expect(app.subjects, isNot(contains(s)));
     expect(app.supports.of(s), isEmpty);
+    app.dispose();
+  });
+
+  Future<AppState> at(DateTime when) => makeApp(
+    clock: FixedClock(when),
+    profiles: MemProfiles(azizSkipped()),
+  );
+
+  test('only revision rooms: 15, never a computer room or a lab', () async {
+    final app = await at(DateTime(2026, 12, 3, 12, 0));
+    final ids = app.campus.studyRoomIds;
+    expect(ids, hasLength(15));
+    expect(ids.where((r) => r.startsWith('Info') || r.startsWith('Lab')), isEmpty);
+    expect(ids, isNot(contains('LP3')));
+    final c = app.counts;
+    expect(c.libres + c.occ + c.nv, 15);
+    expect(ids, contains(app.decRoom));
+    app.dispose();
+  });
+
+  test('a room only during a trou, between two classes', () async {
+    // Thursday: 08:30, 10:10, then 13:30 → trou 11:40–13:30
+    final trou = await at(DateTime(2026, 12, 3, 12, 0));
+    expect(trou.view.kind, DayKind.trou);
+    expect(trou.cardDecision!.room, isNotNull);
+    trou.dispose();
+    for (final when in [
+      DateTime(2026, 12, 3, 8, 45), // in class
+      DateTime(2026, 12, 3, 10, 5), // a ten-minute break
+      DateTime(2026, 12, 3, 8, 0), // before the first class
+    ]) {
+      final app = await at(when);
+      expect(app.view.kind, DayKind.day, reason: '$when');
+      expect(app.cardDecision, isNull, reason: '$when');
+      app.dispose();
+    }
+  });
+
+  test('after the last class: the next teaching day, Sunday skipped', () async {
+    final app = await at(DateTime(2026, 12, 5, 13, 30)); // Saturday
+    expect(app.view.kind, DayKind.preview);
+    expect(app.previewDay!.iso, '2026-12-07'); // Monday
+    // Monday has a trou: its decision is previewed
+    expect(app.cardDecision!.freeFrom.day.iso, '2026-12-07');
+    app.dispose();
+  });
+
+  test('holidays: no room, the reprise and the next exam', () async {
+    for (final (day, back) in [
+      (DateTime(2026, 12, 17, 11, 0), '2026-12-28'),
+      (DateTime(2027, 3, 24, 11, 0), '2027-04-05'),
+    ]) {
+      final app = await at(day);
+      expect(app.view.kind, DayKind.holiday, reason: '$day');
+      expect(app.view.day!.iso, back);
+      expect(app.cardDecision, isNull);
+      app.dispose();
+    }
+    // an online campus.json without the key keeps the bundled holidays
+    final app = await at(DateTime(2026, 12, 17, 11, 0));
+    final old = jsonDecode(
+      File('assets/data/campus.json').readAsStringSync(),
+    ) as Map<String, dynamic>..remove('holidays');
+    await app.campusRepo.applyJson(jsonEncode(old));
+    expect(app.campus.holidays, hasLength(2));
+    app.dispose();
+  });
+
+  test('"2 min quiz": one question of the own material, no score', () async {
+    final app = await makeApp(
+      docs: FakeDocs(page),
+      docSource: Three(),
+      profiles: MemProfiles(azizSkipped()),
+    );
+    app.reduceMotion = true;
+    app.openMatiere('Services des réseaux');
+    await app.addSupport('gallery');
+    expect(S.bark, '2 min quiz');
+    app.bark();
+    expect([app.screen, app.quickLeft], [7, 120]);
+    expect(app.chat.photoQuiz, isTrue);
+    app.submit('yesta3mel table');
+    expect(app.quickLeft, isNull);
+    expect(app.chat.photoQuiz, isFalse, reason: 'one question only');
+    expect(app.chat.thread.map((m) => m.custom?.dj), contains(S.juste));
+    app.dispose();
+  });
+
+  test('an announcement removed from this list stays in the campus data',
+      () async {
+    final app = await at(DateTime(2026, 12, 2, 11, 30));
+    final id = app.annsSorted.first.id;
+    app.dismiss(id);
+    expect(app.annsSorted.map((a) => a.id), isNot(contains(id)));
+    expect(app.campus.announcements.map((a) => a.id), contains(id));
+    await idle();
+    expect(app.user.dismissedIds, contains(id));
     app.dispose();
   });
 }

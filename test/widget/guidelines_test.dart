@@ -160,12 +160,6 @@ void main() {
           // no top card: an empty chat
           expect(find.text(S.capturerPage.toUpperCase()), findsNothing);
         }
-        if (n == 2) {
-          expect(
-            find.textContaining('Photographie une page pour réviser'),
-            findsOneWidget,
-          );
-        }
       }
       await finish(t, app);
     }

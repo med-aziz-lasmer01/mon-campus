@@ -4,8 +4,10 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings_fr.dart';
 import '../l10n/templates.dart';
-import '../logic/data_merge.dart' show EdtSource;
+import '../data/models.dart' show Day;
+import '../logic/day_view.dart';
 import '../logic/status.dart';
+import '../notifications/reminders.dart' show reminderTags;
 import '../state/app_state.dart';
 import '../theme/text.dart';
 import '../theme/tokens.dart';
@@ -24,24 +26,119 @@ class HomeScreen extends StatelessWidget {
   final AppState app;
   final HomeVariant v;
 
+  /// No revision room: what comes now instead.
+  List<Widget> _noRoom(DayView view) {
+    final slots = app.campus.slots;
+    final big = T.title(20, h: 1.2);
+    final small = T.mono(14, w: FontWeight.w600, h: 1.4);
+    List<Widget> firstClass(Day day) {
+      final e = app.sday.classes(day).firstOrNull;
+      return e == null
+          ? const []
+          : [
+              Text(Tpl.aVenir(e.startMin(slots), e.mat), style: big),
+              Text(
+                Tpl.salleJusqua(e.where, e.endMin(slots)),
+                style: small,
+              ),
+            ];
+    }
+
+    switch (view.kind) {
+      case DayKind.noWeek:
+        return [
+          Text(Tpl.importePourSavoir, style: big),
+          Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
+        ];
+      case DayKind.trou:
+        return [Text(Tpl.aucuneSalle, style: big)];
+      case DayKind.day:
+        final cur = app.sday.inProgress(app.now);
+        final next = app.sday.laterToday(app.now).later.firstOrNull;
+        return [
+          if (cur != null) ...[
+            Text(Tpl.enCours(cur.mat), style: big),
+            Text(
+              Tpl.salleJusqua(cur.where, cur.endMin(slots)),
+              style: small,
+            ),
+          ] else if (next != null) ...[
+            Text(Tpl.aVenir(next.startMin(slots), next.mat), style: big),
+            Text(
+              Tpl.salleJusqua(next.where, next.endMin(slots)),
+              style: small,
+            ),
+          ],
+          Text(
+            view.trou == null
+                ? S.pasDeTrou
+                : Tpl.trouPlusTard(view.trou!.start, view.trou!.end),
+            style: small,
+          ),
+        ];
+      case DayKind.preview:
+        return view.day == null
+            ? [Text(Tpl.aucuneSalle, style: big)]
+            : firstClass(view.day!);
+      case DayKind.holiday:
+        final exam = app.nearestExam;
+        return [
+          Text(Tpl.reprise(view.day!), style: big),
+          if (exam != null) ...[
+            Text(
+              [
+                exam.mat,
+                F.dayCaps(exam.date!),
+                if (exam.time != null) F.hm(exam.time!),
+                ?exam.where,
+              ].join(' · '),
+              style: small,
+            ),
+            if (exam.time != null)
+              Text(
+                Tpl.rappelsListe([
+                  for (final t in reminderTags)
+                    if (app.togOn(exam.id, t)) t,
+                ]),
+                style: small,
+              ),
+          ] else
+            ...firstClass(view.day!),
+        ];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final view = app.view;
+    final kind = view.kind;
     final day = app.previewDay; // not null: about the next teaching day
     final d = app.cardDecision;
-    final b = v == HomeVariant.planB && day == null;
+    // a room is only ever proposed for a trou (today's, or the next day's)
+    final trou = kind == DayKind.trou;
+    final b = v == HomeVariant.planB && trou;
     final room = d?.room;
     final slip = v != HomeVariant.horsLigne && app.slipVisible;
     final page = app.revPage;
     final sv = app.survey;
     final svt = sv == null ? null : F.hm(sv.at.min);
-    final source = room == null ? null : app.st.okSource(room, d!.freeFrom);
-    final verified = source == OkSource.survey;
-    final nextLine = app.nextDayLine;
-    final noEdt = app.merged.edtSource == EdtSource.none;
-    final rel =
-        room == null || app.st.okSource(room, d!.freeFrom) != OkSource.releve
+    final source = room == null || day != null
         ? null
-        : app.st.releveFor(room, d.freeFrom);
+        : app.st.okSource(room, d!.freeFrom);
+    final rel = source == OkSource.releve
+        ? app.st.releveFor(room!, d!.freeFrom)
+        : null;
+    final trust = room == null
+        ? Tpl.nvTrust
+        : day != null
+        ? Tpl.libreConnus
+        : rel != null
+        ? Tpl.releveParToi(F.hm(rel.min))
+        : (svt != null && source == OkSource.survey
+              ? Tpl.verifieeTrust(svt)
+              : source == OkSource.known
+              ? Tpl.libreConnus
+              : Tpl.libreEdt);
 
     final hero = NoteCard(
       child: Column(
@@ -54,137 +151,128 @@ class HomeScreen extends StatelessWidget {
               TrustBadge(
                 room != null ? RoomStatus.ok : RoomStatus.nv,
                 size: 18,
-                label: room == null
-                    ? Tpl.nvTrust
-                    : app.st.okSource(room, d!.freeFrom) == OkSource.releve
-                    ? Tpl.releveParToi(
-                        F.hm(app.st.releveFor(room, d.freeFrom)!.min),
-                      )
-                    : (svt != null && verified
-                          ? Tpl.verifieeTrust(svt)
-                          : source == OkSource.known
-                          ? Tpl.libreConnus
-                          : Tpl.libreEdt),
+                label: trust,
               ),
               Expanded(
-                child: Label(
-                  d == null
-                      ? Tpl.taDecisionTitre
-                      : day == null
-                      ? Tpl.taDecisionDes(F.hm(d.freeFrom.min))
-                      : Tpl.taDecisionJour(
-                          day,
-                          app.today,
-                          F.hm(d.freeFrom.min),
-                        ),
-                  ls: 12 * .04,
-                ),
+                child: Label(switch (kind) {
+                  DayKind.trou when d != null => Tpl.taDecisionDes(
+                    F.hm(d.freeFrom.min),
+                  ),
+                  DayKind.preview when day != null => Tpl.prochainJourCours(
+                    day,
+                  ),
+                  DayKind.holiday => S.vacances,
+                  _ => Tpl.taDecisionTitre,
+                }, ls: 12 * .04),
               ),
             ],
           ),
-          if (room == null) ...[
-            Text(
-              noEdt ? Tpl.importePourSavoir : Tpl.aucuneSalle,
-              style: T.title(20, h: 1.2),
-            ),
-            if (noEdt)
-              Btn(S.importerEdt, wide: true, onTap: app.setupEdt),
-          ] else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Stamp(
-              hit: true,
-              fontSize: 54,
-              padding: const EdgeInsets.all(16),
-              delay: Duration(milliseconds: b ? 300 : 0),
-              semantics: '${S.vaEn} $room',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    S.vaEn.toUpperCase(),
-                    style: T.title(20, c: K.stampWhite, ls: 20 * .08, h: .95),
-                  ),
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: PenUnderline(
-                      fontSize: 54,
-                      bottom: -.14,
-                      delay: Duration(milliseconds: b ? 670 : 370),
-                      child: Text(room.toUpperCase(), maxLines: 1),
+          if (room != null) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Stamp(
+                hit: true,
+                fontSize: 54,
+                padding: const EdgeInsets.all(16),
+                delay: Duration(milliseconds: b ? 300 : 0),
+                semantics: '${S.vaEn} $room ${S.pourReviser}',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      S.vaEn.toUpperCase(),
+                      style: T.title(20, c: K.stampWhite, ls: 20 * .08, h: .95),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: PenUnderline(
+                        fontSize: 54,
+                        bottom: -.14,
+                        delay: Duration(milliseconds: b ? 670 : 370),
+                        child: Text(room.toUpperCase(), maxLines: 1),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      S.pourReviser.toUpperCase(),
+                      style: T.title(20, c: K.stampWhite, ls: 20 * .08, h: 1),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              if (b)
-                Tx(
-                  svt != null ? Tpl.planBReleve(svt) : Tpl.planBEdt,
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
-                )
-              else if (page == null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextBtn(
-                    Tpl.photographie(app.revisionMinutes),
-                    onTap: app.cam,
-                  ),
-                )
-              else ...[
-                Tx(
-                  Tpl.why(
-                    app.revisionMinutes,
-                    page.matiere,
-                    Tpl.chap(page.chap),
-                  ),
-                  style: T.body(16, w: FontWeight.w500, h: 1.4),
-                ),
-                Tx(
-                  app.chat.trail == 'fini'
-                      ? Tpl.rate(app.chat.missed.length, page.p)
-                      : Tpl.whyQuestions(app.quizItems.length, page.p),
-                  style: T.body(14, w: FontWeight.w500, h: 1.4),
-                ),
-              ],
-              if (rel != null)
+            if (day != null)
+              Text(
+                '${Tpl.trouPlusTard(view.trou!.start, view.trou!.end)}\n$trust',
+                style: T.mono(12, w: FontWeight.w600, h: 1.4),
+              ),
+          ] else
+            ..._noRoom(view),
+          if (trou)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
                 Text(
-                  Tpl.releveParToi(F.hm(rel.min)),
+                  Tpl.trouJusqua(view.trou!.end),
                   style: T.mono(14, w: FontWeight.w600),
                 ),
-              if (d?.avoided != null)
-                Tx(
-                  Tpl.evitee(d!.avoided!.room, F.hm(d.avoided!.at)),
-                  style: T.body(14, h: 1.45, c: K.muted),
-                  bold: T.mono(14, w: FontWeight.w600, c: K.ink),
-                ),
-            ],
-          ),
-          if (d != null && day == null)
-            DayLine(app.dayLine(room))
-          else if (nextLine != null) ...[
-            Label(Tpl.ligneProchain(nextLine.preview!)),
-            DayLine(nextLine),
-          ],
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 4,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextBtn(S.bark, onTap: app.bark),
-                  // another day's room cannot be reported now
-                  if (room != null && day == null)
-                    TextBtn(S.pasLibre, onTap: b ? app.notfree2 : app.notfree),
+                if (b)
+                  Tx(
+                    svt != null ? Tpl.planBReleve(svt) : Tpl.planBEdt,
+                    style: T.body(16, w: FontWeight.w500, h: 1.4),
+                  )
+                else if (page == null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextBtn(
+                      Tpl.photographie(app.revisionMinutes),
+                      onTap: app.cam,
+                    ),
+                  )
+                else ...[
+                  Tx(
+                    Tpl.why(
+                      app.revisionMinutes,
+                      page.matiere,
+                      Tpl.chap(page.chap),
+                    ),
+                    style: T.body(16, w: FontWeight.w500, h: 1.4),
+                  ),
+                  Tx(
+                    app.chat.trail == 'fini'
+                        ? Tpl.rate(app.chat.missed.length, page.p)
+                        : Tpl.whyQuestions(app.quizItems.length, page.p),
+                    style: T.body(14, w: FontWeight.w500, h: 1.4),
+                  ),
                 ],
-              ),
+                if (rel != null)
+                  Text(
+                    Tpl.releveParToi(F.hm(rel.min)),
+                    style: T.mono(14, w: FontWeight.w600),
+                  ),
+                if (d?.avoided != null)
+                  Tx(
+                    Tpl.evitee(d!.avoided!.room, F.hm(d.avoided!.at)),
+                    style: T.body(14, h: 1.45, c: K.muted),
+                    bold: T.mono(14, w: FontWeight.w600, c: K.ink),
+                  ),
+              ],
+            ),
+          if (trou || kind == DayKind.day)
+            DayLine(app.dayLine(room))
+          else if (app.nextDayLine case final line?) ...[
+            Label(Tpl.ligneProchain(line.preview!)),
+            DayLine(line),
+          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextBtn(S.bark, onTap: app.bark),
+              if (room != null && trou)
+                TextBtn(S.pasLibre, onTap: b ? app.notfree2 : app.notfree),
             ],
           ),
         ],
@@ -323,7 +411,7 @@ class _Chips extends StatelessWidget {
       ),
       Expanded(
         child: ChipBtn(
-          text: Tpl.annoncesN(app.campus.announcements.length),
+          text: Tpl.annoncesN(app.annsSorted.length),
           padding: _pad,
           onTap: () => app.show(6),
         ),

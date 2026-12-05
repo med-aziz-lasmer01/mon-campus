@@ -194,7 +194,7 @@ class DecisionEngine {
         ? first
         : null;
     ({String room, int at, TimetableEntry entry})? avoided;
-    for (final r in campus.roomIds) {
+    for (final r in campus.studyRoomIds) {
       if (status.status(r, ff) == RoomStatus.soon) {
         final b = status.bookingNext(r, ff)!;
         avoided = (room: r, at: campus.slots[b.slot].start, entry: b);
@@ -211,7 +211,7 @@ class DecisionEngine {
   }
 
   List<String> _rank(StatusEngine st, Wall ff) {
-    final ids = campus.roomIds;
+    final ids = campus.studyRoomIds;
     final rank = campus.settings.roomRank;
     final cands = [
       for (final r in ids)

@@ -25,11 +25,15 @@ class FileCampusRepository extends CampusRepository {
   @override
   CampusData get data => _data!;
 
-  static CampusData parse(String json) {
+  static CampusData parse(String json, [Object? holidays]) {
     final j = jsonDecode(json);
     if (j is! Map<String, dynamic>) throw SchemaError('campus: objet attendu');
+    if (holidays != null) j.putIfAbsent('holidays', () => holidays);
     return CampusData.fromJson(j);
   }
+
+  /// The bundled holidays: a copy without the key keeps them.
+  Object? _holidays;
 
   Future<File?> _cacheFile() async {
     final d = await cacheDir?.call();
@@ -38,10 +42,14 @@ class FileCampusRepository extends CampusRepository {
 
   @override
   Future<void> load() async {
-    _data = parse(await _bundled());
+    final bundled = await _bundled();
+    _data = parse(bundled);
+    _holidays = (jsonDecode(bundled) as Map<String, dynamic>)['holidays'];
     try {
       final f = await _cacheFile();
-      if (f != null && await f.exists()) _data = parse(await f.readAsString());
+      if (f != null && await f.exists()) {
+        _data = parse(await f.readAsString(), _holidays);
+      }
     } catch (e) {
       debugPrint('campus cache ignoré: $e');
     }
@@ -49,7 +57,7 @@ class FileCampusRepository extends CampusRepository {
 
   @override
   Future<void> applyJson(String json) async {
-    final d = parse(json); // throws → last valid copy kept
+    final d = parse(json, _holidays); // throws → last valid copy kept
     _data = d;
     final f = await _cacheFile();
     await f?.writeAsString(json);

@@ -50,6 +50,9 @@ abstract class UserRepository {
   set notif(bool v);
   Set<String> get readIds;
 
+  /// Announcements this student removed from their own list.
+  Set<String> get dismissedIds;
+
   /// Announcement ids already seen (notified or present at first launch).
   Set<String> get notifiedIds;
 

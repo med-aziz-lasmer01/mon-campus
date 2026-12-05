@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/l10n/strings_fr.dart';
 import '../fixtures/profiles.dart';
 import '../helpers.dart';
 import 'package:mon_campus/ai/ai_client.dart';
@@ -31,7 +32,7 @@ void main() {
     expect(app.merged.edtSource, EdtSource.profile);
     expect(app.sp!.timetable.every((e) => e.source == 'imported'), isTrue);
     final c = app.counts;
-    expect([c.libres, c.occ, c.nv], [14, 11, 1]);
+    expect([c.libres, c.occ, c.nv], [8, 6, 1]);
     final d = app.decision!;
     expect(d.room, 'Salle 7');
     expect(F.hm(d.freeFrom.min), '11:40');
@@ -75,7 +76,7 @@ void main() {
 
     reportSeven(app);
     expect(app.decRoom, 'Salle 8');
-    expect([app.counts.libres, app.counts.occ], [13, 12]);
+    expect([app.counts.libres, app.counts.occ], [7, 7]);
     expect(
       ask(app, 'Fama salle fergha taw ?').dj,
       AC('phrase salles · Plan B'),
@@ -137,7 +138,8 @@ void main() {
     expect(app.merged.edtSource, EdtSource.none);
     expect(ask(app, 'Chnowa 3andi lyoum ?').dj, AC('phrase cours'));
     app.bark();
-    expect(app.screen, 8, reason: 'no revision page: Capture, not a quiz');
+    expect(app.screen, 7, reason: 'no material: Campy says what to add');
+    expect(app.chat.thread.last.custom!.dj, S.quizSansSupport);
     app.dispose();
   });
 
@@ -176,7 +178,7 @@ void main() {
       expect(app.st.occByUser('Salle 2', app.now), isTrue);
       expect(app.trustTxt('Salle 2'), Tpl.occUser);
       final c = app.counts;
-      expect([c.libres, c.occ, c.nv], [13, 12, 1]);
+      expect([c.libres, c.occ, c.nv], [7, 7, 1]);
       expect(app.st.okSource('Salle 5', app.now), isNull);
       // the student's own Wednesday: freeFrom = end of the class in progress
       expect(F.hm(app.decision!.freeFrom.min), '11:40');

@@ -27,7 +27,7 @@ class LocalUserRepository extends UserRepository {
   final List<Attempt> _attempts = [];
   final Map<String, Map<String, bool>> _toggles = {};
   bool _notif = true;
-  final Set<String> _read = {}, _notified = {};
+  final Set<String> _read = {}, _notified = {}, _dismissed = {};
   final Map<String, int> _counts = {};
   final Map<String, List<String?>> _lu = {};
 
@@ -49,6 +49,8 @@ class LocalUserRepository extends UserRepository {
   set notif(bool v) => _notif = v;
   @override
   Set<String> get readIds => _read;
+  @override
+  Set<String> get dismissedIds => _dismissed;
   @override
   Set<String> get notifiedIds => _notified;
   @override
@@ -97,6 +99,7 @@ class LocalUserRepository extends UserRepository {
       _notif = s['notif'] as bool;
       _read.addAll((s['read'] as List).cast<String>());
       _notified.addAll((s['notified'] as List).cast<String>());
+      _dismissed.addAll((s['dismissed'] as List? ?? const []).cast<String>());
       ((s['captured'] as Map<String, dynamic>?) ?? const {}).forEach(
         (k, v) => _counts[k] = v as int,
       );
@@ -122,6 +125,7 @@ class LocalUserRepository extends UserRepository {
         'notif': _notif,
         'read': _read.toList(),
         'notified': _notified.toList(),
+        'dismissed': _dismissed.toList(),
         'captured': _counts,
         'lu': _lu,
       }),

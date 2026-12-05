@@ -33,7 +33,7 @@ void main() {
       expect(app.trustTxt('Salle 7'), 'relevé par toi · 10:00');
       // never extended beyond the current slot
       expect(F.hm(app.st.freeUntil('Salle 7', app.now)!), '10:00');
-      expect([app.counts.libres, app.counts.nv], [25, 0]);
+      expect([app.counts.libres, app.counts.nv], [14, 0]);
       // Campy uses the same StatusEngine
       final a = (app.ai as LocalAiClient).route(
         'wyn n3adi taw',
@@ -81,7 +81,7 @@ void main() {
     expect(app.st.releveConflict('Salle 1', app.now), isTrue);
     expect(app.st.releveConflict('Salle 2', app.now), isTrue);
     final c = app.counts;
-    expect([c.libres, c.occ, c.nv], [14, 11, 1]);
+    expect([c.libres, c.occ, c.nv], [8, 6, 1]);
     app.dispose();
   });
 
@@ -90,7 +90,7 @@ void main() {
     app.releve('Salle 5', true); // unverified in the survey
     expect(app.st.okSource('Salle 5', app.now), OkSource.releve);
     expect(app.decRoom, 'Salle 7');
-    expect(app.counts.libres, 15);
+    expect(app.counts.libres, 9);
     app.dispose();
   });
 

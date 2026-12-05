@@ -28,7 +28,14 @@ abstract final class S {
   static const boucleTxt = 'Photo → quiz → Ekteb';
   static const ok = 'OK';
   static const vaEn = 'Va en';
-  static const bark = '2 min bark';
+  static const bark = '2 min quiz';
+  static const quizSansSupport =
+      'Pour un quiz, ajoute un support dans Matières ou envoie une page avec « + ».';
+  static const pourReviser = 'pour réviser';
+  static const vacances = 'Vacances';
+  static const pasDeTrou =
+      'Pas de trou aujourd’hui : pas de décision de révision.';
+  static const aucuneAnnonce = 'Aucune annonce';
   static const pasLibre = 'Pas libre ?';
   static const taDecision = 'Ta décision';
   static const voiciSalles = 'Voici toutes les salles relevées.';

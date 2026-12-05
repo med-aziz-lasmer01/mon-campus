@@ -207,6 +207,8 @@ class InfosScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (anns.isEmpty)
+            Text(S.aucuneAnnonce, style: T.body(16, w: FontWeight.w600)),
           for (final a in anns)
             NoteCard(
               bw: 1.5,
@@ -236,6 +238,16 @@ class InfosScreen extends StatelessWidget {
                           Tpl.annTag(a.kind, a.at.day, a.at.min),
                           style: T.mono(12, w: FontWeight.w600, ls: .48),
                         ),
+                      ),
+                      Press(
+                        key: ValueKey('dismiss-${a.id}'),
+                        onTap: () => app.dismiss(a.id),
+                        label: '${S.supprimer} ${a.title}',
+                        excludeSemantics: true,
+                        color: null,
+                        noBorder: true,
+                        shadow: 0,
+                        child: Text('✕', style: T.title(18, h: 1)),
                       ),
                     ],
                   ),

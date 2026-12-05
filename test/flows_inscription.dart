@@ -80,9 +80,13 @@ Future<AppState> runInscription(
   // 2 · The decision card
   expect(app.screen, 2);
   expect(find.text('Bonjour, Aziz.'), findsOneWidget);
-  expect(find.text(S.vaEn.toUpperCase()), findsOneWidget);
-  expect(find.text('SALLE 7'), findsOneWidget);
-  expect(find.textContaining('DÈS 11:40'), findsOneWidget);
+  // 11:30 is in class with nothing after it: no revision room is proposed
+  expect(find.text(S.vaEn.toUpperCase()), findsNothing);
+  expect(
+    find.text(Tpl.enCours('Ingénierie des bases de données')),
+    findsOneWidget,
+  );
+  expect(find.text(S.pasDeTrou), findsOneWidget);
 
   // 3 · Campy · "Chnowa 3andi lyoum ?" → the imported Wednesday courses
   await t.tap(inNav(S.navCampy));
@@ -157,10 +161,11 @@ Future<void> runFastPath(WidgetTester t, AppState app, String groupe) async {
   expect(app.profiles.onboarded, isTrue);
   expect(app.sp!.groupe, groupe);
 
-  // a free room: already on the decision card (0 taps)
+  // no timetable imported: no revision decision, the card says what to do
   final room = app.decRoom!;
-  expect(find.text(S.vaEn.toUpperCase()), findsOneWidget);
-  expect(find.text(room.toUpperCase()), findsOneWidget);
+  expect(find.text(S.vaEn.toUpperCase()), findsNothing);
+  expect(find.text(Tpl.importePourSavoir), findsOneWidget);
+  // a free room is in the Salles grid
   expect(app.st.status(room, app.decision!.freeFrom), RoomStatus.ok);
   // and from the Salles grid: 1 tap on the nav, 1 on the tile
   var roomTaps = 0;
