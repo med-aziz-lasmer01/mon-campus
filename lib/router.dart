@@ -60,7 +60,14 @@ class ScreenRouter extends StatelessWidget {
         ),
       );
     }
-    if (!app.ready) return const ColoredBox(color: K.paper);
+    // never a blank page: the splash while the data loads
+    if (!app.ready) {
+      return Motion(
+        play: false,
+        reduce: false,
+        child: SplashPage(onStart: app.requestStart),
+      );
+    }
     return PopScope(
       canPop: app.screen == 1 || const {2, 3, 9}.contains(app.screen),
       // (the staff dashboard leaves the app from its first page)

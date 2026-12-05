@@ -607,6 +607,12 @@ class AppState extends ChangeNotifier {
   Timer? _choufTimer, _barkTimer, _toastTimer, _tick;
   int _lastMin = -1;
 
+  /// "C'est parti" tapped while loading: done as soon as the app is ready.
+  bool startWanted = false;
+  bool _guidePending = false;
+
+  void requestStart() => startWanted = true;
+
   Future<void> init() async {
     try {
       await campusRepo.load();
@@ -640,19 +646,15 @@ class AppState extends ChangeNotifier {
         screen = 10;
       }
     }
-    // with the cloud: signed in once, kept across launches
+    // with the cloud: every launch opens on the splash; "C'est parti" then
+    // goes on with the session kept on the phone
     if (account != null) {
       staffRole = prefs.getString(roleKey);
-      if (accountEmail == null) {
-        screen = 1;
-        ob = null;
-      } else if (staff) {
-        admin.resume(staffRole!);
-        screen = 13;
-      } else if (!profiles.onboarded) {
-        auth = AuthDraft(create: false, profileOnly: true);
-        screen = 14;
-      }
+      _guidePending = prefs.getBool(guidePendingKey) ?? false;
+      screen = 1;
+      ob = null;
+      animate = false; // the splash is already on screen
+      if (accountEmail != null && staff) admin.resume(staffRole!);
     }
     final lost = await _resumeCapture();
     ready = true;
@@ -665,6 +667,7 @@ class AppState extends ChangeNotifier {
       }
     });
     notifyListeners();
+    if (startWanted && screen == 1) startOnboarding();
     if (lost != null) unawaited(_readPhoto(lost));
     unawaited(_afterLoad());
     unawaited(_resumePick());

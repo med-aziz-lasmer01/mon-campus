@@ -29,6 +29,9 @@ import 'notifications/reminders.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // the splash page at once; a tap on it is kept until the app is ready
+  var startAsked = false;
+  runApp(StartupSplash(onStart: () => startAsked = true));
   // Cloud copy only when built with --dart-define-from-file=supabase.env.json
   CloudRepository cloud = const NoCloud();
   LlmClient llm = const NoLlm();
@@ -83,6 +86,7 @@ Future<void> main() async {
   final user = LocalUserRepository();
   runApp(
     App(
+      startAsked: () => startAsked,
       campus: campus,
       user: user,
       profiles: LocalProfileRepository(),

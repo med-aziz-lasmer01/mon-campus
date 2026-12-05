@@ -112,7 +112,9 @@ void main() {
     final profiles = app.profiles;
     app.dispose();
     final again = await makeApp(cloud: cloud, profiles: profiles);
-    expect(again.screen, anyOf(2, 3, 9));
+    expect(again.screen, 1, reason: 'the splash first');
+    again.startOnboarding();
+    expect(again.screen, anyOf(2, 3, 9), reason: 'straight to Accueil');
     await again.signOut();
     expect([again.screen, again.sp, again.accountEmail], [1, null, null]);
     again.dispose();
@@ -138,6 +140,8 @@ void main() {
       profiles: MemProfiles(),
       prefs: {roleKey: 'admin'}, // kept on the phone
     );
+    expect(again.screen, 1);
+    again.startOnboarding();
     expect([again.screen, again.staff], [13, true]);
     again.dispose();
   });

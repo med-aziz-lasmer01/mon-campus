@@ -69,10 +69,8 @@ flutter:
 flutter_native_splash:
   color: "#F4EFE6"
   image: assets/splash/splash.png
-  branding: assets/splash/branding.png
   android_12:
     color: "#F4EFE6"
     image: assets/splash/splash_a12.png
-    branding: assets/splash/branding.png
   ios: false
   web: false

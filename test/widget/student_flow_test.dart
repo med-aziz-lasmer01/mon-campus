@@ -2,6 +2,7 @@
 // import or type.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mon_campus/app.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
 import 'package:mon_campus/state/app_state.dart';
 
@@ -50,5 +51,36 @@ void main() {
     await settle(t);
     expect(app.ob!.step, 4);
     await finish(t, app);
+  });
+
+  testWidgets('every launch: the splash first, then straight to Accueil', (
+    t,
+  ) async {
+    final cloud = AccountCloud()
+      ..up = true
+      ..mail = 'gg@exemple.test';
+    final app = await pumpApp(
+      t,
+      cloud: cloud,
+      profiles: MemProfiles(profileOf('Gg', 'SI2-Gr1')),
+    );
+    await settle(t);
+    expect(app.screen, 1);
+    expect(find.text(S.cestParti.toUpperCase()), findsOneWidget);
+    expect(find.textContaining('Tfakker'), findsNothing);
+    await t.tap(find.text(S.cestParti.toUpperCase()));
+    await settle(t);
+    expect(app.screen, anyOf(2, 3, 9));
+    expect(find.text('Bonjour, Gg.'), findsOneWidget);
+    await finish(t, app);
+  });
+
+  testWidgets('the startup splash needs no data', (t) async {
+    var taps = 0;
+    await t.pumpWidget(StartupSplash(onStart: () => taps++));
+    expect(find.text(S.cestParti.toUpperCase()), findsOneWidget);
+    expect(find.text(S.foot), findsOneWidget);
+    await t.tap(find.text(S.cestParti.toUpperCase()));
+    expect(taps, 1);
   });
 }

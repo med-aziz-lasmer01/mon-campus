@@ -236,7 +236,10 @@ extension Onboarding on AppState {
     if (account != null && staff) return show(13);
     // a signed-in student with no profile: the name and the class only
     if (account != null) {
-      if (sp != null) return goTo('now');
+      if (sp != null) {
+        // closed in the middle of the first guide: it is still due
+        return _guidePending && !guideSeen ? show(11) : goTo('now');
+      }
       auth = AuthDraft(create: false, profileOnly: true);
       return show(14);
     }

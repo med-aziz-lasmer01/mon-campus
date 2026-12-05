@@ -17,6 +17,8 @@ import 'logic/clock.dart';
 import 'notifications/push.dart';
 import 'notifications/reminders.dart';
 import 'router.dart';
+import 'screens/accueil.dart';
+import 'widgets/motion.dart';
 import 'state/app_state.dart';
 import 'theme/text.dart';
 import 'theme/tokens.dart';
@@ -41,7 +43,11 @@ class App extends StatefulWidget {
     this.docSource,
     this.adminRepo = const NoAdmin(),
     this.push = const NoPush(),
+    this.startAsked,
   });
+
+  /// "C'est parti" was tapped before the app was built.
+  final bool Function()? startAsked;
   final AdminRepo adminRepo;
   final Push push;
   final CloudRepository cloud;
@@ -78,21 +84,23 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   late final AppState app =
       widget.state ??
       (AppState(
-        campusRepo: widget.campus,
-        user: widget.user,
-        profiles: widget.profiles,
-        ai: widget.ai,
-        clock: widget.clock,
-        reminders: widget.reminders,
-        sync: widget.sync,
-        photos: widget.photos,
-        cloud: widget.cloud,
-        llm: widget.llm,
-        docs: widget.docs,
-        docSource: widget.docSource,
-        adminRepo: widget.adminRepo,
-        push: widget.push,
-      )..init());
+          campusRepo: widget.campus,
+          user: widget.user,
+          profiles: widget.profiles,
+          ai: widget.ai,
+          clock: widget.clock,
+          reminders: widget.reminders,
+          sync: widget.sync,
+          photos: widget.photos,
+          cloud: widget.cloud,
+          llm: widget.llm,
+          docs: widget.docs,
+          docSource: widget.docSource,
+          adminRepo: widget.adminRepo,
+          push: widget.push,
+        )
+        ..startWanted = (widget.startAsked?.call() ?? false)
+        ..init());
 
   @override
   void dispose() {
@@ -111,44 +119,56 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     ),
     child: ChangeNotifierProvider.value(
       value: app,
-      child: MaterialApp(
-        title: 'MON CAMPUS',
-        debugShowCheckedModeBanner: false,
-        color: K.paper,
-        // French dates in the exam date picker; no other Material UI is shown
-        locale: const Locale('fr'),
-        supportedLocales: const [Locale('fr')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          useMaterial3: true,
-          fontFamily: 'Inter',
-          scaffoldBackgroundColor: K.paper,
-          canvasColor: K.paper,
-          colorScheme: const ColorScheme.light(
-            primary: K.ink,
-            onPrimary: K.paper,
-            secondary: K.green,
-            onSecondary: K.white,
-            surface: K.paper,
-            onSurface: K.ink,
-            error: K.red,
-          ),
-          textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: K.ink,
-            selectionColor: K.amberHl,
-            selectionHandleColor: K.ink,
-          ),
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: const Color(0x00000000),
-        ),
-        home: Material(
-          type: MaterialType.transparency,
-          child: DefaultTextStyle(
-            style: T.body(16),
-            child: const ColoredBox(color: K.paper, child: ScreenRouter()),
-          ),
-        ),
-      ),
+      child: _material(const ScreenRouter()),
     ),
   );
 }
+
+/// The splash drawn at once, while the services still start.
+class StartupSplash extends StatelessWidget {
+  const StartupSplash({super.key, required this.onStart});
+  final VoidCallback onStart;
+  @override
+  Widget build(BuildContext context) => _material(
+    Motion(play: false, reduce: false, child: SplashPage(onStart: onStart)),
+  );
+}
+
+Widget _material(Widget screen) => MaterialApp(
+  title: 'MON CAMPUS',
+  debugShowCheckedModeBanner: false,
+  color: K.paper,
+  // French dates in the exam date picker; no other Material UI is shown
+  locale: const Locale('fr'),
+  supportedLocales: const [Locale('fr')],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  theme: ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Inter',
+    scaffoldBackgroundColor: K.paper,
+    canvasColor: K.paper,
+    colorScheme: const ColorScheme.light(
+      primary: K.ink,
+      onPrimary: K.paper,
+      secondary: K.green,
+      onSecondary: K.white,
+      surface: K.paper,
+      onSurface: K.ink,
+      error: K.red,
+    ),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: K.ink,
+      selectionColor: K.amberHl,
+      selectionHandleColor: K.ink,
+    ),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: const Color(0x00000000),
+  ),
+  home: Material(
+    type: MaterialType.transparency,
+    child: DefaultTextStyle(
+      style: T.body(16),
+      child: ColoredBox(color: K.paper, child: screen),
+    ),
+  ),
+);

@@ -271,7 +271,6 @@ abstract final class S {
   static const photoPerdue = 'Photo perdue — reprends la photo';
 
   // Splash / store only
-  static const splash = 'Tfakker bel Derja. Ekteb bel français.';
 
   // Inscription
   static const obTrail = ['Toi', 'Cours', 'Examens', "C'est noté"];
