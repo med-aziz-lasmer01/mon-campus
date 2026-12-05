@@ -342,6 +342,8 @@ abstract final class Tpl {
       [p, g].where((x) => x.isNotEmpty).join(' · ');
   static String groupeDetecte(String g) =>
       'Groupe détecté dans le document : $g';
+  static String edtPublie(String groupe, int n) =>
+      'L’emploi de $groupe est déjà publié : $n cours. Ajoute seulement ce qui manque.';
   static String resumeN(int n, int m) =>
       '$n cours · $m examen${m > 1 ? 's' : ''}';
   static String champs(int k) =>

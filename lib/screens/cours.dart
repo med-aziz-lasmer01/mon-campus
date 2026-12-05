@@ -36,7 +36,12 @@ class CoursScreen extends StatelessWidget {
     final complete = app.sday.complete(day);
     final cur = app.sday.inProgress(now);
     final later = app.sday.laterToday(now);
-    final next = app.sday.nextClass(now);
+    // a published week answers beyond the days proven complete
+    final next =
+        app.sday.nextClass(now) ??
+        (app.merged.edtSource == EdtSource.verified
+            ? app.nextListedClass
+            : null);
 
     return Scr(
       nav: Nav(app, '4'),

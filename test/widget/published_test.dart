@@ -2,7 +2,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_campus/l10n/strings_fr.dart';
+import 'package:mon_campus/state/app_state.dart';
 
+import '../fixed_clock.dart';
 import '../fixtures/profiles.dart';
 import 'harness.dart';
 
@@ -36,6 +38,38 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('the inscription says the week is published and counts it', (
+    t,
+  ) async {
+    final app = await pumpApp(t, profiles: MemProfiles());
+    app.startOnboarding();
+    app.obGroupe('SI2-Gr1');
+    app.obGoto(2);
+    await settle(t);
+    expect(find.textContaining('SI2-Gr1 est déjà publié'), findsOneWidget);
+    app.obGoto(4);
+    await settle(t);
+    expect(find.textContaining('0 cours'), findsNothing);
+    await finish(t, app);
+  });
+
+  testWidgets('Cours names the next class of a published week', (t) async {
+    // Saturday afternoon: the next one is on Monday
+    final app = await pumpApp(
+      t,
+      clock: FixedClock(DateTime(2026, 12, 5, 16, 0)),
+      profiles: MemProfiles(profileOf('Sana', 'SI2-Gr1')),
+    );
+    app.show(4);
+    await settle(t);
+    expect(app.nextListedClass!.day, app.today.add(2));
+    expect(
+      find.textContaining('emploi du temps]', findRichText: true),
+      findsNothing,
+    );
+    await finish(t, app);
+  });
 
   testWidgets('a new student of a group: timetable, next class, categories', (
     t,

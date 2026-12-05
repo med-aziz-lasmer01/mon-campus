@@ -48,8 +48,21 @@ List<Widget> _rows(AppState app, int day, int i, bool editing) {
 List<Widget> stepCours(AppState app) {
   final o = app.ob!;
   final slots = app.campus.slots;
+  // the class's published week is already theirs: say so
+  final published = {
+    for (final e in app.campus.timetable)
+      if (e.group == app.draftGroup) (e.weekday, e.startMin(slots)),
+  }.length;
   return [
     const H1(S.edtTitre),
+    if (published > 0)
+      NoteCard(
+        shadow: false,
+        child: Text(
+          Tpl.edtPublie(app.draftGroup, published),
+          style: T.body(14, w: FontWeight.w600, h: 1.4),
+        ),
+      ),
     DocImportBar(app),
     const Label(S.saisirMain),
     Seg(

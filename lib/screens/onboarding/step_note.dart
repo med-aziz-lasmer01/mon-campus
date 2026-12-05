@@ -49,7 +49,17 @@ List<Widget> _summary(AppState app) {
       spacing: 8,
       children: [
         if (id.isNotEmpty) Text(id, style: line),
-        Text(Tpl.resumeN(d.timetable.length, mg.exams.length), style: line),
+        // the published week of the class counts, one course per time
+        Text(
+          Tpl.resumeN(
+            {
+              for (final e in mg.own)
+                (e.weekday, e.startMin(app.campus.slots)),
+            }.length,
+            mg.exams.length,
+          ),
+          style: line,
+        ),
         Text(Tpl.champs(mg.filled), style: line),
       ],
     ),
