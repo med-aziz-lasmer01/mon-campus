@@ -12,7 +12,6 @@ import '../state/app_state.dart';
 import '../theme/text.dart';
 import '../theme/tokens.dart';
 import '../widgets/basics.dart';
-import '../widgets/campy_bits.dart' show AppLogo;
 import '../widgets/chrome.dart';
 import '../widgets/dayline.dart';
 import '../widgets/motion.dart';
@@ -344,23 +343,9 @@ class HomeScreen extends StatelessWidget {
             ),
           // the header keeps its 48px, so nothing below it moves
           SizedBox(
-            height: 64,
+            height: 48,
             child: TopH(
-              left: Row(
-                spacing: 12,
-                children: [
-                  const AppLogo(size: 64),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: H1(
-                        Tpl.salut(app.profile.name, app.now.min >= 12 * 60),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              left: H1(Tpl.salut(app.profile.name, app.now.min >= 12 * 60)),
               right: _UserIcon(app),
             ),
           ),
