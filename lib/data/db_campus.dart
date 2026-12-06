@@ -16,6 +16,23 @@ typedef DbRows = ({
 
 String _hm(Object t) => '$t'.substring(0, 5);
 
+final _time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$');
+final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+final _zone = RegExp(r'(?:Z|[+-]\d{2}:\d{2})$');
+
+bool _text(Object? value) => value is String && value.trim().isNotEmpty;
+bool _optionalText(Object? value) => value == null || value is String;
+bool _optionalBool(Object? value) => value == null || value is bool;
+bool _validTime(Object? value) => value is String && _time.hasMatch(value);
+bool _validDate(Object? value) =>
+    value is String &&
+    _date.hasMatch(value) &&
+    DateTime.tryParse(value)?.toIso8601String().startsWith(value) == true;
+bool _validInstant(Object? value) =>
+    value is String &&
+    _zone.hasMatch(value) &&
+    DateTime.tryParse(value) != null;
+
 /// A server time as Tunis wall time.
 String _tunis(Object iso) {
   final d = DateTime.parse('$iso').toUtc().add(const Duration(hours: 1));
@@ -45,12 +62,22 @@ String campusFromDb(String base, DbRows db) {
     return i < 0 ? order.length : i;
   }
 
-  final salles = [...db.salles]
-    ..sort((a, b) {
-      final c = at(a['id']).compareTo(at(b['id']));
-      return c != 0 ? c : '${a['id']}'.compareTo('${b['id']}');
-    });
-  final rooms = {for (final r in salles) '${r['id']}'};
+  final salles = <Map<String, dynamic>>[];
+  final roomIds = <String>{};
+  for (final r in db.salles) {
+    final id = r['id'];
+    if (_text(id) &&
+        _optionalText(r['type']) &&
+        _optionalBool(r['revision']) &&
+        roomIds.add(id as String)) {
+      salles.add(r);
+    }
+  }
+  salles.sort((a, b) {
+    final c = at(a['id']).compareTo(at(b['id']));
+    return c != 0 ? c : '${a['id']}'.compareTo('${b['id']}');
+  });
+  final rooms = roomIds;
   j['rooms'] = [
     for (final r in salles)
       {
@@ -65,7 +92,10 @@ String campusFromDb(String base, DbRows db) {
       if (rooms.contains(r)) r,
   ];
 
-  final groups = [for (final g in db.groupes) '${g['id']}']..sort();
+  final groups = [
+    for (final g in db.groupes)
+      if (_text(g['id'])) g['id'] as String,
+  ]..sort();
   j['groups'] = groups;
   (j['groupDaysComplete'] as Map?)?.removeWhere((g, _) => !groups.contains(g));
 
@@ -95,7 +125,18 @@ String campusFromDb(String base, DbRows db) {
   };
   final sessions = [
     for (final s in db.seances)
-      if (groups.contains(s['groupe_id']) && (s['jour'] as int) <= 6) s,
+      if (groups.contains(s['groupe_id']) &&
+          s['jour'] is int &&
+          (s['jour'] as int) >= 1 &&
+          (s['jour'] as int) <= 6 &&
+          _validTime(s['debut']) &&
+          _validTime(s['fin']) &&
+          _text(s['matiere']) &&
+          _optionalText(s['matiere_court']) &&
+          _optionalText(s['salle_id']) &&
+          _optionalText(s['type']) &&
+          _optionalText(s['statut']))
+        s,
   ];
   j['timetable'] = [
     for (final s in sessions)
@@ -109,7 +150,15 @@ String campusFromDb(String base, DbRows db) {
 
   j['exams'] = [
     for (final e in db.examens)
-      if (e['statut'] != 'annule' && groups.contains(e['groupe_id']))
+      if (e['statut'] != 'annule' &&
+          groups.contains(e['groupe_id']) &&
+          (e['ref'] == null ? _text(e['id']) : _text(e['ref'])) &&
+          _text(e['matiere']) &&
+          _optionalText(e['matiere_court']) &&
+          (e['date'] == null || _validDate(e['date'])) &&
+          (e['debut'] == null || _validTime(e['debut'])) &&
+          _optionalText(e['salle_id']) &&
+          _optionalText(e['statut']))
         {
           'id': e['ref'] ?? e['id'],
           'mat': e['matiere'],
@@ -122,21 +171,31 @@ String campusFromDb(String base, DbRows db) {
         },
   ];
 
-  final anns = [...db.annonces]
-    ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+  final anns = [
+    for (final a in db.annonces)
+      if ((a['ref'] == null ? _text(a['id']) : _text(a['ref'])) &&
+          _text(a['titre']) &&
+          _text(a['categorie']) &&
+          _validInstant(a['date']) &&
+          _optionalText(a['cible']) &&
+          (a['cible'] == null || groups.contains(a['cible'])) &&
+          _optionalText(a['source_url']) &&
+          _optionalText(a['date_limite']) &&
+          _optionalText(a['texte']))
+        a,
+  ]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
   j['announcements'] = [
     for (final a in anns)
-      if (a['cible'] == null || groups.contains(a['cible']))
-        {
-          'id': a['ref'] ?? a['id'],
-          'kind': a['categorie'],
-          'at': _tunis(a['date']),
-          'title': a['titre'],
-          'body': a['texte'],
-          'cible': a['cible'],
-          if (a['source_url'] != null) 'url': a['source_url'],
-          if (a['date_limite'] != null) 'deadline': a['date_limite'],
-        },
+      {
+        'id': a['ref'] ?? a['id'],
+        'kind': a['categorie'],
+        'at': _tunis(a['date'] as String),
+        'title': a['titre'],
+        'body': a['texte'],
+        'cible': a['cible'],
+        if (a['source_url'] != null) 'url': a['source_url'],
+        if (a['date_limite'] != null) 'deadline': a['date_limite'],
+      },
   ];
   return jsonEncode(j);
 }

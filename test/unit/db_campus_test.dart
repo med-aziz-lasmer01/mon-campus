@@ -110,11 +110,47 @@ void main() {
     expect(c.slots, isNotEmpty);
   });
 
+  test('bad database rows are skipped without discarding valid rows', () {
+    final input = rows();
+    final c = parse(
+      campusFromDb(base, (
+        groupes: [
+          ...input.groupes,
+          {'id': null},
+        ],
+        salles: [
+          ...input.salles,
+          {'id': null},
+        ],
+        seances: [
+          ...input.seances,
+          {'groupe_id': 'SI3', 'jour': '3'},
+        ],
+        examens: [
+          ...input.examens,
+          {'groupe_id': 'SI3', 'date': 'bad'},
+        ],
+        annonces: [
+          ...input.annonces,
+          {'titre': 'Annonce invalide'},
+        ],
+      )),
+    );
+    expect(c.groups, ['SI2-Gr1', 'SI3']);
+    expect(c.roomIds, contains('Salle Z'));
+    expect(c.timetable, hasLength(1));
+    expect(c.exams, hasLength(1));
+    expect(c.announcements, hasLength(1));
+  });
+
   test('the app runs on a wiped database', () async {
     final app = await makeApp(
       profiles: MemProfiles(profileOf('Gg', 'SI2-Gr1')),
       campusJson: () async => campusFromDb(base, noRows),
     );
+    expect(app.initError, isNull);
+    expect(app.campus.rooms, isEmpty);
+    expect(app.campus.exams, isEmpty);
     for (final n in [2, 4, 5, 6, 7]) {
       app.show(n);
     }
