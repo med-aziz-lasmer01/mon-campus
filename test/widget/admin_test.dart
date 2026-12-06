@@ -9,6 +9,9 @@ import 'package:mon_campus/l10n/strings_fr.dart';
 import 'harness.dart';
 
 class FakeAdmin implements AdminRepo {
+  @override
+  Future<void> deleteAll(String table) async {}
+
   FakeAdmin(this.role);
   String role;
   @override

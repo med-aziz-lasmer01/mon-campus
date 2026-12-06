@@ -61,7 +61,6 @@ class CoursScreen extends StatelessWidget {
               spacing: 8,
               children: [
                 _Pill(S.matieres, onTap: app.openMatieres),
-                _Pill(S.modifier, label: S.mesDonnees, onTap: app.mesDonnees),
               ],
             ),
           ),
@@ -263,14 +262,13 @@ class _SlotBox extends StatelessWidget {
 /// A pill link: paper, ink text, 2 px ink outline. Flat: no rotation, no
 /// shadow, no fill. The tap area is at least 48 px high.
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, {required this.onTap, this.label});
+  const _Pill(this.text, {required this.onTap});
   final String text;
-  final String? label;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Press(
     onTap: onTap,
-    label: label ?? text,
+    label: text,
     excludeSemantics: true,
     color: null,
     noBorder: true,

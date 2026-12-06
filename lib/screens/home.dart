@@ -344,7 +344,10 @@ class HomeScreen extends StatelessWidget {
           // the header keeps its 48px, so nothing below it moves
           SizedBox(
             height: 48,
-            child: TopH(left: H1(Tpl.bonjour(app.profile.name))),
+            child: TopH(
+              left: Text('MON CAMPUS', style: T.label()),
+              right: _UserIcon(app),
+            ),
           ),
           flipped,
           _NextClass(app),
@@ -353,6 +356,126 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The profile: an outline user icon; a tap opens the panel (greeting,
+/// class, options); a tap outside closes it.
+class _UserIcon extends StatelessWidget {
+  const _UserIcon(this.app);
+  final AppState app;
+
+  void _open(BuildContext context) {
+    final p = app.profile;
+    final role = app.staffRole == 'admin'
+        ? 'Admin'
+        : app.staffRole == 'club'
+        ? 'Club'
+        : 'Étudiant';
+    final soir = app.now.min >= 12 * 60;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Fermer',
+      barrierColor: const Color(0x00000000),
+      pageBuilder: (ctx, _, _) {
+        void go(VoidCallback f) {
+          Navigator.of(ctx).pop();
+          f();
+        }
+
+        Widget row(String t, VoidCallback f) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => go(f),
+          child: Container(
+            height: 48,
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: K.inkA(.2))),
+            ),
+            child: Text(t, style: T.body(16, w: FontWeight.w600)),
+          ),
+        );
+        return SafeArea(
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 64, 16, 0),
+              child: Container(
+                width: 280,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                decoration: BoxDecoration(
+                  color: K.stampWhite,
+                  border: Border.all(color: K.ink, width: 2),
+                  borderRadius: BorderRadius.circular(K.r10),
+                  boxShadow: const [
+                    BoxShadow(color: K.ink, offset: Offset(4, 4)),
+                  ],
+                ),
+                child: DefaultTextStyle(
+                  style: T.body(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(Tpl.salut(p.name, soir), style: T.title(20)),
+                      const SizedBox(height: 4),
+                      Text(
+                        p.group.isEmpty ? role : '${p.group} · $role',
+                        style: T.sub(),
+                      ),
+                      const SizedBox(height: 12),
+                      row('Modifier le nom', app.mesDonnees),
+                      row('Changer de groupe', app.mesDonnees),
+                      row(S.mesDonnees, app.mesDonnees),
+                      row(S.seDeconnecter, () => app.signOut()),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Profil',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _open(context),
+      child: const SizedBox(
+        width: 48,
+        height: 48,
+        child: CustomPaint(painter: _UserPainter()),
+      ),
+    ),
+  );
+}
+
+class _UserPainter extends CustomPainter {
+  const _UserPainter();
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = K.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final m = s.center(Offset.zero);
+    c.drawCircle(m.translate(0, -5), 6, p);
+    c.drawArc(
+      Rect.fromCenter(center: m.translate(0, 15), width: 24, height: 22),
+      3.14159,
+      3.14159,
+      false,
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
 /// The next class of the student's week, and today's cancelled ones.

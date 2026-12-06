@@ -108,6 +108,11 @@ abstract final class Tpl {
   // Accueil
   static String des(String t) => 'Dès $t';
   // Maintenant
+  static String salut(String p, bool soir) {
+    final h = soir ? 'Bonsoir' : 'Bonjour';
+    return p.isEmpty ? '$h.' : '$h, $p.';
+  }
+
   static String bonjour(String p) => p.isEmpty ? 'Bonjour.' : 'Bonjour, $p.';
   static String taDecisionDes(String t) => 'Ta prochaine décision · dès $t';
   static const taDecisionTitre = 'Ta prochaine décision';

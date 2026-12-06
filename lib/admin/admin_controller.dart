@@ -324,6 +324,18 @@ class AdminController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "Supprimer tous les emplois": asked once, then done in one action.
+  bool confirmAll = false;
+
+  Future<void> removeAll() async {
+    if (busy) return;
+    confirmAll = false;
+    if (!await _try(() => repo.deleteAll('seances'))) return;
+    await load('seances');
+    done = 'Tous les emplois sont supprimés';
+    notifyListeners();
+  }
+
   Future<void> setRole(String userId, String r) async {
     if (!await _try(() => repo.setRole(userId, r))) return;
     await load('comptes');

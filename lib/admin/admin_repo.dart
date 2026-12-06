@@ -37,6 +37,7 @@ abstract class AdminRepo {
     bool insert = false,
   });
   Future<void> delete(String table, Object id, {String key = 'id'});
+  Future<void> deleteAll(String table);
 
   /// E-mail accounts with their role (admin only).
   Future<List<AdminRow>> accounts();
@@ -68,6 +69,8 @@ class NoAdmin implements AdminRepo {
   @override
   Future<void> delete(String table, Object id, {String key = 'id'}) async =>
       throw _off;
+  @override
+  Future<void> deleteAll(String table) async => throw _off;
   @override
   Future<List<AdminRow>> accounts() async => throw _off;
   @override
@@ -155,6 +158,11 @@ class SupabaseAdminRepo implements AdminRepo {
       if (done.isEmpty) throw const AdminError('Droits insuffisants');
     },
   );
+
+  @override
+  Future<void> deleteAll(String table) => _run(() async {
+    await _client.from(table).delete().not('id', 'is', null);
+  });
 
   @override
   Future<List<AdminRow>> accounts() => _run(

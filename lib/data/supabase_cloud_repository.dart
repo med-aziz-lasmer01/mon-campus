@@ -46,21 +46,12 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
   @override
   Future<bool> signIn() => _signingIn.run(_signIn);
 
+  // No anonymous session any more: a signed-out phone shows the sign-in
+  // screen; the session kept on the phone is the only one.
   Future<bool> _signIn() async {
-    if (client.auth.currentUser != null) return true;
-    try {
-      await client.auth.signInAnonymously();
-      _link = client.auth.currentUser != null
-          ? CloudLink.connected
-          : CloudLink.refused;
-    } on AuthException catch (e) {
-      // the server answered: anonymous sign-ins disabled, bad key, …
-      debugPrint('cloud: connexion refusée (${e.statusCode} ${e.code})');
-      _link = CloudLink.refused;
-    } catch (e) {
-      debugPrint('cloud: hors ligne ($e)');
-      _link = CloudLink.offline; // no network: stay local, retry later
-    }
+    _link = client.auth.currentUser != null
+        ? CloudLink.connected
+        : CloudLink.offline;
     return client.auth.currentUser != null;
   }
 
@@ -68,17 +59,14 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
   String? get email {
     final u = client.auth.currentUser;
     final e = u?.email;
-    return u == null || u.isAnonymous || e == null || e.isEmpty ? null : e;
+    return u == null || e == null || e.isEmpty ? null : e;
   }
 
   @override
   Future<String?> signUp(String email, String password) => _auth(() async {
-    if (!await signIn()) return 'network';
-    final r = await client.auth.updateUser(
-      UserAttributes(email: email, password: password),
-    );
-    // with "Confirm email" on, the address stays pending
-    return r.user?.email == email.toLowerCase() ? null : 'confirm';
+    final r = await client.auth.signUp(email: email, password: password);
+    // with "Confirm email" on, there is no session until the link is opened
+    return r.session != null ? null : 'confirm';
   });
 
   @override
@@ -273,9 +261,11 @@ class SupabaseCloudRepository implements CloudRepository, CloudAccount {
 
   /// One read of the shared campus tables.
   Future<DbRows?> campusRows() async {
-    if (uid == null && !await signIn()) return null;
-    Future<List<Map<String, dynamic>>> all(String t) async =>
-        List<Map<String, dynamic>>.from(await client.from(t).select());
+    final signed = uid != null;
+    Future<List<Map<String, dynamic>>> all(String t) async => !signed &&
+            t != 'groupes'
+        ? const []
+        : List<Map<String, dynamic>>.from(await client.from(t).select());
     final r = await Future.wait([
       all('groupes'),
       all('salles'),

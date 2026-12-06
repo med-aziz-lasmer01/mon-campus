@@ -71,7 +71,7 @@ void main() {
     await t.tap(find.text(S.cestParti.toUpperCase()));
     await settle(t);
     expect(app.screen, anyOf(2, 3, 9));
-    expect(find.text('Bonjour, Gg.'), findsOneWidget);
+    expect(find.text('MON CAMPUS'), findsOneWidget);
     await finish(t, app);
   });
 

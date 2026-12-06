@@ -10,7 +10,7 @@ void main() {
     final app = await pumpApp(t);
     app.goTo('now');
     await settle(t);
-    expect(find.text(Tpl.bonjour('Aziz')), findsOneWidget);
+    expect(find.text('MON CAMPUS'), findsOneWidget);
     expect(find.bySemanticsLabel('Capturer une page de cours'), findsNothing);
     app.cam();
     await settle(t);

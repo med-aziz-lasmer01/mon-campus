@@ -230,6 +230,7 @@ extension AuthFlow on AppState {
       guideStep = 0;
       show(11);
     }
+    unawaited(runSync());
     unawaited(_dataChanged());
   }
 

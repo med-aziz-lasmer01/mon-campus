@@ -367,6 +367,22 @@ class AdminScreen extends StatelessWidget {
     ];
     return [
       ..._importButtons(c, 'Importer un emploi du temps', exams: false),
+      if (!c.confirmAll)
+        Btn('Supprimer tous les emplois', wide: true, onTap: () {
+          c.confirmAll = true;
+          c.touch();
+        })
+      else ...[
+        Text(
+          'Êtes-vous sûr ? Cette action supprime tous les emplois.',
+          style: T.body(16, w: FontWeight.w700),
+        ),
+        Btn('Oui, tout supprimer', wide: true, onTap: c.removeAll),
+        Btn('Annuler', wide: true, onTap: () {
+          c.confirmAll = false;
+          c.touch();
+        }),
+      ],
       _chips('Groupe', _groupItems(c), c.groupe, (g) {
         c.groupe = g;
         c.touch();
@@ -506,10 +522,27 @@ class AdminScreen extends StatelessWidget {
         ? null
         : c.examens.where((e) => e['id'] == f['id']).firstOrNull;
     final slot = slots.indexWhere((s) => F.hm(s.start) == _hm(f['debut']));
+    // the class of an exam: the whole group, or a TP subgroup written in the
+    // subject like the timetable does: « Examen TP Java (TP1) »
+    if (f['tp'] == null) {
+      final m = RegExp(r'^(.*?)\s*\((TP[12])\)$').firstMatch('${f['matiere'] ?? ''}');
+      f['tp'] = m?.group(2) ?? '';
+      if (m != null) f['matiere'] = m.group(1);
+    }
+    f['salle_txt'] ??= f['salle_id'] ?? '';
     void send({String? statut}) {
-      final matiere = _clean(f['matiere']);
-      if (f['groupe_id'] == null || matiere == null) {
+      final base = _clean(f['matiere']);
+      if (f['groupe_id'] == null || base == null) {
         return c.fail('Groupe et matière sont obligatoires');
+      }
+      final matiere = f['tp'] == '' ? base : '$base (${f['tp']})';
+      final typed = '${f['salle_txt']}'.trim().toLowerCase();
+      if (typed.isNotEmpty) {
+        final hit = c.salles
+            .where((r) => '${r['id']}'.toLowerCase() == typed)
+            .firstOrNull;
+        if (hit == null) return c.fail('Salle inconnue : ${f['salle_txt']}');
+        f['salle_id'] = hit['id'];
       }
       final moved =
           old != null &&
@@ -537,6 +570,12 @@ class AdminScreen extends StatelessWidget {
         (g) => c.set('groupe_id', g),
       ),
       _text(c, 'matiere', S.matiere, hint: S.matHint),
+      _chips(
+        'Classe',
+        const {'': 'Tout le groupe', 'TP1': 'TP1', 'TP2': 'TP2'},
+        '${f['tp']}',
+        (v) => c.set('tp', v),
+      ),
       const FieldLabel(S.date),
       Btn(
         f['date'] == null
@@ -560,7 +599,11 @@ class AdminScreen extends StatelessWidget {
       ),
       _chips(S.salle, {
         for (final r in c.salles) '${r['id']}': '${r['id']}',
-      }, f['salle_id'] as String?, (r) => c.set('salle_id', r)),
+      }, f['salle_id'] as String?, (r) {
+        f['salle_txt'] = r;
+        c.set('salle_id', r);
+      }),
+      _text(c, 'salle_txt', 'Salle (à écrire)', hint: 'Salle 5'),
       _save(c, send),
       if (f['id'] != null) ...[
         Btn(

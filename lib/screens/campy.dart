@@ -381,7 +381,7 @@ class _CampyScreenState extends State<CampyScreen> {
     String? key,
     Answer? frozen,
   }) {
-    final style = T.body(16, w: FontWeight.w500, h: 1.45);
+    final style = T.body(15, w: FontWeight.w400, h: 1.4);
     Widget body;
     if (custom != null) {
       final ok = custom.ok;

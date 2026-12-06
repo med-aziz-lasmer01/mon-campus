@@ -119,7 +119,7 @@ Future<void> runFlow(WidgetTester t, AppState app) async {
   await tapText(t, S.retourAccueil.toUpperCase());
   await t.pump(const Duration(seconds: 2));
   expect(find.text(S.boucle.toUpperCase()), findsOneWidget);
-  expect(find.text('Bonjour, Aziz.'), findsOneWidget);
+  expect(find.text('MON CAMPUS'), findsOneWidget);
   expect(rt("t'as raté 2 questions · tirées de ta page 19"), findsOneWidget);
 
   // 8 · Back to Campy → a new round: no error, new Q1, old folds intact
