@@ -198,7 +198,7 @@ class _CampyScreenState extends State<CampyScreen> {
                 child: Row(
                   spacing: 12,
                   children: [
-                    const CampyAvatar(size: 52),
+                    const CampyAvatar(size: 44),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +450,7 @@ class _CampyScreenState extends State<CampyScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        const CampyAvatar(size: 36),
+        const CampyAvatar(size: 32),
         Expanded(child: card),
       ],
     );
