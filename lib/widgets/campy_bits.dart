@@ -290,10 +290,21 @@ class CampyAvatar extends StatelessWidget {
   final double size;
 
   /// e.g. 'assets/brand/campy.png' once the team adds a Campy logo.
-  static const String? logoAsset = null;
+  // ignore: unnecessary_nullable_for_final_variable_declarations
+  static const String? logoAsset = 'assets/brand/campy.png';
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
+  Widget build(BuildContext context) => logoAsset != null
+      ? ExcludeSemantics(
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Image.asset(logoAsset!, fit: BoxFit.contain),
+          ),
+        )
+      : _mc();
+
+  Widget _mc() => ExcludeSemantics(
     child: Container(
       width: size,
       height: size,
