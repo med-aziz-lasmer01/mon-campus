@@ -104,7 +104,8 @@ const FALLBACKS = [
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
 ];
-const TOTAL_MS = 22000, EACH_MS = 11000;
+// the fast model first (the slow one used to time out for 11 s before the next was tried)
+const TOTAL_MS = 16000, EACH_MS = 6000;
 
 // a model out of quota is left alone for a while (per function instance)
 const resting = new Map<string, number>();
@@ -112,7 +113,7 @@ const resting = new Map<string, number>();
 type Generated = { res: Response } | { error: "quota" | "busy" | "llm" };
 
 async function generate(key: string, first: string, body: string): Promise<Generated> {
-  const all = [...new Set([first, ...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS)])];
+  const all = [...new Set([...(Deno.env.get("GEMINI_FALLBACKS")?.split(",") ?? FALLBACKS), first])];
   const awake = all.filter((m) => (resting.get(m) ?? 0) < Date.now());
   const models = awake.length ? awake : all;
   const end = Date.now() + TOTAL_MS;
@@ -135,6 +136,7 @@ async function generate(key: string, first: string, body: string): Promise<Gener
       } catch (e) {
         console.error("gemini", model, String(e));
         busy = true;
+        resting.set(model, Date.now() + 2 * 60 * 1000);
         break;
       }
       if (res.ok) {
@@ -150,7 +152,11 @@ async function generate(key: string, first: string, body: string): Promise<Gener
       }
       if (res.status !== 503 && res.status !== 500) break;
       busy = true;
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      if (res.status === 503) {
+        resting.set(model, Date.now() + 2 * 60 * 1000);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 400));
     }
   }
   return { error: busy ? "busy" : quota ? "quota" : "llm" };
