@@ -43,7 +43,11 @@ class DayLineModel {
     required this.foot,
     required this.aria,
     this.preview,
+    this.nowMin,
   });
+
+  /// The clock, in minutes, when the line is today's (else no now dot).
+  final int? nowMin;
 
   /// Set when the line is not today's now: the day it shows (no now-dot).
   final Day? preview;
@@ -198,5 +202,6 @@ DayLineModel dayline(
     foot: foot,
     aria: 'Ligne du jour : $aria',
     preview: preview ? now.day : null,
+    nowMin: preview ? null : now.min,
   );
 }

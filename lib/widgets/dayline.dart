@@ -48,6 +48,7 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _c.dispose();
     _pulse.dispose();
     super.dispose();
@@ -70,15 +71,13 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // one line per session: its hours, then its full name
-              for (var i = 0; i < m.segs.length; i++)
-                Opacity(
-                  opacity: _iv(600 + i * 60, 200),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _row(context, m.segs[i]),
-                  ),
+              // the day as one horizontal bar, hours above it
+              ClipRect(
+                clipper: _Reveal(_iv(600, 400)),
+                child: LayoutBuilder(
+                  builder: (context, bc) => _bar(context, m, bc.maxWidth),
                 ),
+              ),
               const SizedBox(height: 8),
               Opacity(
                 opacity: _iv(1400, 200),
@@ -95,53 +94,213 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
     );
   }
 
-  Widget _row(BuildContext context, DlSeg s) {
-    final ink = s.gap ? K.white : K.ink;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 36),
-      decoration: BoxDecoration(
-        color: s.gap ? K.green : K.inkA(s.cur ? .14 : .07),
-        borderRadius: BorderRadius.circular(K.r6),
-        border: s.now ? Border.all(color: K.ink, width: 1.5) : null,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        spacing: 8,
-        children: [
-          // the "now" dot
-          SizedBox(
-            width: 10,
-            child: s.now
-                ? Transform.scale(
-                    scale: _iv(900, 260, K.spring),
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: K.orange,
-                        border: Border.all(color: K.ink, width: 1.5),
+  final _scroll = ScrollController();
+  int _shown = -1;
+
+  String _name(DlSeg s) =>
+      s.gap ? (s.label ?? S.libre) : (s.name ?? s.label ?? '');
+
+  TextStyle _style(DlSeg s) => s.gap
+      ? T.mono(12, w: FontWeight.w700, c: K.white)
+      : T.mono(12, w: FontWeight.w600);
+
+  /// Each session gets at least the width of its longest word, so a name is
+  /// wrapped and never cut. A day too full for the card scrolls sideways.
+  Widget _bar(BuildContext context, DayLineModel m, double room) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    TextPainter measure(String t, TextStyle st, [double max = 4000]) =>
+        TextPainter(
+          text: TextSpan(text: t, style: st),
+          textDirection: dir,
+          textScaler: scaler,
+          textAlign: TextAlign.center,
+        )..layout(maxWidth: max);
+    final hour = measure('00:00', T.mono(12, w: FontWeight.w600)).width;
+    final segs = m.segs;
+    final least = [
+      for (final s in segs)
+        [
+          hour + 10,
+          for (final word in _name(s).split(' '))
+            measure(word, _style(s)).width + 14,
+          if (!s.gap) 76.0,
+        ].reduce((a, b) => a > b ? a : b),
+    ];
+    // free stretches count less, so the courses keep the room
+    final weight = [
+      for (final s in segs)
+        (s.gap ? (s.to - s.from).clamp(1, 110) : s.to - s.from).clamp(1, 600),
+    ];
+    final used = least.fold<double>(0, (a, b) => a + b);
+    final total = weight.fold<int>(0, (a, b) => a + b);
+    final spare = used < room ? room - used : 0.0;
+    final w = [
+      for (var i = 0; i < segs.length; i++)
+        least[i] + spare * weight[i] / (total == 0 ? 1 : total),
+    ];
+    final width = w.fold<double>(0, (a, b) => a + b);
+    final at = <double>[];
+    var sum = 0.0;
+    for (final x in w) {
+      at.add(sum);
+      sum += x;
+    }
+    var height = 42.0;
+    for (var i = 0; i < segs.length; i++) {
+      final h = measure(_name(segs[i]), _style(segs[i]), w[i] - 10).height + 16;
+      if (h > height) height = h;
+    }
+
+    // the now dot: inside the course or gap the clock is in
+    final now = m.nowMin;
+    double? dot;
+    var current = 0;
+    if (now != null && segs.isNotEmpty) {
+      dot = now >= segs.last.to ? width : 0;
+      for (var i = 0; i < segs.length; i++) {
+        final s = segs[i];
+        if (now >= s.from && now <= s.to) {
+          current = i;
+          dot = at[i] + w[i] * (now - s.from) / (s.to - s.from).clamp(1, 1440);
+          break;
+        }
+        if (now > s.to) {
+          current = i;
+          dot = at[i] + w[i];
+        }
+      }
+    }
+    // a bar wider than the card opens on the current session
+    if (current != _shown) {
+      _shown = current;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(
+          (at[current] - 24).clamp(0, _scroll.position.maxScrollExtent),
+        );
+      });
+    }
+
+    final labels = 16 * scaler.scale(1);
+    const gapY = 16.0;
+    return SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        width: width,
+        height: labels + gapY + height + 9,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var i = 0; i < segs.length; i++)
+              Positioned(
+                left: at[i] + (i == 0 ? 0 : 2),
+                top: 0,
+                child: Text(
+                  F.hm(segs[i].from),
+                  style: T.mono(12, w: FontWeight.w600, h: 16 / 12),
+                ),
+              ),
+            if (segs.isNotEmpty && w.last >= hour * 2 + 10)
+              Positioned(
+                right: 0,
+                top: 0,
+                child: Text(
+                  F.hm(segs.last.to),
+                  style: T.mono(12, w: FontWeight.w600, h: 16 / 12),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              top: labels + gapY,
+              width: width,
+              height: height,
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: K.inkA(.07),
+                  borderRadius: BorderRadius.circular(K.r6),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < segs.length; i++)
+                      SizedBox(
+                        width: w[i],
+                        child: _segment(segs[i], i, m.past),
                       ),
-                    ),
-                  )
-                : null,
-          ),
-          SizedBox(
-            width: 84 * scale,
-            child: Text(
-              '${F.hm(s.from)}–${F.hm(s.to)}',
-              style: T.mono(12, w: FontWeight.w600, c: ink),
+                  ],
+                ),
+              ),
             ),
-          ),
-          Expanded(
-            child: Text(
-              s.gap ? (s.label ?? S.libre) : (s.name ?? s.label ?? ''),
-              style: T.body(
-                14,
-                w: s.gap || s.cur ? FontWeight.w700 : FontWeight.w600,
-                c: ink,
-                h: 1.25,
+            if (dot != null)
+              Positioned(
+                left: (dot - 1).clamp(0, width - 2),
+                top: labels + gapY - 9,
+                height: height + 18,
+                child: Opacity(
+                  opacity: _iv(1250, 120),
+                  child: SizedBox(
+                    width: 2,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(child: Container(color: K.ink)),
+                        Positioned(
+                          top: -7,
+                          left: -5,
+                          child: Transform.scale(
+                            scale: _iv(1250, 260, K.spring),
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: K.orange,
+                                border: Border.all(color: K.ink, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(DlSeg s, int i, double past) {
+    final sep = i > 0
+        ? const Border(left: BorderSide(color: K.paper, width: 2))
+        : null;
+    return Container(
+      decoration: BoxDecoration(color: s.gap ? K.green : null, border: sep),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (s.now && !s.gap)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (past / 100) * _iv(950, 300),
+                heightFactor: 1,
+                child: CustomPaint(
+                  painter: HatchPainter(color: K.inkA(.16), period: 6),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Center(
+              child: Text(
+                _name(s),
+                textAlign: TextAlign.center,
+                style: _style(s),
               ),
             ),
           ),
@@ -149,4 +308,18 @@ class _DayLineState extends State<DayLine> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+class _Reveal extends CustomClipper<Rect> {
+  _Reveal(this.t);
+  final double t;
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -20,
+    -20,
+    size.width * t + (t >= 1 ? 20 : 0),
+    size.height + 20,
+  );
+  @override
+  bool shouldReclip(_Reveal o) => o.t != t;
 }
