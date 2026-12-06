@@ -7,6 +7,7 @@ import '../theme/text.dart';
 import '../theme/tokens.dart';
 import '../widgets/balanced.dart';
 import '../widgets/basics.dart';
+import '../widgets/campy_bits.dart' show AppLogo;
 import '../widgets/chrome.dart';
 import '../widgets/stamp.dart';
 
@@ -91,6 +92,8 @@ class SplashPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
       children: [
         const Spacer(),
+        const Center(child: AppLogo(size: 140)),
+        const SizedBox(height: 24),
         Center(
           child: Stamp(
             kind: StampKind.ink,
