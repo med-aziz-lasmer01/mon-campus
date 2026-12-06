@@ -2129,6 +2129,14 @@ class AppState extends ChangeNotifier {
   /// The model could not answer: said clearly. A question the router knows
   /// still gets its deterministic answer under the notice.
   void _unavailable(String q, String why) {
+    // the model is out of reach: a hello is still answered with a hello
+    if (greeting(q) case final hello?) {
+      final shown = Answer(key: 'greet', dj: hello);
+      chat.askEnd(q, answer: shown, said: hello);
+      _render();
+      _logAsk(q, shown, llm: false);
+      return;
+    }
     final notice = switch (why) {
       'quota' => S.campyLimite,
       'offline' || 'network' => S.campyHorsLigne,
