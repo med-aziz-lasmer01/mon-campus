@@ -83,9 +83,14 @@ class DocExam {
     this.time,
     this.room,
     this.roomText,
+    this.sallesTp = const {},
   });
   final String mat;
   final String? date, time, room, roomText;
+
+  /// The room of each TP subgroup, read from the calendar's table
+  /// (« TP1 → Salle 1 »): {'TP1': 'Salle 1', …}.
+  final Map<String, String> sallesTp;
 }
 
 /// What one file held.
@@ -289,7 +294,21 @@ DocExam? _exam(Map x, CampusData c, Day today) {
   }
   final h = clockText(x['heure']);
   final (:room, :roomText) = roomOf(x['salle'], c.roomIds);
+  final tp = <String, String>{};
+  final raw = x['salles_tp'];
+  if (raw is List) {
+    for (final r in raw) {
+      if (r is! Map) continue;
+      final name = _str(r['tp'])?.toUpperCase().replaceAll(' ', '');
+      final (room: rr, roomText: rt) = roomOf(r['salle'], c.roomIds);
+      final where = rr ?? rt;
+      if (name != null && RegExp(r'^TP\d{1,2}$').hasMatch(name) && where != null) {
+        tp[name] = where;
+      }
+    }
+  }
   return DocExam(
+    sallesTp: tp,
     mat: mat,
     date: date,
     time: hmOrNull(h) != null ? h : null,

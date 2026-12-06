@@ -1993,9 +1993,11 @@ class AppState extends ChangeNotifier {
     String say(String fr, String aeb, String en) =>
         lang == 'aeb' ? aeb : (lang == 'en' ? en : fr);
     final slots = campus.slots;
-    // a greeting: the same sentence every time, online or not
-    if (greeting(q) case final hello?) {
-      return Answer(key: 'greet', dj: hello);
+    // a greeting is answered by the model; offline only, a short hello back
+    if (!llm.active) {
+      if (greeting(q) case final hello?) {
+        return Answer(key: 'greet', dj: hello);
+      }
     }
     // "tomorrow" is the next day with classes (a Saturday asks about Monday)
     final next = saysTomorrow(q)

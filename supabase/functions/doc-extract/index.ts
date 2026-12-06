@@ -51,6 +51,17 @@ const SCHEMAS = {
             date: { type: "STRING", nullable: true },
             heure: { type: "STRING", nullable: true },
             salle: { type: "STRING", nullable: true },
+            salles_tp: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  tp: { type: "STRING" },
+                  salle: { type: "STRING" },
+                },
+                required: ["tp", "salle"],
+              },
+            },
           },
           required: ["matiere", "date", "heure", "salle"],
         },
@@ -266,6 +277,7 @@ Deno.serve(async (req) => {
     `group_detected : le groupe ou niveau écrit dans l'en-tête, recopié tel quel, sinon null. ` +
     `Pour un calendrier d'examens : une entrée dans exams par épreuve (matiere, date, heure, salle). ` +
     `Recopie le nom de la salle exactement comme il est écrit, même s'il n'est pas dans la liste. ` +
+    `Si le calendrier contient un tableau « Groupe → Salle » (TP1 → Salle 1, TP2 → Salle 2, …), recopie-le dans salles_tp de CHAQUE examen concerné : une entrée {tp, salle} par ligne du tableau. Ne devine jamais une salle absente du tableau. ` +
     `Heures au format HH:MM (8h30 → 08:30). ` +
     `Si un champ est illisible : null. Ne devine jamais. ` +
     `weekday : 1 = lundi … 6 = samedi. Date au format YYYY-MM-DD. ` +

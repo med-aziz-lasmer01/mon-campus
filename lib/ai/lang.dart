@@ -68,12 +68,10 @@ const _greetFr = {'bonjour', 'salut', 'bonsoir', 'coucou'};
 const _greetEn = {'hello', 'hi', 'hey'};
 const _filler = {'campy', 'ya', 'there', 'toi', 'tous', 'everyone', 'all'};
 
-const greetDj =
-    'Tnejem ts3elni 3la el emploi mta3ek, el examens, wela el 9a3at el fargha.';
-const greetFr =
-    'Tu peux me demander ton emploi du temps, tes examens ou les salles libres. Écris ta question.';
-const greetEn =
-    'You can ask me about your timetable, your exams or the free rooms. Type your question.';
+// A real hello back (offline only: online, the model answers).
+const greetDj = 'Aslema ! Kifech nejem n3awnek lyoum ?';
+const greetFr = "Salut ! Comment je peux t'aider aujourd'hui ?";
+const greetEn = 'Hi! How can I help you today?';
 
 /// The deterministic reply when [q] is ONLY a greeting, in its language;
 /// null otherwise.

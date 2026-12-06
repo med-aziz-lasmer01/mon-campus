@@ -40,6 +40,17 @@ String _tunis(Object iso) {
   return '${d.year}-${two(d.month)}-${two(d.day)}T${two(d.hour)}:${two(d.minute)}:00+01:00';
 }
 
+/// « TP1 : Salle 1 · TP2 : Salle 2 … » from the exam's {TP: room} table.
+String? _tpRooms(Object? v) {
+  if (v is! Map || v.isEmpty) return null;
+  int n(String k) => int.tryParse(k.replaceAll(RegExp(r'\D'), '')) ?? 99;
+  final keys = [
+    for (final k in v.keys)
+      if (v[k] is String && (v[k] as String).trim().isNotEmpty) '$k',
+  ]..sort((a, b) => n(a).compareTo(n(b)));
+  return keys.isEmpty ? null : [for (final k in keys) '$k : ${v[k]}'].join(' · ');
+}
+
 /// Nothing published yet: no room, group, class, exam or announcement.
 const DbRows noRows = (
   groupes: [],
@@ -166,6 +177,9 @@ String campusFromDb(String base, DbRows db) {
           'date': e['date'],
           'time': e['debut'] == null ? null : _hm(e['debut']),
           'room': e['salle_id'],
+          // no single room: every subgroup's room, labelled
+          if (e['salle_id'] == null && _tpRooms(e['salles']) != null)
+            'roomText': _tpRooms(e['salles']),
           'groups': [e['groupe_id']],
           'statut': e['statut'],
         },

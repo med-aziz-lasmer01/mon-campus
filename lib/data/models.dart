@@ -503,6 +503,7 @@ class CampusData {
           date: d == null ? null : Day.parse(d, '$w.exams.date'),
           time: t == null ? null : parseHm(t, '$w.exams.time'),
           room: _opt<String>(x, 'room', '$w.exams'),
+          roomText: _opt<String>(x, 'roomText', '$w.exams'),
           tombe: _opt<String>(x, 'tombe', '$w.exams'),
           captureRef: _opt<String>(x, 'captureRef', '$w.exams'),
           groups: x['groups'] == null

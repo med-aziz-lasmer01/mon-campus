@@ -345,7 +345,7 @@ class HomeScreen extends StatelessWidget {
           SizedBox(
             height: 48,
             child: TopH(
-              left: Text('MON CAMPUS', style: T.label()),
+              left: H1(Tpl.salut(app.profile.name, app.now.min >= 12 * 60)),
               right: _UserIcon(app),
             ),
           ),

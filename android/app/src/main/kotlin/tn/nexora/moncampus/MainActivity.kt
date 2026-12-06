@@ -3,7 +3,9 @@ package tn.nexora.moncampus
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -47,11 +49,35 @@ class MainActivity : FlutterActivity() {
         waiting?.success(emptyList<String>())
         waiting = result
         prefs.edit().remove("lost").apply()
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = if (mimes.size == 1) mimes[0] else "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+        val images = mimes.all { it.startsWith("image/") }
+        val intent = when {
+            // photos: the phone's Gallery, not the Files app
+            images && Build.VERSION.SDK_INT >= 33 ->
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    if (multiple) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 4)
+                }
+            images ->
+                Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
+                    type = "image/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+                }
+            // PDF alone: the documents
+            mimes.size == 1 ->
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = mimes[0]
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+                }
+            // photos and PDF mixed: the list of apps (Gallery, Files…)
+            else -> Intent.createChooser(
+                Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+                },
+                null,
+            )
         }
         startActivityForResult(intent, code)
     }

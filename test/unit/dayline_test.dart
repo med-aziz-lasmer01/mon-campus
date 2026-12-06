@@ -41,6 +41,7 @@ StudentDay day(List<Map<String, dynamic>> seances) {
 }
 
 void main() {
+  examRoomsTest();
   final monday = [
     seance('Atelier prog 1', '08:30', '10:00'),
     seance('Logique formelle', '10:10', '11:40'),
@@ -86,5 +87,35 @@ void main() {
     final m = dayline(day(monday), at(18, 0), 'Salle 1', preview: true);
     expect(m.segs.first.name, 'Atelier prog 1');
     expect(m.nowMin, isNull);
+  });
+}
+
+void examRoomsTest() {
+  test('an exam with no single room lists every TP room, labelled', () {
+    final c = CampusData.fromJson(
+      jsonDecode(
+            campusFromDb(File('assets/data/campus.json').readAsStringSync(), (
+              groupes: [
+                {'id': 'SI1'},
+              ],
+              salles: [],
+              seances: [],
+              examens: [
+                {
+                  'id': 'x1',
+                  'groupe_id': 'SI1',
+                  'matiere': 'Java',
+                  'date': '2027-01-04',
+                  'debut': '09:00:00',
+                  'salle_id': null,
+                  'salles': {'TP2': 'Salle 2', 'TP1': 'Salle 1'},
+                },
+              ],
+              annonces: [],
+            )),
+          )
+          as Map<String, dynamic>,
+    );
+    expect(c.exams.single.where, 'TP1 : Salle 1 · TP2 : Salle 2');
   });
 }

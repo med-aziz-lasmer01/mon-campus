@@ -79,7 +79,7 @@ Future<AppState> runInscription(
 
   // 2 · The decision card
   expect(app.screen, 2);
-  expect(find.text('MON CAMPUS'), findsOneWidget);
+  expect(find.textContaining(RegExp(r'^Bon(jour|soir)')), findsOneWidget);
   // 11:30 is in class with nothing after it: no revision room is proposed
   expect(find.text(S.vaEn.toUpperCase()), findsNothing);
   expect(
@@ -118,7 +118,7 @@ Future<AppState> runInscription(
   app = await restart(t, app);
   expect(app.screen, 2);
   expect(find.text(S.cestParti.toUpperCase()), findsNothing);
-  expect(find.text('MON CAMPUS'), findsOneWidget);
+  expect(find.textContaining(RegExp(r'^Bon(jour|soir)')), findsOneWidget);
 
   // 6 · Cours → Modifier → Effacer mes données → Effacer → Accueil
   await t.tap(find.bySemanticsLabel('Profil'));

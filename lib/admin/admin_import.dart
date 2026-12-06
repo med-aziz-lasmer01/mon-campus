@@ -15,8 +15,12 @@ class ImportRow {
     this.date,
     this.salle,
     this.salleLue,
+    this.sallesTp = const {},
   });
   String mat;
+
+  /// Exams: the room of each TP subgroup (« TP1 » → « Salle 1 »).
+  Map<String, String> sallesTp;
   String? type;
 
   /// Sessions: 1 Monday … 6 Saturday.
@@ -108,6 +112,7 @@ ImportDraft importDraft(
             debut: e.time,
             salle: e.room,
             salleLue: e.room == null ? e.roomText : null,
+            sallesTp: e.sallesTp,
           )
     else
       for (final f in files)
@@ -145,6 +150,7 @@ List<(ImportRow, Map<String, dynamic>)> importWrites(ImportDraft d) {
               'date': r.date,
               'debut': r.debut,
               'salle_id': r.salle,
+              if (r.sallesTp.isNotEmpty) 'salles': r.sallesTp,
             },
           ),
     ];
