@@ -1,4 +1,4 @@
-// The Accueil line shows the whole day, from its first course.
+// The Accueil line follows the clock: course in progress, break, next course.
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,47 +47,44 @@ void main() {
     seance('Systèmes Logiques', '13:30', '15:00'),
   ];
 
-  test('starts at 08:30, shows every course and the gap', () {
-    final d = day(monday);
-    // Monday 7 Dec previewed from its gap
-    final m = dayline(
-      d,
-      Wall(Day.parse('2026-12-07'), 11 * 60 + 40),
-      'Salle 1',
-      preview: true,
-    );
-    expect([for (final s in m.segs) s.label], [
+  Wall at(int h, int m) => Wall(Day.parse('2026-12-07'), h * 60 + m);
+
+  test('at 08:30 the course of 08:30 is the one in progress', () {
+    final m = dayline(day(monday), at(8, 30), 'Salle 1');
+    expect([for (final s in m.segs) s.name ?? s.label], [
       'Atelier prog 1',
-      'Logique formelle',
       'Salle 1',
-      'Systèmes Logiques',
-      null, // free until the end of the day
+      'Logique formelle',
     ]);
-    expect([for (final x in m.times) x.t].take(3), [
-      '08:30',
-      '10:10',
-      '11:40',
-    ]);
-    expect(m.times.map((x) => x.t), contains('13:30'));
-    expect(m.times.map((x) => x.t).toSet().length, m.times.length);
+    expect(m.segs[0].cur, isTrue);
+    expect(m.nowMin, 8 * 60 + 30);
+  });
+
+  test('at 10:10 the line moves on to the next course', () {
+    final m = dayline(day(monday), at(10, 10), 'Salle 1');
+    expect(m.segs.first.name, 'Logique formelle');
+    expect(m.segs.first.cur, isTrue);
+    expect(m.times.first.t, '10:10');
   });
 
   test('the now dot is inside the course the clock is in', () {
-    final d = day(monday);
-    final m = dayline(d, Wall(Day.parse('2026-12-07'), 10 * 60 + 55), null);
-    expect(m.segs[1].cur, isTrue);
+    final m = dayline(day(monday), at(9, 15), null);
+    expect(m.segs[0].cur, isTrue);
     expect(m.past, closeTo(50, .1));
-    expect(m.nowX, greaterThan(m.segs[0].w));
-    expect(m.nowX, lessThan(m.segs[0].w + m.segs[1].w));
+    expect(m.nowX, greaterThan(0));
+    expect(m.nowX, lessThan(m.segs[0].w));
   });
 
-  test('a day ending at 18:20 writes that hour once at most', () {
-    final d = day([
-      seance('A', '15:10', '16:40'),
-      seance('B', '16:50', '18:20'),
-    ]);
-    final m = dayline(d, Wall(Day.parse('2026-12-07'), 17 * 60), null);
-    expect(m.times.where((x) => x.t == '18:20').length, lessThanOrEqualTo(1));
-    expect(m.times.first.t, '15:10');
+  test('in the break the dot is in the green gap', () {
+    final m = dayline(day(monday), at(12, 0), 'Salle 1');
+    expect(m.segs.first.gap, isTrue);
+    expect(m.segs.last.name, 'Systèmes Logiques');
+    expect(m.nowX, closeTo(0, .1));
+  });
+
+  test('a day shown ahead opens on its first course, no dot', () {
+    final m = dayline(day(monday), at(18, 0), 'Salle 1', preview: true);
+    expect(m.segs.first.name, 'Atelier prog 1');
+    expect(m.nowMin, isNull);
   });
 }

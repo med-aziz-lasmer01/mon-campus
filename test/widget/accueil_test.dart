@@ -1,6 +1,5 @@
 // Accueil has no extra action button and no camera button; Capture stays a screen.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mon_campus/l10n/templates.dart';
 
 import 'harness.dart';
 

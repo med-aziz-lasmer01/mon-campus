@@ -60,15 +60,11 @@ class DayLineModel {
   final String aria;
 }
 
-/// A gap this long is drawn (shorter ones are breaks).
-const _gapMin = 60;
-
 /// Two hour labels closer than this (percent of the line) would overlap.
 const _labelRoom = 13.0;
 
-/// The whole day, from its first course: every course in order, the gaps
-/// between them, and the free time after the last one. The footer says what
-/// comes now.
+/// The line follows the clock: the course in progress, the free stretch and
+/// the next course. The footer says what comes now.
 DayLineModel dayline(
   StudentDay day,
   Wall now,
@@ -76,53 +72,49 @@ DayLineModel dayline(
   bool preview = false,
 }) {
   final slots = day.slots;
-  final cur = day.inProgress(now);
+  final classes = day.classes(now.day);
+  // the window follows the clock: the course in progress, the free stretch,
+  // the next course (a day shown ahead opens on its first course)
+  final cur = preview
+      ? (classes.isEmpty ? null : classes.first)
+      : day.inProgress(now);
   final a0 = cur == null ? now.min : cur.startMin(slots);
   final a1 = cur == null ? now.min : cur.endMin(slots);
-  final classes = day.classes(now.day);
   final later = classes.where((e) => e.startMin(slots) > a1).toList();
   final next = later.isEmpty ? null : later.first;
   final complete = day.complete(now.day);
   final free = next == null && complete;
   final b0 = next != null ? next.startMin(slots) : math.max(slots.last.end, a1);
 
-  // what the line shows, in minutes; label null on a class = a gap
   final items =
       <({int from, int to, String? label, String? name, bool gap, bool cur})>[];
-  var roomUsed = false;
-  void gap(int from, int to) {
-    // the room proposed goes on the first gap not already over
-    final here = !roomUsed && to > now.min;
-    roomUsed = roomUsed || here;
+  if (cur != null) {
     items.add((
-      from: from,
-      to: to,
-      label: here ? room : null,
-      name: null,
-      gap: true,
+      from: a0,
+      to: a1,
+      label: cur.label,
+      name: cur.mat,
+      gap: false,
+      cur: !preview,
+    ));
+  }
+  items.add((
+    from: a1,
+    to: math.max(a1 + 1, b0),
+    label: next == null && !complete ? null : room,
+    name: null,
+    gap: true,
+    cur: false,
+  ));
+  if (next != null) {
+    items.add((
+      from: b0,
+      to: next.endMin(slots),
+      label: next.label,
+      name: next.mat,
+      gap: false,
       cur: false,
     ));
-  }
-
-  int? end;
-  for (final e in classes) {
-    final from = e.startMin(slots), to = e.endMin(slots);
-    if (end != null && from - end >= _gapMin) gap(end, from);
-    items.add((
-      from: from,
-      to: to,
-      label: e.label,
-      name: e.mat,
-      gap: false,
-      cur: identical(e, cur) || (cur != null && from == a0 && to == a1),
-    ));
-    end = end == null ? to : math.max(end, to);
-  }
-  final trailing = end != null && complete && end < slots.last.end;
-  if (trailing) gap(end, slots.last.end);
-  if (items.isEmpty) {
-    // no course that day: the free stretch alone
-    gap(now.min, math.max(slots.last.end, now.min + 1));
   }
 
   // a long free stretch is drawn shorter, so the course names stay readable
