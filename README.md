@@ -12,7 +12,3 @@ L'app mobile qui dit à l'étudiant de la FST Sidi Bouzid **où aller maintenant
 
 ## Équipe
 **NEXORA** (3 étudiants) — Flutter + Supabase.
-
-## Liens
-- GitHub : https://github.com/med-aziz-lasmer01/mon-campus
-- APK : https://github.com/med-aziz-lasmer01/mon-campus/releases/download/v2.2.21/MonCampus-2.2.21-universel.apk
