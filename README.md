@@ -12,6 +12,4 @@ L'app mobile qui dit à l'étudiant de la FST Sidi Bouzid **où aller maintenant
 
 ## Équipe
 **NEXORA** (3 étudiants) — Flutter + Supabase.
-## ⚠️ Vidéo pitch — lien correct
 
-Le lien vidéo indiqué dans le formulaire de soumission est incorrect. Voici la vidéo pitch correcte : https://drive.google.com/file/d/1HelSrf1CW0FavfR-1McHHM1VoGDpCjJS/view?usp=sharing
